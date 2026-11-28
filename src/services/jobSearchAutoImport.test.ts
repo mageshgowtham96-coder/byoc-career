@@ -17,6 +17,16 @@ Provide patient care and coordinate clinical services. Required skills include c
   expect(parsed?.skillsRequired).toContain('Nursing');
   expect(parsed?.jobDescriptionRaw.length).toBeGreaterThan(200);
  });
+ it('extracts Jina Reader Title metadata and Markdown headings',()=>{
+  const metadata=parseJobPageMarkdown(`Title: Senior Nurse
+Company: Care Example
+Location: Chennai, India
+
+${markdown.replace(/^# Senior Nurse/m,'Senior Nurse')}`);
+  expect(metadata?.title).toBe('Senior Nurse');
+  const heading=parseJobPageMarkdown(markdown);
+  expect(heading?.title).toBe('Senior Nurse');
+ });
  it('rejects login-wall and too-short content to trigger manual fallback',()=>{
   expect(parseJobPageMarkdown('Sign in to continue. Login required.')).toBeNull();
   expect(parseJobPageMarkdown('Short page')).toBeNull();
