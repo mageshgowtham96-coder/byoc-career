@@ -35,7 +35,7 @@ ${markdown.replace(/^# Senior Nurse/m,'Senior Nurse')}`);
   const fetchMock=vi.fn().mockResolvedValue({ok:true,status:200,text:async()=>markdown});
   vi.stubGlobal('fetch',fetchMock);
   const job=await fetchAndExtractJobFromUrl('https://jobs.example.com/posting/123');
-  expect(fetchMock).toHaveBeenCalledWith('https://r.jina.ai/https%3A%2F%2Fjobs.example.com%2Fposting%2F123',expect.objectContaining({signal:expect.anything()}));
+  expect(fetchMock).toHaveBeenNthCalledWith(2,'https://r.jina.ai/https%3A%2F%2Fjobs.example.com%2Fposting%2F123',expect.objectContaining({signal:expect.anything(),headers:{Accept:'text/plain'}}));
   expect(job.jobDescriptionRaw).toContain('Provide patient care');
   expect(job.fitScore).toBeNull();
   expect(job.source).toBe('URL Auto-Import');
@@ -44,11 +44,11 @@ ${markdown.replace(/^# Senior Nurse/m,'Senior Nurse')}`);
   const fetchMock=vi.fn().mockResolvedValue({ok:true,status:200,text:async()=>markdown});vi.stubGlobal('fetch',fetchMock);
   const first=await fetchAndExtractJobFromUrl('https://jobs.example.com/posting/cache-test');
   const second=await fetchAndExtractJobFromUrl('https://jobs.example.com/posting/cache-test');
-  expect(second.id).toBe(first.id);expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(second.id).toBe(first.id);expect(fetchMock).toHaveBeenCalledTimes(2);
  });
  it('throws a manual paste fallback error for blocked Jina responses',async()=>{
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,status:200,text:async()=> 'Sign in to continue. Login required.'}));
-  await expect(fetchAndExtractJobFromUrl('https://linkedin.com/jobs/view/1')).rejects.toThrow(/paste the job description manually/i);
+  await expect(fetchAndExtractJobFromUrl('https://linkedin.com/jobs/view/1')).rejects.toThrow(/paste the full job description below so your match score is accurate/i);
  });
 });
 describe('JobsEveryHour adapter',()=>{
