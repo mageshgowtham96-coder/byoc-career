@@ -125,7 +125,7 @@ export const TrackingTab: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <KanbanSquare className="w-6 h-6 text-sky-400" />
+            <KanbanSquare className="w-6 h-6 text-amber-400" />
             <span>{t('My Applications')}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
@@ -138,16 +138,16 @@ export const TrackingTab: React.FC = () => {
 
       {/* Email-derived applications awaiting user review */}
       {unsavedQueue.length > 0 && (
-        <div className="p-5 rounded-3xl bg-indigo-950/30 border border-indigo-500/40 space-y-3 animate-in fade-in">
+        <div className="p-5 rounded-3xl bg-amber-950/30 border border-amber-500/40 space-y-3 animate-in fade-in">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
                 <Inbox className="w-4 h-4" />
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <span>Unmatched Applications from Email</span>
-                  <span className="px-2 py-0.2 rounded-full bg-indigo-500/30 text-indigo-300 text-[10px] font-mono">
+                  <span className="px-2 py-0.2 rounded-full bg-amber-500/30 text-amber-300 text-[10px] font-mono">
                     {unsavedQueue.length} to Review
                   </span>
                 </h3>
@@ -166,18 +166,18 @@ export const TrackingTab: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
-                    <span className="font-mono text-sky-400 font-bold">{item.company}</span>
+                    <span className="font-mono text-amber-400 font-bold">{item.company}</span>
                     <span className="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] text-slate-400">
                       {item.infrastructure} {item.detectedReferenceNumber ? `• ${item.detectedReferenceNumber}` : ''}
                     </span>
                   </div>
                   <h4 className="text-xs font-bold text-white mb-1">{item.role}</h4>
-                  <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed bg-slate-950/60 p-2 rounded-lg border border-slate-800">
+                  <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed bg-slate-950/60 p-2 rounded-lg border border-amber-500/20">
                     {item.snippet}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-amber-500/20">
                   <button
                     onClick={() => dismissUnsavedApplication(item.id)}
                     className="px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-400 text-xs font-medium transition cursor-pointer"
@@ -202,8 +202,8 @@ export const TrackingTab: React.FC = () => {
 
       {/* Main Kanban / Application Pipeline */}
       {applications.length === 0 ? (
-        <div className="p-10 rounded-3xl bg-slate-800/40 border border-slate-800 text-center max-w-md mx-auto my-10">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto mb-3">
+        <div className="p-10 rounded-3xl bg-[#0B0F24]/80 border border-amber-500/20 text-center max-w-md mx-auto my-10">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mx-auto mb-3">
             <KanbanSquare className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-white mb-1">
@@ -222,7 +222,7 @@ export const TrackingTab: React.FC = () => {
             return (
               <div
                 key={t(status === 'Rejected' ? 'Not Selected' : status)}
-                className="p-4 rounded-3xl bg-slate-800/60 border border-slate-800 flex flex-col h-full"
+                className="p-4 rounded-3xl bg-[#0B0F24]/80 border border-amber-500/20 flex flex-col h-full"
               >
                 <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-700/60">
                   <div className="flex items-center gap-2">
@@ -231,11 +231,11 @@ export const TrackingTab: React.FC = () => {
                         status === 'Offer'
                           ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50'
                           : status === 'Interview'
-                          ? 'bg-sky-400'
+                          ? 'bg-amber-400'
                           : status === 'Screening'
-                          ? 'bg-indigo-400'
+                          ? 'bg-amber-400'
                           : status === 'Applied'
-                          ? 'bg-blue-400'
+                          ? 'bg-amber-400'
                           : status === 'Saved'
                           ? 'bg-amber-400'
                           : 'bg-rose-400'
@@ -258,11 +258,11 @@ export const TrackingTab: React.FC = () => {
                       className={`p-3.5 rounded-2xl border transition-all cursor-pointer group shadow-sm text-left ${
                         app.status === 'Rejected'
                           ? 'bg-rose-950/20 border-rose-500/30 hover:border-rose-500/60'
-                          : 'bg-slate-900/80 border-slate-700/80 hover:border-indigo-500/60 hover:bg-slate-900'
+                          : 'bg-slate-900/80 border-slate-700/80 hover:border-amber-500/60 hover:bg-slate-900'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2 mb-1">
-                        <span className="text-xs font-mono font-bold text-sky-400 truncate">
+                        <span className="text-xs font-mono font-bold text-amber-400 truncate">
                           {app.company}
                         </span>
                         <span className="text-[10px] text-slate-500 shrink-0">
@@ -270,7 +270,7 @@ export const TrackingTab: React.FC = () => {
                         </span>
                       </div>
 
-                      <h4 className="text-sm font-bold text-white mb-2 leading-tight group-hover:text-indigo-300 transition">
+                      <h4 className="text-sm font-bold text-white mb-2 leading-tight group-hover:text-amber-300 transition">
                         {app.role}
                       </h4>
 
@@ -279,7 +279,7 @@ export const TrackingTab: React.FC = () => {
                           <div className="font-bold mb-1">{getApplicationCheckInStage(app)===14?'14-Day Status Check-In':'7-Day Follow-Up Check-In'}</div>
                           <div className="flex flex-wrap gap-1">
                             <button type="button" onClick={e=>{e.stopPropagation();acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);setSelectedApp(app);setActiveModalTab('followup');}} className="px-2 py-1 rounded bg-amber-500 text-slate-950 font-bold">{t('Draft Follow-Up Email')}</button>
-                            <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Interview');acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded bg-sky-600 text-white">{t('Moved to Interview')}</button>
+                            <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Interview');acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded bg-amber-600 text-white">{t('Moved to Interview')}</button>
                             <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Rejected',{reason:'Did not progress',notes:''});}} className="px-2 py-1 rounded border border-rose-500/40 text-rose-300">Not Selected</button>
                             <button type="button" onClick={e=>{e.stopPropagation();acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded border border-slate-600 text-slate-300">Snooze Check-In</button>
                           </div>
@@ -293,7 +293,7 @@ export const TrackingTab: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-800 gap-2">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-amber-500/20 gap-2">
                         <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-mono truncate">
                           <Lock className="w-3 h-3 text-emerald-400 shrink-0" />
                           <span>{app.portalSource || 'Direct'}</span>
@@ -319,7 +319,7 @@ export const TrackingTab: React.FC = () => {
             <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-700 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <span className="text-xs font-mono font-bold text-sky-400">
+                  <span className="text-xs font-mono font-bold text-amber-400">
                     {selectedApp.company}
                   </span>
                   <span className="text-slate-600">•</span>
@@ -328,7 +328,7 @@ export const TrackingTab: React.FC = () => {
                     Applied: {new Date(selectedApp.appliedDate).toLocaleDateString()}
                   </span>
                   {selectedApp.portalSource && (
-                    <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] font-mono text-indigo-300">
+                    <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] font-mono text-amber-300">
                       {selectedApp.portalSource}
                     </span>
                   )}
@@ -360,7 +360,7 @@ export const TrackingTab: React.FC = () => {
                         href={safeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-semibold"
+                        className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 font-semibold"
                       >
                         <ExternalLink className="w-3 h-3" />
                         <span>Verify on Original Site ↗</span>
@@ -386,7 +386,7 @@ export const TrackingTab: React.FC = () => {
               <button
                 onClick={() => setActiveModalTab('details')}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  activeModalTab === 'details' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                  activeModalTab === 'details' ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Status & Stages
@@ -394,7 +394,7 @@ export const TrackingTab: React.FC = () => {
               <button
                 onClick={() => setActiveModalTab('snapshot')}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 ${
-                  activeModalTab === 'snapshot' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                  activeModalTab === 'snapshot' ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 <Lock className="w-3 h-3 text-emerald-400" />
@@ -403,7 +403,7 @@ export const TrackingTab: React.FC = () => {
               <button
                 onClick={() => setActiveModalTab('rawJd')}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  activeModalTab === 'rawJd' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                  activeModalTab === 'rawJd' ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Cached Raw JD
@@ -437,7 +437,7 @@ export const TrackingTab: React.FC = () => {
                             selectedApp.status === st
                               ? st === 'Rejected'
                                 ? 'bg-rose-600 text-white shadow-md'
-                                : 'bg-indigo-600 text-white shadow-md'
+                                : 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-md'
                               : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-700/60'
                           }`}
                         >
@@ -526,7 +526,7 @@ export const TrackingTab: React.FC = () => {
                         setSelectedApp({ ...selectedApp, notes: e.target.value });
                       }}
                       placeholder="Add hiring manager notes, recruiter contact info, salary discussions..."
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
@@ -548,7 +548,7 @@ export const TrackingTab: React.FC = () => {
                     </div>
 
                     {/* Add Interview Stage Form */}
-                    <form onSubmit={handleAddInterview} className="p-3.5 rounded-2xl bg-slate-900/40 border border-slate-800 space-y-2.5">
+                    <form onSubmit={handleAddInterview} className="p-3.5 rounded-2xl bg-slate-900/40 border border-amber-500/20 space-y-2.5">
                       <span className="text-[11px] font-bold text-slate-300 block">Log Upcoming Interview</span>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
@@ -556,14 +556,14 @@ export const TrackingTab: React.FC = () => {
                           value={stageName}
                           onChange={(e) => setStageName(e.target.value)}
                           placeholder="Round (e.g. Technical System Design)"
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                           required
                         />
                         <input
                           type="date"
                           value={stageDate}
                           onChange={(e) => setStageDate(e.target.value)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                         />
                       </div>
                       <input
@@ -571,11 +571,11 @@ export const TrackingTab: React.FC = () => {
                         value={stageNotes}
                         onChange={(e) => setStageNotes(e.target.value)}
                         placeholder="Interviewer names, focus areas, topics..."
-                        className="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                        className="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                       />
                       <button
                         type="submit"
-                        className="py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs"
+                        className="py-1.5 px-3 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs"
                       >
                         Add Round
                       </button>
@@ -612,10 +612,10 @@ export const TrackingTab: React.FC = () => {
                           {materials.map((mat) => (
                             <div
                               key={mat.id}
-                              className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                              className="p-2.5 rounded-xl bg-slate-900 border border-amber-500/20 flex items-center justify-between gap-2 text-xs"
                             >
                               <div className="min-w-0">
-                                <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 font-mono text-[10px] font-bold mr-2">
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono text-[10px] font-bold mr-2">
                                   {mat.format}
                                 </span>
                                 <span className="text-white font-mono text-[11px] truncate">{mat.fileName}</span>
@@ -639,23 +639,23 @@ export const TrackingTab: React.FC = () => {
                               navigator.clipboard.writeText(snapshotSummary);
                               addToast({ type: 'success', message: 'Copied frozen summary.' });
                             }}
-                            className="text-[11px] text-sky-400 hover:text-sky-300 font-mono cursor-pointer"
+                            className="text-[11px] text-amber-400 hover:text-amber-300 font-mono cursor-pointer"
                           >
                             Copy Summary
                           </button>
                         )}
                       </div>
-                      <p className="text-xs text-slate-200 bg-slate-900 p-3 rounded-xl border border-slate-800 leading-relaxed">
+                      <p className="text-xs text-slate-200 bg-slate-900 p-3 rounded-xl border border-amber-500/20 leading-relaxed">
                         {snapshotSummary || 'No summary captured in this snapshot.'}
                       </p>
                     </div>
 
                     <div>
                       <h4 className="text-xs font-bold text-slate-300 mb-1">Frozen Highlighted Skills</h4>
-                      <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-slate-900 border border-slate-800">
+                      <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-slate-900 border border-amber-500/20">
                         {snapshotSkills.length > 0 ? (
                           snapshotSkills.map((s, i) => (
-                            <span key={i} className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 text-xs font-mono">
+                            <span key={i} className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-xs font-mono">
                               {s}
                             </span>
                           ))
@@ -675,12 +675,12 @@ export const TrackingTab: React.FC = () => {
                               navigator.clipboard.writeText(snapshotCover);
                               addToast({ type: 'success', message: 'Copied frozen cover letter.' });
                             }}
-                            className="text-[11px] text-sky-400 hover:text-sky-300 font-mono cursor-pointer"
+                            className="text-[11px] text-amber-400 hover:text-amber-300 font-mono cursor-pointer"
                           >
                             Copy Cover Letter
                           </button>
                         </div>
-                        <p className="text-xs text-slate-300 bg-slate-900 p-3 rounded-xl border border-slate-800 whitespace-pre-line leading-relaxed">
+                        <p className="text-xs text-slate-300 bg-slate-900 p-3 rounded-xl border border-amber-500/20 whitespace-pre-line leading-relaxed">
                           {snapshotCover}
                         </p>
                       </div>
@@ -694,9 +694,9 @@ export const TrackingTab: React.FC = () => {
                 <div className="space-y-2">
                   <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-700/80 flex items-center justify-between text-xs text-slate-400">
                     <span>Cached Raw Text (Permanent Offline Fallback)</span>
-                    <span className="font-mono text-[10px] text-sky-400">{selectedApp.jobDescriptionRaw.length} chars</span>
+                    <span className="font-mono text-[10px] text-amber-400">{selectedApp.jobDescriptionRaw.length} chars</span>
                   </div>
-                  <pre className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-300 font-mono whitespace-pre-wrap leading-relaxed max-h-96 overflow-y-auto">
+                  <pre className="p-4 rounded-2xl bg-slate-950 border border-amber-500/20 text-xs text-slate-300 font-mono whitespace-pre-wrap leading-relaxed max-h-96 overflow-y-auto">
                     {selectedApp.jobDescriptionRaw}
                   </pre>
                 </div>
@@ -746,7 +746,7 @@ ${email.body}`);
                           setTimeout(() => setCopiedFollowUpModal(false), 2000);
                           addToast({ type: 'success', message: 'Follow-up email copied to clipboard!' });
                         }}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-md"
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-md"
                       >
                         <span>{copiedFollowUpModal ? 'Copied to Clipboard!' : 'Copy Follow-Up Email'}</span>
                       </button>
