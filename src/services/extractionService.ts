@@ -586,17 +586,20 @@ export function parseRawResumeToStructured(
       const range = line.match(dateRange);
       const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|\s[|•]\s|\s+[—–-]\s)/i.test(line));
       if (range) {
-        // Dates may be on their own line, following a title/company line.
-        const preceding = index > 0 ? expSlice[index - 1].trim() : '';
-        const precedingIsHeader = preceding && !/^[•*\-]|^\d+[.)]/.test(preceding) && preceding.length <= 110 && !dateRange.test(preceding);
-        flush();
-        const header = precedingIsHeader ? preceding : line.replace(range[0], '').replace(/[|,–—-]+\s*$/, '').trim();
-        const parsed = parseHeader(header || line);
+        // Dates may follow a separate title/company line, or share the same line.
         const dateText = range[0].replace(/\s+/g, ' ').trim();
         const splitDates = dateText.match(/(.+?)\s*(?:[-–—]|\bto\b)\s*(.+)$/i);
         const isCurrent = /present|current/i.test(dateText);
-        current = { role: parsed.role, company: parsed.company, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
-        if (precedingIsHeader) index += 0; // header is not treated as a bullet
+        const headerOnLine = line.replace(range[0], '').replace(/[|,–—-]+\s*$/, '').trim();
+        if (current && !headerOnLine) {
+          current.startDate = splitDates?.[1]?.trim() || dateText;
+          current.endDate = isCurrent ? 'Present' : splitDates?.[2]?.trim() || '';
+          current.isCurrent = isCurrent;
+        } else {
+          flush();
+          const parsed = parseHeader(headerOnLine || line);
+          current = { role: parsed.role, company: parsed.company, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
+        }
       } else if (looksHeader && current && (bullets.length > 0 || current.role || current.company)) {
         flush();
         const parsed = parseHeader(line);
