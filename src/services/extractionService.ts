@@ -485,7 +485,7 @@ export function parseRawResumeToStructured(
     'React', 'TypeScript', 'JavaScript', 'Node.js', 'Next.js', 'Python', 'Go', 'Golang',
     'Java', 'C++', 'C#', '.NET', 'Rust', 'GraphQL', 'Tailwind CSS', 'Redux', 'Zustand', 'HTML5', 'CSS3',
     'PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Docker', 'Kubernetes', 'AWS', 'GCP', 'Azure', 'REST APIs',
-    'Kafka', 'RabbitMQ', 'Microservices', 'FastAPI', 'Django', 'Spring Boot', 'SQL'
+    'Kafka', 'RabbitMQ', 'Microservices', 'FastAPI', 'Django', 'Spring Boot', 'SQL', 'Excel', 'Power BI', 'Tableau', 'Data Analysis', 'Data Visualization', 'Machine Learning', 'Deep Learning', 'Prompt Engineering', 'Linux', 'Shell Scripting', 'CI/CD', 'Git', 'REST', 'API Testing', 'Quality Assurance', 'Test Automation', 'Salesforce', 'SAP', 'Oracle', 'ServiceNow', 'Workday', 'CRM', 'ERP'
   ];
 
   commonTech.forEach((tech) => {
@@ -506,6 +506,40 @@ export function parseRawResumeToStructured(
     'System Architecture', 'Agile Delivery', 'Cross-Functional Leadership',
     'Mentorship', 'Code Review', 'Stakeholder Management', 'Sprint Planning'
   ];
+  const commonDomains = [
+    'KYC', 'Customer Due Diligence', 'AML', 'Anti-Money Laundering', 'Fraud Investigation',
+    'IRDAI', 'Regulatory Compliance', 'Escalation Handling', 'Workflow Optimization',
+    'SLA Management', 'Customer Service', 'Client Relations', 'Account Management',
+    'Sales Operations', 'Retail Banking', 'Insurance', 'Claims Processing', 'Risk Management',
+    'Auditing', 'Operations', 'Supply Chain', 'Logistics', 'Human Resources', 'Recruitment',
+    'Training', 'Project Management', 'Program Management', 'Business Analysis',
+    'Quality Control', 'Quality Assurance', 'Process Improvement', 'Vendor Management',
+    'Financial Analysis', 'Accounting', 'Marketing', 'Content Writing', 'Digital Marketing',
+    'Research', 'Healthcare', 'Education', 'Administration', 'Technical Support'
+  ];
+  commonDomains.forEach((domain) => {
+    if (new RegExp(domain.replace(/[.+]/g, '\\  commonSoft.forEach((soft) => {'), 'i').test(rawText) && !domains.includes(domain)) {
+      domains.push(domain);
+    }
+  });
+
+  // Pull explicit skills lists from common resume section heading variants.
+  const skillHeading = /^(skills|core competencies|key competencies|areas of expertise|domain expertise|functional skills|technical skills|tools & technologies|tools and technologies|competencies)$/i;
+  const sectionEnd = /^(experience|work experience|employment|education|projects|certifications|summary|professional summary|profile|awards|publications)$/i;
+  const skillHeadingIndex = lines.findIndex((line) => skillHeading.test(line.replace(/[:：]$/, '').trim()));
+  if (skillHeadingIndex >= 0) {
+    for (let index = skillHeadingIndex + 1; index < Math.min(lines.length, skillHeadingIndex + 12); index += 1) {
+      const line = lines[index];
+      if (sectionEnd.test(line.replace(/[:：]$/, '').trim())) break;
+      const tokens = line.replace(/^[•*\\-]+\\s*/, '').split(/[|,;•]/).map((token) => token.trim()).filter((token) => token.length >= 2 && token.length <= 60);
+      for (const token of tokens) {
+        if (!technicalSkills.includes(token) && !tools.includes(token) && !softSkills.includes(token) && !domains.includes(token)) {
+          technicalSkills.push(token);
+        }
+      }
+    }
+  }
+
   commonSoft.forEach((soft) => {
     if (new RegExp(`\\b${soft}\\b`, 'i').test(rawText) && !softSkills.includes(soft)) {
       softSkills.push(soft);
