@@ -36,6 +36,20 @@ describe('offline resume parsing', () => {
     });
   });
 
+  it('preserves stated tenure when a role uses a years-of-experience duration', () => {
+    const parsed = parseRawResumeToStructured([
+      'Work Experience',
+      'Operations Manager at Example Company',
+      '9+ years',
+      'Managed daily operations and reporting.'
+    ].join('\n'));
+    expect(parsed.experiences[0]).toMatchObject({
+      role: 'Operations Manager',
+      company: 'Example Company',
+      startDate: '9+ years'
+    });
+  });
+
   it('extracts email, headline, and skills from resume text', () => {
     const parsed = parseRawResumeToStructured(source);
     expect(parsed.contactInfo.email).toBe('ananya.rao@example.com');
