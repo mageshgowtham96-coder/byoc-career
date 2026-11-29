@@ -539,7 +539,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       addToast({
         type: 'success',
         title: 'Backup restored',
-        message: 'Enter your Password or Recovery code to decrypt.'
+        message: 'Enter your password or recovery code to restore access.'
       });
     } catch {
       setError('Unable to parse backup file. Ensure it is a valid BYOC encrypted envelope JSON.');
@@ -554,7 +554,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     setError('');
 
     if (!recoveryInput.trim()) {
-      setError('Please provide your Recovery code.');
+      setError('Please enter your recovery code.');
       return;
     }
     if (newPassphraseInput.length < 8) {
@@ -696,7 +696,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             <div className="flex items-center gap-2 text-amber-300">
               <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
               <h3 className="text-xs font-bold uppercase tracking-wider">
-                Recovery code Generated
+                Recovery code created
               </h3>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
@@ -969,7 +969,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       <div>
                         <p className="font-bold">Saved information backup missing</p>
                         <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                          The encrypted vault envelope (<span className="font-mono">byoc_secure_vault_envelope</span>) is absent on this browser. Access remains locked. Import your encrypted vault backup to restore access, or initialize a new workspace above.
+                          Your saved information (<span className="font-mono">saved information backup</span>) is absent on this browser. Restore a backup to continue, or create a new account.
                         </p>
                       </div>
                     </div>
@@ -1034,7 +1034,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                         </button>
                       </div>
                       <p className="text-[11px] text-slate-500 mt-1">
-                        Decrypts offline without contacting external servers.
+                        Your information is restored on this device.
                       </p>
                     </div>
 
