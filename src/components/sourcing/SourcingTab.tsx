@@ -483,7 +483,7 @@ export const SourcingTab: React.FC = () => {
               autoComplete="off"
               className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
             />
-            {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}</div>}
+            {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span>}</div>}
           </div>
         </div>
         <p className="text-[11px] text-slate-400 leading-relaxed">
@@ -613,7 +613,7 @@ export const SourcingTab: React.FC = () => {
         </div>
       </div>
 
-      {/* Search & Workplace Filter Toolbar */}
+      {/* Job Search */}
       <div className="flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
