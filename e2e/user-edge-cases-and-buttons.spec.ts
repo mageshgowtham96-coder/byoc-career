@@ -155,7 +155,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByPlaceholder('Enter preferred city').fill('Tr');
     expect(geminiCalls).toBe(0);
     await occupation.fill('');
-    await page.getByPlaceholder('Any city or Remote').fill('');
+    await page.getByPlaceholder('Enter preferred city').fill('');
 
     await addCustomJob(page);
     const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
