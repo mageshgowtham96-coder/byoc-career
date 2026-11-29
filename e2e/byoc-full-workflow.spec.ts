@@ -43,7 +43,7 @@ test('first-run account creation, language selection, resume navigation, and log
   if(attempt<2) await expect(page.getByText(/Incorrect password/i)).toBeVisible();
  }
  await expect(page.getByRole('button',{name:/Try again in/})).toBeDisabled();
- await expect(page.getByText(/Too many incorrect password attempts/i)).toBeVisible();
+ await expect(page.getByText(/Too many incorrect password attempts/i).last()).toBeVisible();
  await page.getByRole('button',{name:'Forgot password?'}).click();
  await page.getByPlaceholder('Enter your recovery code').fill(recoveryCode);
  await page.getByPlaceholder('Create a new password').fill('Recovered-password-123');
