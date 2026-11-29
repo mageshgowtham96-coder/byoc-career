@@ -63,7 +63,8 @@ export const IntakeTab: React.FC = () => {
   const [showUploadReplace, setShowUploadReplace] = useState(false);
 
   // Half-Built Resume Builder State
-  const [showBuilderModal, setShowBuilderModal] = useState(false);\n  const [isExportingMaster, setIsExportingMaster] = useState(false);
+  const [showBuilderModal, setShowBuilderModal] = useState(false);
+  const [isExportingMaster, setIsExportingMaster] = useState(false);
   const [newRole, setNewRole] = useState('');
   const [newCompany, setNewCompany] = useState('');
   const [newDates, setNewDates] = useState('');
