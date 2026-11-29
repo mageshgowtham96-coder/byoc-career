@@ -305,6 +305,7 @@ export function buildApplicationSnapshotRecord(params: {
     notes,
     portalSource: portalSource || job.source || 'User Import',
     jobUrl: validUrl || undefined,
+    extractionSource: job.extractionSource || 'manual',
     skillsRequired: Array.isArray(job.skillsRequired) && job.skillsRequired.length > 0 ? [...job.skillsRequired] : undefined,
     exportedMaterials,
     lastActivityDate: nowIso,

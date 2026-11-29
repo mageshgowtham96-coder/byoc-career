@@ -351,6 +351,11 @@ export const TrackingTab: React.FC = () => {
                       {selectedApp.portalSource}
                     </span>
                   )}
+                  {selectedApp.extractionSource && (
+                    <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] text-slate-300">
+                      {selectedApp.extractionSource === 'structured-json-ld' ? 'Verified from Official Job Schema' : selectedApp.extractionSource === 'reader-markdown' ? 'Imported from Web Page — Cross-check recommended' : 'Manually Pasted by You'}
+                    </span>
+                  )}
                   {selectedApp.status === 'Rejected' && (
                     <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-mono font-bold">
                       Historical Rejection
@@ -377,7 +382,7 @@ export const TrackingTab: React.FC = () => {
                         className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-semibold"
                       >
                         <ExternalLink className="w-3 h-3" />
-                        <span>Open Original Listing</span>
+                        <span>Verify on Original Site ↗</span>
                       </a>
                     ) : null;
                   })()}
