@@ -2,7 +2,7 @@
 :root {
  --obsidian:#060812; --night-2:#0B0F24; --navy:#0F1630; --panel-glass:rgba(15,22,48,.78);
  --gold:#F59E0B; --saffron:#EA580C; --agni:#F97316; --turmeric:#FBBF24;
- --ivory:#F8FAFC; --mist:#CBD5E1; --cyan:#38BDF8; --indigo:#6366F1; --violet:#A855F7;
+ --ivory:#F8FAFC; --mist:#CBD5E1; --cyan:#38BDF8; --indigo:#F59E0B; --violet:#EA580C; --cyan:#FBBF24;
  --emerald:#10B981; --rose-600:#DC2626;
  --font-display:'Chakra Petch','Plus Jakarta Sans',system-ui,sans-serif;
  --font-body:'Inter','Plus Jakarta Sans',system-ui,sans-serif;
@@ -14,7 +14,7 @@ body{background-image:radial-gradient(90% 50% at 50% 0%,rgba(245,158,11,.07),tra
 h1,h2,h3{color:var(--ivory);text-wrap:balance}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .byoc-cosmic-canvas{background:radial-gradient(120% 45% at 50% -8%,rgba(245,158,11,.13),transparent 62%),linear-gradient(180deg,#060812 0%,#0B0F24 100%)}
-.byoc-glass{background:rgba(15,22,48,.78);border:1px solid rgba(245,158,11,.22);backdrop-filter:blur(20px);box-shadow:var(--shadow-frost)}
+.byoc-glass{background:rgba(11,15,36,.78);border:1px solid rgba(245,158,11,.22);backdrop-filter:blur(20px);box-shadow:var(--shadow-frost)}
 .byoc-gold-grid{background-image:linear-gradient(rgba(245,158,11,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(245,158,11,.035) 1px,transparent 1px);background-size:28px 28px}
 .byoc-primary{background:linear-gradient(90deg,#F59E0B,#EA580C);color:#060812;font-weight:800}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
