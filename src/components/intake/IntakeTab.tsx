@@ -33,6 +33,7 @@ export const IntakeTab: React.FC = () => {
   const { t } = useIndianLanguage();
   const {
     masterResume,
+    user,
     geminiApiKey,
     stagedParsedResume,
     setStagedParsedResume,
@@ -132,8 +133,14 @@ export const IntakeTab: React.FC = () => {
   };
 
   const hasSavedResume = hasMasterResume();
-  const completenessScore = calculateCompleteness(masterResume);
-  const isHalfBuilt = masterResume && completenessScore < 85;
+  const withAccountFallback = (profile: MasterResume): MasterResume => ({
+    ...profile,
+    contactInfo: {
+      ...profile.contactInfo,
+      name: profile.contactInfo.name || user?.name || '',
+      email: profile.contactInfo.email || user?.email || ''
+    }
+  });
 
   const handleFileDrop = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -154,14 +161,15 @@ export const IntakeTab: React.FC = () => {
           message: result.error || 'No selectable text stream was found. Please paste your resume text below in the manual fallback.'
         });
       } else if (result.parsedProfile) {
-        setStagedParsedResume(result.parsedProfile);
-        setLocalStagedProfile(result.parsedProfile);
+        const profileWithAccount = withAccountFallback(result.parsedProfile);
+        setStagedParsedResume(profileWithAccount);
+        setLocalStagedProfile(profileWithAccount);
         setShowReplaceMasterConfirm(false);
         setAiStructuringError(null);
-        setEditableStagedSummary(result.parsedProfile.summary);
-        setEditableHeadline(result.parsedProfile.headline);
-        setEditableName(result.parsedProfile.contactInfo.name || '');
-        setEditableEmail(result.parsedProfile.contactInfo.email || '');
+        setEditableStagedSummary(profileWithAccount.summary);
+        setEditableHeadline(profileWithAccount.headline);
+        setEditableName(profileWithAccount.contactInfo.name || '');
+        setEditableEmail(profileWithAccount.contactInfo.email || '');
         addToast({
           type: 'info',
           title: 'Review Required',
@@ -208,14 +216,15 @@ export const IntakeTab: React.FC = () => {
           manualPasteText.length
         );
 
-        setStagedParsedResume(parsed);
-        setLocalStagedProfile(parsed);
+        const profileWithAccount = withAccountFallback(parsed);
+        setStagedParsedResume(profileWithAccount);
+        setLocalStagedProfile(profileWithAccount);
         setShowReplaceMasterConfirm(false);
         setAiStructuringError(null);
-        setEditableStagedSummary(parsed.summary);
-        setEditableHeadline(parsed.headline);
-        setEditableName(parsed.contactInfo.name || '');
-        setEditableEmail(parsed.contactInfo.email || '');
+        setEditableStagedSummary(profileWithAccount.summary);
+        setEditableHeadline(profileWithAccount.headline);
+        setEditableName(profileWithAccount.contactInfo.name || '');
+        setEditableEmail(profileWithAccount.contactInfo.email || '');
         setScannedFallbackActive(false);
         setManualPasteText('');
 
@@ -414,37 +423,6 @@ export const IntakeTab: React.FC = () => {
           </div>
         )}
       </div>
-
-      {/* Half-Built Resume Alert & Interactive Upgrade Bar */}
-      {isHalfBuilt && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
-              <Gauge className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-xs font-bold text-amber-200">
-                  Half-Built Resume Detected ({completenessScore}% Complete)
-                </h4>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  Your Resume Needs More Details
-                </span>
-              </div>
-              <p className="text-[11px] text-amber-300/80 mt-1">
-                Your resume needs a few more details, such as work history or skills. Use the step-by-step builder to add them.
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => setShowBuilderModal(true)}
-            className="self-start sm:self-auto px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0 shadow-sm"
-          >
-            Launch Builder Panel
-          </button>
-        </div>
-      )}
 
       {/* Mandatory Review Gate (If Staged File Exists) */}
       {stagedParsedResume && (
