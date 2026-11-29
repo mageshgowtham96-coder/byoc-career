@@ -1064,12 +1064,13 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       </p>
                     </div>
 
+                    {loginLocked && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Too many incorrect password attempts. Use your recovery code or wait {lockSecondsRemaining} seconds.</p>}
                     <button
                       type="submit"
-                      disabled={isProcessing}
+                      disabled={isProcessing || loginLocked}
                       className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer disabled:opacity-60"
                     >
-                      {isProcessing ? (
+                      {loginLocked ? `Try again in ${lockSecondsRemaining}s` : isProcessing ? (
                         <>
                           <RefreshCw className="w-4 h-4 text-sky-300 animate-spin" />
                           <span>Logging in…</span>
