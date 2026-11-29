@@ -69,7 +69,7 @@ async function saveResumeFromManualPaste(page: Page) {
 
 async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company') {
   await page.getByRole('button', { name: 'Find Jobs' }).click();
-  await page.getByRole('button', { name: 'Add a Job', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Or paste job description text', exact: true }).click();
   const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
   await dialogForm.getByPlaceholder('Enter job title').fill(role);
   await dialogForm.getByPlaceholder('Enter company name').fill(company);
