@@ -542,7 +542,6 @@ export const SourcingTab: React.FC = () => {
             })}
           </div>
         </div>
-      </div>
 
       <section className="p-3.5 rounded-2xl border border-amber-500/20 bg-[#0F172A] space-y-3">
         <h3 className="text-sm font-bold text-white">{t('Add a Job')}</h3>
@@ -589,16 +588,7 @@ export const SourcingTab: React.FC = () => {
                   ? 'No saved or imported positions match your current filters. Adjust your keywords or location, or paste a job description from an external portal.'
                   : 'BYOC does not invent job postings. Paste a job description from an external portal to get started.'}
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddJobModal(true)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] font-bold text-xs shadow-lg shadow-amber-500/20 transition cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>Add a Job</span>
-                </button>
-              </div>
+
             </div>
           ) : (
             <div className="p-8 rounded-3xl bg-slate-800/40 border border-slate-800 text-center">
