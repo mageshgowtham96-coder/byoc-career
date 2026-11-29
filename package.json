@@ -12,7 +12,8 @@
     "test": "vitest run",
     "check": "bun run lint && bun run test && bun run build",
     "android:sync": "bun run build && bunx cap sync android",
-    "android:debug": "bun run android:sync && cd android && gradlew.bat assembleDebug"
+    "android:debug": "bun run android:sync && cd android && gradlew.bat assembleDebug",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
@@ -45,6 +46,7 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "vitest": "^2.0.0"
+    "vitest": "^2.0.0",
+    "@playwright/test": "^1.56.1"
   }
 }
