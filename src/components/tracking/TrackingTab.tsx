@@ -150,7 +150,7 @@ export const TrackingTab: React.FC = () => {
             className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer shadow-sm"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isEmailSyncing ? 'animate-spin' : ''}`} />
-            <span>{isEmailSyncing ? 'Checking...' : '{t('Check saved email updates')}'}</span>
+            <span>{isEmailSyncing ? 'Checking...' : t('Check saved email updates')}</span>
           </button>
         </div>
       </div>
