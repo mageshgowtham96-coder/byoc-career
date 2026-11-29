@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
   extractResumeFile,
   parseRawResumeToStructured,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react';
 
 export const IntakeTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     masterResume,
     geminiApiKey,
@@ -672,11 +674,11 @@ export const IntakeTab: React.FC = () => {
 
       {/* Saved resume strip or upload/update zone */}
       {hasSavedResume&&!showUploadReplace&&<div className="byoc-glass rounded-2xl p-3.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0"><CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0"/><span className="text-sm font-semibold text-emerald-200">Master Resume Saved ✓</span></div>
-        <button type="button" onClick={()=>setShowUploadReplace(true)} className="rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 px-3 py-2 text-xs font-semibold whitespace-nowrap">Update / Replace</button>
+        <div className="flex items-center gap-2 min-w-0"><CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0"/><span className="text-sm font-semibold text-emerald-200">{t('Master Resume Saved ✓')}</span></div>
+        <button type="button" onClick={()=>setShowUploadReplace(true)} className="rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 px-3 py-2 text-xs font-semibold whitespace-nowrap">{t('Update / Replace')}</button>
       </div>}
       {(!hasSavedResume||showUploadReplace)&&<div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-        {hasSavedResume&&showUploadReplace&&<button type="button" onClick={()=>setShowUploadReplace(false)} className="md:col-span-12 justify-self-start rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300">Cancel Update</button>}
+        {hasSavedResume&&showUploadReplace&&<button type="button" onClick={()=>setShowUploadReplace(false)} className="md:col-span-12 justify-self-start rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300">{t('Cancel Update')}</button>}
         {/* Upload Dropzone */}
         <div className="md:col-span-7">
           <div
@@ -845,10 +847,10 @@ export const IntakeTab: React.FC = () => {
                 <span>Add Milestone</span>
               </button>
               <button type="button" onClick={()=>void handleMasterResumeExport('docx')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
-                <Download className="w-3.5 h-3.5"/><span>{isExportingMaster?'Preparing…':'Download Master Word (.DOCX)'}</span>
+                <Download className="w-3.5 h-3.5"/><span>{isExportingMaster?'Preparing…':'{t('Download Master Word (.DOCX)')}'}</span>
               </button>
               <button type="button" onClick={()=>void handleMasterResumeExport('pdf')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
-                <Download className="w-3.5 h-3.5"/><span>Download Master PDF</span>
+                <Download className="w-3.5 h-3.5"/><span>{t('Download Master PDF')}</span>
               </button>
               <button
                 onClick={() => setActiveTab('sourcing')}
