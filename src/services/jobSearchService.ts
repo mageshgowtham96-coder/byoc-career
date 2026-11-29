@@ -1,4 +1,5 @@
 import type { JobPosting, MasterResume, JobSourcePortal, PortalShortcut } from '../types';
+import { importJobFromUrl } from './jobUrlImporter';
 
 export interface JobSearchQueryParams {
   query?: string;
@@ -333,13 +334,10 @@ export function parseJobPageMarkdown(markdown:string):ExtractedJobDetails|null {
 }
 
 export async function fetchAndExtractJobFromUrl(jobUrl:string,_geminiApiKey?:string):Promise<JobPosting> {
- const clean=sanitizeExternalHttpUrl(jobUrl);if(!clean)throw new Error('Please enter a valid HTTP(S) job listing URL.');
+ const clean=sanitizeExternalHttpUrl(jobUrl);
+ if(!clean)throw new Error('Please enter a valid HTTP(S) job listing URL.');
  const cached=urlImportCache.get(clean);if(cached)return {...cached};
- const response=await fetch('https://r.jina.ai/'+encodeURIComponent(clean),{signal:AbortSignal.timeout(20000),headers:{Accept:'text/plain'}});
- if(!response.ok)throw new Error('Automatic page reading failed ('+response.status+'). Paste the job description manually instead.');
- const markdown=await response.text();const parsed=parseJobPageMarkdown(markdown);
- if(!parsed)throw new Error('Listing is blocked, login-walled, or lacks enough job details. Paste the job description manually.');
- const job:JobPosting={id:'url-import-'+Date.now(),title:parsed.title,company:parsed.company,location:parsed.location,workplaceType:parsed.workplaceType,salary:'Undisclosed',postedDate:'Imported just now',jobDescriptionRaw:parsed.jobDescriptionRaw,url:clean,source:'URL Auto-Import',skillsRequired:parsed.skillsRequired,fitScore:null,matchedKeywords:[],missingKeywords:[],experienceLevel:'Unspecified'};
+ const job=await importJobFromUrl(clean);
  urlImportCache.set(clean,job);return job;
 }
 
