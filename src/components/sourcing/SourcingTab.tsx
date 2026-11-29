@@ -367,7 +367,7 @@ export const SourcingTab: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <Briefcase className="w-6 h-6 text-sky-400" />
+            <Briefcase className="w-6 h-6 text-amber-400" />
             <span>{t('Find Jobs')}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
@@ -379,7 +379,7 @@ export const SourcingTab: React.FC = () => {
       </div>
 
       {/* Unified title + city search at the top */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#0F172A] border border-amber-500/20">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20">
         <div className="relative">
           <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter job title')}</label>
           <Search className="w-4 h-4 text-amber-400 absolute left-3 top-[2.35rem]" />
@@ -387,7 +387,7 @@ export const SourcingTab: React.FC = () => {
             value={searchQuery} onFocus={()=>setOccupationSuggestionsOpen(true)} onChange={(e)=>{setSearchQuery(e.target.value);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
             onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim().length>=2){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
             placeholder={t('Enter job title')} className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
-          {occupationSuggestionsOpen&&occupationSuggestions.length>0&&<div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">{occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={'occupation-option-'+i} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(suggestion);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/10 border-b border-slate-800 last:border-0">{suggestion}</button>)}</div>}
+          {occupationSuggestionsOpen&&occupationSuggestions.length>0&&<div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">{occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={'occupation-option-'+i} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(suggestion);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/10 border-b border-amber-500/20 last:border-0">{suggestion}</button>)}</div>}
         </div>
         <div className="relative">
           <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter preferred city')}</label>
@@ -424,11 +424,11 @@ export const SourcingTab: React.FC = () => {
       )}
 
       {/* External Portal Shortcuts (Shortcut Only — No Live API) */}
-        <div className="p-3.5 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-2.5">
+        <div className="p-3.5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <ExternalLink className="w-3.5 h-3.5 text-sky-400" />
+                <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
                 <span>External Portal Shortcuts</span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300">
                   Shortcut Only · No Live Feed
@@ -442,7 +442,7 @@ export const SourcingTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowAddShortcutForm(!showAddShortcutForm)}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
+              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>{showAddShortcutForm ? 'Close' : 'Add Portal Shortcut'}</span>
@@ -460,7 +460,7 @@ export const SourcingTab: React.FC = () => {
                   value={shortcutName}
                   onChange={(e) => setShortcutName(e.target.value)}
                   placeholder="e.g. Wellfound or Company Careers"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   required
                 />
               </div>
@@ -473,14 +473,14 @@ export const SourcingTab: React.FC = () => {
                   value={shortcutUrl}
                   onChange={(e) => setShortcutUrl(e.target.value)}
                   placeholder="https://wellfound.com/jobs?q={query}"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   required
                 />
               </div>
               <div className="sm:col-span-2">
                 <button
                   type="submit"
-                  className="w-full px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
+                  className="w-full px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition cursor-pointer"
                 >
                   Save
                 </button>
@@ -502,20 +502,20 @@ export const SourcingTab: React.FC = () => {
               return (
                 <div
                   key={shortcut.id}
-                  className="inline-flex items-center gap-1 rounded-xl bg-slate-800/90 border border-slate-700/80 pl-2.5 pr-1.5 py-1 text-xs"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#0B0F24]/80 border border-slate-700/80 pl-2.5 pr-1.5 py-1 text-xs"
                   title={shortcut.note || shortcut.name}
                 >
                   <a
                     href={targetHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-slate-200 hover:text-sky-300 font-semibold transition"
+                    className="inline-flex items-center gap-1.5 text-slate-200 hover:text-amber-300 font-semibold transition"
                   >
                     <span>{shortcut.name}</span>
                     {shortcut.id === 'portal-glassdoor' && (
                       <span className="text-[10px] font-mono text-amber-300/90">(External Only)</span>
                     )}
-                    <ExternalLink className="w-3 h-3 text-sky-400" />
+                    <ExternalLink className="w-3 h-3 text-amber-400" />
                   </a>
                   {!shortcut.isBuiltIn && (
                     <button
@@ -533,7 +533,7 @@ export const SourcingTab: React.FC = () => {
           </div>
         </div>
 
-      <section className="p-3.5 rounded-2xl border border-amber-500/20 bg-[#0F172A] space-y-3">
+      <section className="p-3.5 rounded-2xl border border-amber-500/20 bg-[#0B0F24]/80 space-y-3">
         <h3 className="text-sm font-bold text-white">{t('Add a Job')}</h3>
         <div className="flex flex-col sm:flex-row gap-2">
           <Link2 className="w-4 h-4 text-amber-400 mt-2 shrink-0" />
@@ -558,7 +558,7 @@ export const SourcingTab: React.FC = () => {
             </span>
           </div>
           <p className="text-[11px] text-slate-400">{liveSearchReport.locationNotice}</p>
-          {liveSearchReport.sourcesQueried.some(x=>x.includes('JobsEveryHour'))&&<p className="text-[10px] text-slate-500">Job data provided by <a href="https://jobseveryhour.com" target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">JobsEveryHour</a>. Listings link to the source posting.</p>}
+          {liveSearchReport.sourcesQueried.some(x=>x.includes('JobsEveryHour'))&&<p className="text-[10px] text-slate-500">Job data provided by <a href="https://jobseveryhour.com" target="_blank" rel="noopener noreferrer" className="text-amber-400 underline">JobsEveryHour</a>. Listings link to the source posting.</p>}
         </div>
       )}
 
@@ -567,7 +567,7 @@ export const SourcingTab: React.FC = () => {
         {filteredJobs.length === 0 ? (
           jobs.length === 0 ? (
             <div className="p-10 rounded-3xl bg-slate-800/50 border border-slate-700/80 text-center max-w-xl mx-auto my-6">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto mb-4">
+              <div className="w-14 h-14 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mx-auto mb-4">
                 <FileText className="w-7 h-7" />
               </div>
               <h3 className="text-base font-bold text-white mb-2">
@@ -581,7 +581,7 @@ export const SourcingTab: React.FC = () => {
 
             </div>
           ) : (
-            <div className="p-8 rounded-3xl bg-slate-800/40 border border-slate-800 text-center">
+            <div className="p-8 rounded-3xl bg-[#0B0F24]/80 border border-amber-500/20 text-center">
               <p className="text-xs text-slate-400 mb-3">No matching opportunities found for your criteria.</p>
               <button
                 type="button"
@@ -614,21 +614,21 @@ export const SourcingTab: React.FC = () => {
                   isPreviouslyTracked
                     ? 'border-slate-700/50 bg-slate-900/40 opacity-55 grayscale-[.15]'
                     : isUpgrade
-                    ? 'border-indigo-500/80 bg-gradient-to-br from-slate-800 via-slate-800/90 to-indigo-950/30 shadow-xl shadow-indigo-950/40'
+                    ? 'border-amber-500/80 bg-gradient-to-br from-slate-800 via-slate-800/90 to-amber-950/30 shadow-xl shadow-amber-950/40'
                     : isSelected
-                    ? 'border-sky-500 bg-slate-800 shadow-xl shadow-sky-950/30 ring-1 ring-sky-500/50'
-                    : 'border-slate-800 bg-slate-800/70 hover:border-slate-700 hover:bg-slate-800/90'
+                    ? 'border-amber-500 bg-slate-800 shadow-xl shadow-amber-950/30 ring-1 ring-amber-500/50'
+                    : 'border-amber-500/20 bg-slate-800/70 hover:border-slate-700 hover:bg-[#0B0F24]/80'
                 }`}
               >
                 {/* Glowing Top Accent for Role Upgrade */}
                 {isUpgrade && (
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-indigo-500 to-purple-500" />
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-500" />
                 )}
 
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="text-xs font-mono font-bold text-sky-400">
+                      <span className="text-xs font-mono font-bold text-amber-400">
                         {job.company}
                       </span>
                       <span className="text-slate-600">•</span>
@@ -636,28 +636,28 @@ export const SourcingTab: React.FC = () => {
 
                       {/* Source Portal Chip */}
                       <span className="px-2 py-0.5 rounded-full bg-slate-700/60 text-slate-300 border border-slate-600/50 text-[10px] font-mono font-semibold flex items-center gap-1">
-                        <Globe className="w-2.5 h-2.5 text-indigo-400" />
+                        <Globe className="w-2.5 h-2.5 text-amber-400" />
                         <span>{job.source}</span>
                       </span>
 
                       {/* Sourcing Collision Filter Tag */}
                       {isPreviouslyTracked && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
-                          <BookmarkCheck className="w-3 h-3 text-purple-400" />
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
+                          <BookmarkCheck className="w-3 h-3 text-amber-400" />
                           <span>{historyBadge}</span>
                         </span>
                       )}
 
                       {/* Distinct Glowing Visual Badge for Role Upgrade */}
                       {isUpgrade && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-indigo-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
+                        <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
                           <TrendingUp className="w-3 h-3 text-amber-400" />
                           <span>⭐ Unlocked Career Upgrade</span>
                         </span>
                       )}
 
                       {isSelected && (
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold font-mono">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold font-mono">
                           Target Selected
                         </span>
                       )}
@@ -716,16 +716,16 @@ export const SourcingTab: React.FC = () => {
 
                 {/* Role Upgrade Analytical Micro-Gap Analysis Overlay */}
                 {isUpgrade && job.roleUpgradeReason && (
-                  <div className="mb-4 p-3 rounded-2xl bg-indigo-950/40 border border-indigo-500/30 text-xs space-y-1">
-                    <div className="flex items-center gap-1.5 font-bold text-indigo-300 text-[11px]">
-                      <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                  <div className="mb-4 p-3 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-xs space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-300 text-[11px]">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                       <span>Role-Growth Analysis ({job.pastTitleMatchRef || 'Senior -> Staff Upgrade'})</span>
                     </div>
                     <p className="text-slate-200 leading-snug">
                       {job.roleUpgradeReason}
                     </p>
                     {job.roleUpgradeGapAnalysis && (
-                      <p className="text-sky-300/80 text-[11px] pt-1 border-t border-indigo-500/20">
+                      <p className="text-amber-300/80 text-[11px] pt-1 border-t border-amber-500/20">
                         <strong>Bridge Strategy:</strong> {job.roleUpgradeGapAnalysis}
                       </p>
                     )}
@@ -753,7 +753,7 @@ export const SourcingTab: React.FC = () => {
                 </div>
 
                 {/* Raw JD Preview: hide the duplicate snippet while the full description is expanded */}
-                {expandedJobId!==job.id&&<p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-slate-800">
+                {expandedJobId!==job.id&&<p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-amber-500/20">
                   {job.jobDescriptionRaw}
                 </p>}
 
@@ -765,7 +765,7 @@ export const SourcingTab: React.FC = () => {
                     <h4 className="text-sm font-bold text-ivory">Full Job Description</h4>
                     <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
                   </div>
-                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200">Verify on Original Site ↗</a>}
+                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">Verify on Original Site ↗</a>}
                   <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||'No full job description was provided.'}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">Matched Qualifications (Found in your resume)</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
@@ -783,7 +783,7 @@ export const SourcingTab: React.FC = () => {
                       className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700/80 cursor-not-allowed select-none"
                       title="Role is already recorded in your Tracking Pipeline. Duplicate selection disabled to prevent resifting fatigue."
                     >
-                      <BookmarkCheck className="w-3.5 h-3.5 text-purple-400" />
+                      <BookmarkCheck className="w-3.5 h-3.5 text-amber-400" />
                       <span>{historyBadge}</span>
                     </div>
                   ) : (
@@ -793,8 +793,8 @@ export const SourcingTab: React.FC = () => {
                         isSelected
                           ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                           : isUpgrade
-                          ? 'bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white shadow-md'
-                          : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                          ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-md'
+                          : 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]'
                       }`}
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
@@ -823,7 +823,7 @@ export const SourcingTab: React.FC = () => {
                           href={validJobUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-xs font-semibold transition"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>Open Listing</span>
@@ -862,9 +862,9 @@ export const SourcingTab: React.FC = () => {
                         ? 'Add your master resume in the Intake tab to unlock AI tailoring'
                         : 'Tailor application kit for this position'
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition cursor-pointer ml-auto"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition cursor-pointer ml-auto"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                     <span>Tailor Resume</span>
                   </button>
                 </div>
@@ -885,12 +885,12 @@ export const SourcingTab: React.FC = () => {
                       value={inlineUrlDraft}
                       onChange={(e) => setInlineUrlDraft(e.target.value)}
                       placeholder="https://company.com/careers/role-id"
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500"
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                       required
                     />
                     <button
                       type="submit"
-                      className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer"
                     >
                       Save Link
                     </button>
@@ -992,7 +992,7 @@ export const SourcingTab: React.FC = () => {
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
                     placeholder={t('Enter job title')}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                     required
                   />
                 </div>
@@ -1005,7 +1005,7 @@ export const SourcingTab: React.FC = () => {
                     value={customCompany}
                     onChange={(e) => setCustomCompany(e.target.value)}
                     placeholder="Enter company name"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                     required
                   />
                 </div>
@@ -1021,7 +1021,7 @@ export const SourcingTab: React.FC = () => {
                     value={customUrl}
                     onChange={(e) => setCustomUrl(e.target.value)}
                     placeholder="Paste a job link (URL)"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
@@ -1031,7 +1031,7 @@ export const SourcingTab: React.FC = () => {
                   <select
                     value={customSource}
                     onChange={(e) => setCustomSource(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   >
                     <option value="User Import">User Import (Direct Paste)</option>
                     {portalShortcuts.map((ps) => (
@@ -1052,7 +1052,7 @@ export const SourcingTab: React.FC = () => {
                   <select
                     value={customWorkplace}
                     onChange={(e) => setCustomWorkplace(e.target.value as 'Remote' | 'Hybrid' | 'On-site' | 'Unspecified')}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   >
                     <option value="Unspecified">Unspecified</option>
                     <option value="Remote">Remote</option>
@@ -1069,7 +1069,7 @@ export const SourcingTab: React.FC = () => {
                     value={customLocation}
                     onChange={(e) => setCustomLocation(e.target.value)}
                     placeholder="Any city or Remote"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
@@ -1081,7 +1081,7 @@ export const SourcingTab: React.FC = () => {
                     value={customSalary}
                     onChange={(e) => setCustomSalary(e.target.value)}
                     placeholder="Salary (optional)"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -1095,7 +1095,7 @@ export const SourcingTab: React.FC = () => {
                   value={customSkills}
                   onChange={(e) => setCustomSkills(e.target.value)}
                   placeholder="TypeScript, React, Node.js, GraphQL, Docker"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                 />
               </div>
 
