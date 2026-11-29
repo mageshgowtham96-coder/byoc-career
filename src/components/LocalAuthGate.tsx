@@ -724,7 +724,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             <p className="text-xs text-slate-300 leading-relaxed">
               Save this recovery code somewhere safe. It is the only way to restore your information if you forget your password.
             </p>
-            <div className="p-3 rounded-xl bg-slate-950 border border-indigo-500/30 font-mono text-sm text-center text-sky-300 select-all font-bold tracking-wider">
+            <div data-testid="recovery-code" className="p-3 rounded-xl bg-slate-950 border border-indigo-500/30 font-mono text-sm text-center text-sky-300 select-all font-bold tracking-wider">
               {createdRecoveryPhrase}
             </div>
             <button
