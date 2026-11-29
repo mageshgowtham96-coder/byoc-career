@@ -423,7 +423,7 @@ export const SourcingTab: React.FC = () => {
               setOptionalLocation(value);
               setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
             }}
-            placeholder="City or region (e.g. Bengaluru)"
+            placeholder="Any city or Remote"
             className="px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 w-52"
           />
         </div>
@@ -605,7 +605,7 @@ export const SourcingTab: React.FC = () => {
             onFocus={()=>setOccupationSuggestionsOpen(true)}
             onChange={(e) => {setSearchQuery(e.target.value);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
             onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim()){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
-            placeholder="Occupation / job title (type 2+ letters)..."
+            placeholder="Enter job title"
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
           />
           {occupationSuggestionsOpen&&occupationSuggestions.length>0&&(
@@ -861,7 +861,7 @@ export const SourcingTab: React.FC = () => {
                       <p className="leading-relaxed">{matchWarning}</p>
                     </div>
                     <p className="mt-1 pl-6 text-[11px] text-amber-200/80">
-                      This is an advisory only. You can still continue to Tailor Kit or mark the job as Applied.
+                      This is an advisory only. You can continue to My Resume or mark the job as Applied.
                     </p>
                   </div>
                 )}
@@ -996,7 +996,7 @@ export const SourcingTab: React.FC = () => {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition cursor-pointer ml-auto"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Tailor Kit</span>
+                    <span>Tailor Resume</span>
                   </button>
                 </div>
 
@@ -1122,7 +1122,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="e.g. Lead Software Engineer"
+                    placeholder="Job title"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1135,7 +1135,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customCompany}
                     onChange={(e) => setCustomCompany(e.target.value)}
-                    placeholder="e.g. Acme Tech"
+                    placeholder="Company name"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1199,7 +1199,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customLocation}
                     onChange={(e) => setCustomLocation(e.target.value)}
-                    placeholder="e.g. San Francisco, CA"
+                    placeholder="Any city or Remote"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -1211,7 +1211,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customSalary}
                     onChange={(e) => setCustomSalary(e.target.value)}
-                    placeholder="e.g. $170k - $200k"
+                    placeholder="Salary (optional)"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                   />
                 </div>
