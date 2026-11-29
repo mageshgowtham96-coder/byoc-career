@@ -193,7 +193,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await register(page);
     const url = 'https://blocked.example.test/jobs/partial';
     await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No structured job data</body></html>' }));
-    await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', body: '# Just a moment...\\nEnable JavaScript and cookies' }));
+    await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\\nEnable JavaScript and cookies' }));
     await page.getByRole('button', { name: 'Find Jobs' }).click();
     await page.getByPlaceholder('Paste job URL to auto-import the full description').fill(url);
     await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
@@ -205,16 +205,18 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
   test('blocked job URL shows a calm fallback and the manual job form preserves user-entered text', async ({ page }) => {
     await register(page);
-    await page.route('**/r.jina.ai/**', route => route.fulfill({ status: 403, body: 'Access denied by source site' }));
+    const originalUrl = 'https://blocked.example.test/job/123';
+    await page.route(originalUrl, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No JobPosting schema</body></html>' }));
+    await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: 'Access denied by source site' }));
     await page.getByRole('button', { name: 'Find Jobs' }).click();
     const urlInput = page.getByPlaceholder('Paste job URL to auto-import the full description');
-    await urlInput.fill('https://r.jina.ai/http://blocked.example/job/123');
+    await urlInput.fill(originalUrl);
     await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
-    await expect(page.getByText('Could not retrieve the full job description automatically. Paste the job details below to continue.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15_000 });
 
     const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
     await expect(form).toBeVisible();
-    await expect(form.getByPlaceholder('https://www.glassdoor.com/job-listing/...')).toHaveValue('https://r.jina.ai/http://blocked.example/job/123');
+    await expect(form.getByPlaceholder('https://www.glassdoor.com/job-listing/...')).toHaveValue(originalUrl);
     const manualText = 'Manually pasted description survives the blocked source request. Required: SQL and test design.';
     await form.getByPlaceholder(/Paste the full JD text/i).fill(manualText);
     await expect(form.getByPlaceholder(/Paste the full JD text/i)).toHaveValue(manualText);
