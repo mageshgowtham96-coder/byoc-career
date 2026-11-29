@@ -36,10 +36,10 @@ export default function App() {
    <div className="flex-1 flex w-full max-w-[1440px] mx-auto"><NavigationShell/>
     <main style={{paddingBottom:'calc(5rem + env(safe-area-inset-bottom,0px))'}} className="flex-1 min-w-0 px-4 pt-5 sm:px-6 lg:px-8 md:pb-10">
      <div className={activeTab==='dashboard'?'block animate-in fade-in duration-150':'hidden'}><DashboardTab/></div>
-     <div className={activeTab==='intake'?'block animate-in fade-in duration-150':'hidden'}><IntakeTab/></div>
+     <div className={activeTab==='intake'||activeTab==='customization'?'block animate-in fade-in duration-150':'hidden'}><ResumeHub/></div>
      <div className={activeTab==='sourcing'?'block animate-in fade-in duration-150':'hidden'}><SourcingTab/></div>
      <div className={activeTab==='vetting'?'block animate-in fade-in duration-150':'hidden'}><VettingTab/></div>
-     <div className={activeTab==='customization'?'block animate-in fade-in duration-150':'hidden'}><CustomizationTab/></div>
+
      <div className={activeTab==='tracking'?'block animate-in fade-in duration-150':'hidden'}><TrackingTab/></div>
      <div className={activeTab==='prepzone'?'block animate-in fade-in duration-150':'hidden'}><PrepZone/></div>
      <div className={activeTab==='settings'?'block animate-in fade-in duration-150':'hidden'}><SettingsTab/></div>
