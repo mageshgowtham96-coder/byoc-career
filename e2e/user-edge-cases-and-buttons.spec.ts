@@ -4,7 +4,7 @@ import { PDFDocument } from 'pdf-lib';
 type RuntimeDiagnostics = { pageErrors: string[]; consoleErrors: string[] };
 
 const test = base.extend<{ diagnostics: RuntimeDiagnostics }>({
-  diagnostics: async ({ page }, use) => {
+  diagnostics: [async ({ page }, use) => {
     const diagnostics: RuntimeDiagnostics = { pageErrors: [], consoleErrors: [] };
     page.on('pageerror', error => diagnostics.pageErrors.push(error.stack || error.message));
     page.on('console', message => {
