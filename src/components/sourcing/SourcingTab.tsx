@@ -66,6 +66,7 @@ export const SourcingTab: React.FC = () => {
   const [optionalLocation, setOptionalLocation] = useState(
     candidatePreferences?.preferredLocations?.[0] || ''
   );
+  const [locationSuggestionsOpen, setLocationSuggestionsOpen] = useState(false);
   const [isSearchingLive, setIsSearchingLive] = useState(false);
   const [liveSearchReport, setLiveSearchReport] = useState<JobSearchResult | null>(null);
   const [showAddJobModal, setShowAddJobModal] = useState(false);
@@ -103,6 +104,15 @@ export const SourcingTab: React.FC = () => {
   );
 
   const resumeIngested = hasMasterResume();
+  const cityAliases: Record<string,string> = {trichy:'Tiruchirappalli',tiruchirappalli:'Trichy',bangalore:'Bengaluru',bengaluru:'Bangalore',madras:'Chennai',chennai:'Madras',bombay:'Mumbai',mumbai:'Bombay',cochin:'Kochi',kochi:'Cochin'};
+  const normalizeCity = (value:string) => cityAliases[value.trim().toLowerCase()] || value.trim();
+  const locationCandidates = React.useMemo(()=>Array.from(new Set([
+    ...jobs.map(j=>j.location.split(/[·,]/)[0].trim()),
+    masterResume?.contactInfo.location || '',
+    ...candidatePreferences.preferredLocations
+  ].filter(Boolean).flatMap(value=>[value,normalizeCity(value)]))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
+  const locationSuggestions = optionalLocation.trim().length>=2 ? locationCandidates.filter(value=>value.toLowerCase().includes(optionalLocation.trim().toLowerCase())||normalizeCity(value).toLowerCase().includes(optionalLocation.trim().toLowerCase())).slice(0,6) : [];
+
 
   const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.rawText||'',jobs.map(j=>j.title)),[searchQuery,masterResume?.rawText,jobs]);
   const handleDiscoverJobs=async(title=searchQuery)=>{
@@ -417,19 +427,26 @@ export const SourcingTab: React.FC = () => {
           <label htmlFor="sourcing-location-filter" className="font-bold text-white">
             Filter by location:
           </label>
-          <input
-            id="sourcing-location-filter"
-            type="text"
-            aria-label="Filter saved and imported positions by location"
-            value={optionalLocation}
-            onChange={(e) => {
-              const value = e.target.value;
-              setOptionalLocation(value);
-              setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
-            }}
-            placeholder="Any city or Remote"
-            className="px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 w-52"
-          />
+          <div className="relative w-52">
+            <input
+              id="sourcing-location-filter"
+              type="text"
+              aria-label="Filter saved and imported positions by location"
+              value={optionalLocation}
+              onFocus={()=>setLocationSuggestionsOpen(true)}
+              onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setOptionalLocation(value);
+                setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
+                setLocationSuggestionsOpen(true);
+              }}
+              placeholder="Any city or Remote"
+              autoComplete="off"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+            />
+            {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}</div>}
+          </div>
         </div>
         <p className="text-[11px] text-slate-400 leading-relaxed">
           BYOC searches jobs saved here or jobs you add yourself. External portal shortcuts open their websites; job listings are not fetched from those sites.
