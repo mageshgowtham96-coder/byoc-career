@@ -59,7 +59,7 @@ export const IntakeTab: React.FC = () => {
 
   // Clear Master Resume Confirmation State
   const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
-  const [showReplaceMasterConfirm, setShowReplaceMasterConfirm] = useState(false);
+  const [showReplaceMasterConfirm, setShowReplaceMasterConfirm] = useState(false);\n  const [showUploadReplace, setShowUploadReplace] = useState(false);
 
   // Half-Built Resume Builder State
   const [showBuilderModal, setShowBuilderModal] = useState(false);
@@ -126,7 +126,7 @@ export const IntakeTab: React.FC = () => {
     return Math.min(100, score);
   };
 
-  const completenessScore = calculateCompleteness(masterResume);
+  const hasSavedResume = hasMasterResume();\n  const completenessScore = calculateCompleteness(masterResume);
   const isHalfBuilt = masterResume && completenessScore < 85;
 
   const handleFileDrop = async (files: FileList | null) => {
@@ -635,8 +635,12 @@ export const IntakeTab: React.FC = () => {
         />
       )}
 
-      {/* Upload Zone & Manual Paste Fallback */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+      {/* Saved resume strip or upload/update zone */}
+      {hasSavedResume&&!showUploadReplace&&<div className="byoc-glass rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0"><CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0"/><span className="text-sm font-semibold text-emerald-200">Master Resume Saved ✓</span></div>
+        <button type="button" onClick={()=>setShowUploadReplace(true)} className="rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 px-3 py-2 text-xs font-semibold whitespace-nowrap">Update / Replace</button>
+      </div>}
+      {(!hasSavedResume||showUploadReplace)&&<div className="grid grid-cols-1 md:grid-cols-12 gap-5">
         {/* Upload Dropzone */}
         <div className="md:col-span-7">
           <div
@@ -767,7 +771,7 @@ export const IntakeTab: React.FC = () => {
             </button>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Active Master Resume Profile Slab */}
       {masterResume ? (
