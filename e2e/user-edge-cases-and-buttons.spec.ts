@@ -178,7 +178,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByRole('button', { name: 'Find Jobs' }).click();
     await page.getByPlaceholder('Paste job URL to auto-import the full description').fill('https://schema.example.test/jobs/qa');
     await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
-    const card = page.locator('article').filter({ has: page.getByRole('heading', { name: 'QA Engineer' }) }).first();
+    const heading = page.getByRole('heading', { name: 'QA Engineer' });
+    const card = heading.locator('xpath=../../..');
     await expect(card).toBeVisible({ timeout: 15000 });
     await card.getByRole('button', { name: 'See Details' }).click();
     await expect(card.getByText('Verified from Official Job Schema')).toBeVisible();
