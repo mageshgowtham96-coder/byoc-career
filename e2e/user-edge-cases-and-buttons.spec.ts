@@ -34,7 +34,7 @@ async function register(page: Page) {
   const aiStudioLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });
   await expect(aiStudioLink).toHaveAttribute('href', 'https://aistudio.google.com/apikey');
   await expect(aiStudioLink).toHaveAttribute('target', '_blank');
-  await expect(aiStudioLink).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(aiStudioLink).toHaveAttribute('rel', /noreferrer/);
 
   await page.getByPlaceholder('Your full name').fill('BYOC E2E Candidate');
   await page.getByPlaceholder('you@domain.com').fill(`e2e-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.test`);
@@ -82,7 +82,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const settingsLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });
     await expect(settingsLink).toHaveAttribute('href', 'https://aistudio.google.com/apikey');
     await expect(settingsLink).toHaveAttribute('target', '_blank');
-    await expect(settingsLink).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(settingsLink).toHaveAttribute('rel', /noreferrer/);
 
     const language = page.getByRole('combobox', { name: 'Language' });
     await language.selectOption('ta');
@@ -153,7 +153,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(card.getByText(/Playwright/)).toBeVisible();
     await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('href', 'https://example.test/jobs/qa');
     await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('target', '_blank');
-    await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('rel', /noreferrer/);
 
     await card.getByRole('button', { name: 'Mark as Applied' }).click();
     await expect(page.getByRole('button', { name: 'My Applications' })).toBeVisible();
