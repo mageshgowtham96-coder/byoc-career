@@ -245,12 +245,12 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15_000 });
 
-    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
+    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste Job Description Text/i) });
     await expect(form).toBeVisible();
     await expect(form.getByPlaceholder('Paste a job link (URL)')).toHaveValue(originalUrl);
     const manualText = 'Manually pasted description survives the blocked source request. Required: SQL and test design.';
-    await form.getByPlaceholder(/Paste the full JD text/i).fill(manualText);
-    await expect(form.getByPlaceholder(/Paste the full JD text/i)).toHaveValue(manualText);
+    await form.getByPlaceholder(/Paste Job Description Text/i).fill(manualText);
+    await expect(form.getByPlaceholder(/Paste Job Description Text/i)).toHaveValue(manualText);
   });
 
   test('offline mode keeps login, main tabs, and backup export usable without reloading', async ({ page, context }) => {
