@@ -61,6 +61,22 @@ import {
 } from '../services/emailSyncService';
 import { registerWebAuthnCredential } from '../utils/webauthn';
 
+
+const LOGIN_LOCK_STORAGE_KEY = 'byoc_login_attempt_lock';
+const MAX_LOGIN_FAILURES = 3;
+const LOGIN_LOCK_DURATION_MS = 60_000;
+type LoginLockState = { failures: number; lockUntil: number };
+function readLoginLockState(): LoginLockState {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(LOGIN_LOCK_STORAGE_KEY) : null;
+    const parsed = raw ? JSON.parse(raw) as Partial<LoginLockState> : {};
+    return { failures: Math.max(0, Number(parsed.failures) || 0), lockUntil: Math.max(0, Number(parsed.lockUntil) || 0) };
+  } catch { return { failures: 0, lockUntil: 0 }; }
+}
+function writeLoginLockState(state: LoginLockState): void {
+  try { if (typeof window !== 'undefined') window.localStorage.setItem(LOGIN_LOCK_STORAGE_KEY, JSON.stringify(state)); } catch { /* best-effort local safeguard */ }
+}
+
 export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { language, setLanguage, t } = useIndianLanguage();
   const {
@@ -147,6 +163,12 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   const [createdRecoveryPhrase, setCreatedRecoveryPhrase] = useState<string | null>(null);
   const [hasCopiedRecovery, setHasCopiedRecovery] = useState(false);
   const [envelopeVersion, setEnvelopeVersion] = useState(0);
+  const [loginLock, setLoginLock] = useState<LoginLockState>(readLoginLockState);
+  const [clockNow, setClockNow] = useState(Date.now());
+  const loginLocked = loginLock.lockUntil > clockNow;
+  const lockSecondsRemaining = Math.max(0, Math.ceil((loginLock.lockUntil - clockNow) / 1000));
+  useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { if (loginLock.lockUntil && loginLock.lockUntil <= clockNow) { const cleared = { failures: 0, lockUntil: 0 }; writeLoginLockState(cleared); setLoginLock(cleared); } }, [loginLock.lockUntil, clockNow]);
 
   const backupImportRef = useRef<HTMLInputElement>(null);
 
@@ -943,7 +965,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   disabled={isProcessing}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer mt-2 disabled:opacity-60"
                 >
-                  {isProcessing ? (
+                  {loginLocked ? `Try again in ${lockSecondsRemaining}s` : isProcessing ? (
                     <>
                       <RefreshCw className="w-4 h-4 text-sky-200 animate-spin" />
                       <span>Creating your account…</span>
