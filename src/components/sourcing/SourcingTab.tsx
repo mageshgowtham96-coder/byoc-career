@@ -925,7 +925,7 @@ export const SourcingTab: React.FC = () => {
                       title="Role is already recorded in your Tracking Pipeline. Duplicate selection disabled to prevent resifting fatigue."
                     >
                       <BookmarkCheck className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Already in Tracking</span>
+                      <span>{historyBadge}</span>
                     </div>
                   ) : (
                     <button
