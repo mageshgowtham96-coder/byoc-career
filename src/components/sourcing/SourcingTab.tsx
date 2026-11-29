@@ -427,11 +427,33 @@ export const SourcingTab: React.FC = () => {
 
         <button
           onClick={() => setShowAddJobModal(true)}
-          className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer"
+          className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold shadow-md shadow-amber-500/20 transition cursor-pointer"
         >
           <PlusCircle className="w-4 h-4" />
           <span>Add a Job</span>
         </button>
+      </div>
+
+      {/* Unified title + city search at the top */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#0F172A] border border-amber-500/20">
+        <div className="relative">
+          <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter job title')}</label>
+          <Search className="w-4 h-4 text-amber-400 absolute left-3 top-[2.35rem]" />
+          <input type="text" role="combobox" aria-autocomplete="list" aria-expanded={occupationSuggestionsOpen&&occupationSuggestions.length>0} aria-controls="occupation-suggestions" aria-activedescendant={occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?'occupation-option-'+activeSuggestionIndex:undefined}
+            value={searchQuery} onFocus={()=>setOccupationSuggestionsOpen(true)} onChange={(e)=>{setSearchQuery(e.target.value);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
+            onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim().length>=2){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
+            placeholder={t('Enter job title')} className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
+          {occupationSuggestionsOpen&&occupationSuggestions.length>0&&<div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">{occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={'occupation-option-'+i} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(suggestion);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/10 border-b border-slate-800 last:border-0">{suggestion}</button>)}</div>}
+        </div>
+        <div className="relative">
+          <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter preferred city')}</label>
+          <MapPin className="w-4 h-4 text-amber-400 absolute left-3 top-[2.35rem]" />
+          <input id="sourcing-location-filter" type="text" aria-label="Preferred city" value={optionalLocation} onFocus={()=>setLocationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
+            onChange={(e)=>{const value=e.target.value;setOptionalLocation(value);setCandidatePreferences({preferredLocations:value.trim()?[value.trim()]:[]});setLocationSuggestionsOpen(true);}}
+            placeholder={t('Enter preferred city')} autoComplete="off" className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
+          {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
+        </div>
+        <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for suggestions. Choosing a role searches listings; location suggestions use saved roles and OpenStreetMap.</p>
       </div>
 
       {/* Mandatory Resume Ingestion Warning Banner */}
@@ -457,39 +479,6 @@ export const SourcingTab: React.FC = () => {
         </div>
       )}
 
-      {/* Local Position Filters */}
-      <div className="p-3.5 rounded-2xl bg-gradient-to-r from-slate-900/90 via-indigo-950/20 to-slate-900/90 border border-slate-800 text-xs space-y-2.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <label htmlFor="sourcing-location-filter" className="font-bold text-white">
-            Filter by location:
-          </label>
-          <div className="relative w-52">
-            <input
-              id="sourcing-location-filter"
-              type="text"
-              aria-label="Filter saved and imported positions by location"
-              value={optionalLocation}
-              onFocus={()=>setLocationSuggestionsOpen(true)}
-              onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
-              onChange={(e) => {
-                const value = e.target.value;
-                setOptionalLocation(value);
-                setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
-                setLocationSuggestionsOpen(true);
-              }}
-              placeholder={t("Enter preferred city")}
-              autoComplete="off"
-              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-            />
-            {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
-          </div>
-        </div>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
-          BYOC searches jobs saved here or jobs you add yourself. External portal shortcuts open their websites; job listings are not fetched from those sites.
-        </p>
-      </div>
-
       {/* Stored Position Source Filter */}
       <div className="space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -500,30 +489,6 @@ export const SourcingTab: React.FC = () => {
           <span className="text-[10px] text-slate-500 font-mono tabular-nums">
             {filteredJobs.length} role{filteredJobs.length === 1 ? '' : 's'} shown
           </span>
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {(['All', 'User Import'] as JobSourcePortal[]).map((portal) => {
-            const isSelectedPortal = portalFilter === portal;
-            return (
-              <button
-                key={portal}
-                type="button"
-                onClick={() => setPortalFilter(portal)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
-                  isSelectedPortal
-                    ? 'bg-gradient-to-r from-indigo-600 to-sky-500 text-white shadow-md shadow-indigo-600/30 ring-1 ring-sky-400/40'
-                    : 'bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/70'
-                }`}
-              >
-                <span>{portal}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
-          <strong className="text-slate-200">Search Status:</strong> Search and matching operate only on locally stored and manually imported positions. Use an external portal shortcut below to find a listing, then paste its job description and link into BYOC.
         </div>
 
       {/* External Portal Shortcuts (Shortcut Only — No Live API) */}
@@ -634,35 +599,6 @@ export const SourcingTab: React.FC = () => {
               );
             })}
           </div>
-        </div>
-      </div>
-
-      {/* Job Search */}
-      <div className="flex flex-col lg:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={occupationSuggestionsOpen&&occupationSuggestions.length>0}
-            aria-controls="occupation-suggestions"
-            aria-activedescendant={occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?`occupation-option-${activeSuggestionIndex}`:undefined}
-            value={searchQuery}
-            onFocus={()=>setOccupationSuggestionsOpen(true)}
-            onChange={(e) => {setSearchQuery(e.target.value);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
-            onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim()){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
-            placeholder={t("Enter job title")}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-          />
-          {occupationSuggestionsOpen&&occupationSuggestions.length>0&&(
-            <div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
-              {occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={`occupation-option-${i}`} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(suggestion);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-indigo-600/30 border-b border-slate-800 last:border-0">{suggestion}</button>)}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
         </div>
       </div>
 
