@@ -553,7 +553,7 @@ export function parseRawResumeToStructured(
   const expIndex = lines.findIndex((line) => expHeader.test(line.replace(/[:：]$/, '').trim()));
   if (expIndex >= 0) {
     const expSlice = lines.slice(expIndex + 1);
-    const dateRange = /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)?\.?\s*(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)?\.?\s*(?:19|20)\d{2}|present|current)|(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:(?:19|20)\d{2}|present|current)|\b(?:present|current)\b)/i;
+    const dateRange = /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)?\.?\s*(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)?\.?\s*(?:19|20)\d{2}|present|current)|(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:(?:19|20)\d{2}|present|current)|\b(?:present|current)\b|\b\d+\+?\s+years?\b)/i;
     let current: Partial<ExperienceItem> | null = null;
     let bullets: string[] = [];
     const flush = () => {
@@ -575,7 +575,7 @@ export function parseRawResumeToStructured(
       const cleaned = header.replace(/^[•*\-]+\s*/, '').trim();
       const at = cleaned.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
       if (at) return { role: at[1].trim(), company: at[2].trim() };
-      const parts = cleaned.split(/\s*[|•]\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean);
+      const parts = cleaned.split(/\s*[|•,]\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean);
       if (parts.length >= 2) return { role: parts[0], company: parts.slice(1).join(' | ') };
       return { role: cleaned, company: '' };
     };
