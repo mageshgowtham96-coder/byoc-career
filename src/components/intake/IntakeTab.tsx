@@ -227,7 +227,7 @@ export const IntakeTab: React.FC = () => {
     setIsAiStructuring(true);
     setAiStructuringError(null);
     try {
-      const structured = await parseResumeWithGemini(localStagedProfile || stagedParsedResume, geminiApiKey);
+      const structured = applyResumeAccountFallback(await parseResumeWithGemini(localStagedProfile || stagedParsedResume, geminiApiKey), user?.name, user?.email);
       setStagedParsedResume(structured);
       setEditableStagedSummary(structured.summary);
       setEditableHeadline(structured.headline);
