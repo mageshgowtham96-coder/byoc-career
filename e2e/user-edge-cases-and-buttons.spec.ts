@@ -73,7 +73,7 @@ async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Cas
   const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste the full JD text (About company, Responsibilities, Requirements, Benefits)...') });
   await dialogForm.getByPlaceholder('Job title').fill(role);
   await dialogForm.getByPlaceholder('Company name').fill(company);
-  await dialogForm.getByPlaceholder('https://www.glassdoor.com/job-listing/...').fill('https://example.test/jobs/qa');
+  await dialogForm.getByPlaceholder('https://company.com/jobs/...').fill('https://example.test/jobs/qa');
   await dialogForm.getByPlaceholder(/Paste the full JD text/i).fill(
     'Responsibilities: test web applications, create automated regression tests, report defects. Requirements: Playwright, TypeScript, SQL, API testing.'
   );
