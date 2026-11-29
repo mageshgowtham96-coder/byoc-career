@@ -181,11 +181,10 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       jobLocation: { address: { addressLocality: 'Chennai', addressRegion: 'Tamil Nadu', addressCountry: 'IN' } },
       description: '<p>' + description + '</p><ul><li>Playwright testing</li></ul>'
     })}</script></html>`;
-    let structuredResponseServed = false;
     // importJobFromUrl calls window.fetch(importUrl) directly. Stub that exact
     // browser fetch so this test exercises JSON-LD parsing without depending
     // on DNS, browser CORS policy, or Playwright's network interception layer.
-    await page.addInitScript(({ expectedUrl, html }) => {
+    await page.evaluate(({ expectedUrl, html }) => {
       const nativeFetch = window.fetch.bind(window);
       window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         const requestedUrl = input instanceof Request ? input.url : String(input);
