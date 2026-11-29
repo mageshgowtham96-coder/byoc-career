@@ -919,10 +919,10 @@ export const SourcingTab: React.FC = () => {
                   })}
                 </div>
 
-                {/* Raw JD Preview */}
-                <p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-slate-800">
+                {/* Raw JD Preview: hide the duplicate snippet while the full description is expanded */}
+                {expandedJobId!==job.id&&<p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-slate-800">
                   {job.jobDescriptionRaw}
-                </p>
+                </p>}
 
                 <button type="button" onClick={()=>setExpandedJobId(expandedJobId===job.id?null:job.id)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
                   <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
