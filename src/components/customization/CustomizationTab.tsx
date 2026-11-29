@@ -161,7 +161,7 @@ export const CustomizationTab: React.FC = () => {
       saveTailoredArtifact(selectedJob!.id, artifact);
       addToast({
         type: 'success',
-        title: 'Tailored Kit Synthesized',
+        title: 'Resume Versions Ready',
         message: '3 AI draft variations generated. Review all generated wording before use.'
       });
     } catch (err: unknown) {
@@ -253,7 +253,7 @@ export const CustomizationTab: React.FC = () => {
           fileName,
           exportedAt: new Date().toISOString(),
           variantId: currentArtifact.selectedVariantId,
-          variantName: activeVariant?.name || 'Master Baseline'
+          variantName: activeVariant?.name || 'Master Resume'
         });
         addToast({
           type: 'success',
@@ -423,8 +423,8 @@ export const CustomizationTab: React.FC = () => {
               {currentArtifact
                 ? currentArtifact.variants && currentArtifact.variants.length > 0
                   ? '3 Sibling Tailoring Variations Ready'
-                  : 'Offline Baseline Kit Ready'
-                : 'Synthesize 3 Sibling Variations'}
+                  : 'Basic Resume Ready'
+                : 'Create 3 Resume Versions'}
             </h3>
             <p className="text-xs text-slate-400 max-w-xl mt-1 leading-relaxed">
               Generates 3 framing angles. Replacement bullets and listed skills are checked against your Master Resume; AI-written summaries, cover letters, and talking points still require your review before use.
@@ -449,7 +449,7 @@ export const CustomizationTab: React.FC = () => {
               }`}
             >
               <Sparkles className={`w-4 h-4 ${!hasResume || !hasJob ? 'text-amber-400' : 'text-sky-300'} ${isGenerating ? 'animate-spin' : ''}`} />
-              <span>{isGenerating ? 'Synthesizing 3 Variations...' : currentArtifact ? 'Re-Generate 3 Variations' : 'Generate 3 Sibling Variants'}</span>
+              <span>{isGenerating ? 'Synthesizing 3 Variations...' : currentArtifact ? 'Create Again' : 'Create 3 Resume Versions'}</span>
             </button>
             {!hasResume && (
               <span className="text-[11px] text-amber-400 font-medium flex items-center gap-1">
@@ -839,7 +839,7 @@ export const CustomizationTab: React.FC = () => {
                 </div>
               ) : (
                 <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-xs text-slate-400">
-                  No AI cover letter generated in this baseline offline kit. Configure your Gemini key and click &quot;Generate 3 Sibling Variants&quot; above if you want a role-tailored cover letter draft.
+                  No cover letter is included in this basic version. Add your Gemini key and create three resume versions if you want a job-specific cover letter draft.
                 </div>
               )}
             </div>
