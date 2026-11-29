@@ -20,6 +20,7 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
+  Fingerprint,
   AlertCircle,
   RefreshCw,
   Copy,
@@ -569,7 +570,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       addToast({
         type: 'success',
         title: 'Backup restored',
-        message: '{t('Enter your password')} or recovery code to restore access.'
+        message: `${t('Enter your password')} or recovery code to restore access.`
       });
     } catch {
       setError('Unable to parse backup file. Ensure it is a valid BYOC encrypted envelope JSON.');
@@ -935,7 +936,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       rel="noreferrer"
                       className="text-[11px] text-amber-400 hover:underline"
                     >
-                      {t("{t('Get your free Gemini API Key from Google AI Studio ↗')}")}
+                      {t('Get your free Gemini API Key from Google AI Studio ↗')}
                     </a>
                   </div>
                   <div className="relative">
