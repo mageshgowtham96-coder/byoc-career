@@ -12,7 +12,8 @@ import { ChakraLogo } from '../ChakraLogo';
 import type { MasterResume, ExperienceItem, TailoredArtifact } from '../../types';
 import {
   UploadCloud,
-  FileText,\n  Download,
+  FileText,
+  Download,
   AlertTriangle,
   CheckCircle2,
   Trash2,
