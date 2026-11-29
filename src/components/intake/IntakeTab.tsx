@@ -122,17 +122,6 @@ export const IntakeTab: React.FC = () => {
   };
 
   // Calculate completeness score for the half-built resume detector
-  const calculateCompleteness = (resume: MasterResume | null) => {
-    if (!resume) return 0;
-    let score = 0;
-    if (resume.contactInfo?.name && resume.contactInfo?.email) score += 20;
-    if (resume.summary && resume.summary.length > 30) score += 20;
-    if (resume.experiences && resume.experiences.length > 0) score += 25;
-    if (resume.experiences && resume.experiences.some((e) => e.bullets.length >= 2)) score += 15;
-    if (resume.skills?.technical && resume.skills.technical.length >= 3) score += 20;
-    return Math.min(100, score);
-  };
-
   const hasSavedResume = hasMasterResume();
 
 
