@@ -20,7 +20,7 @@ test('first-run account creation, language selection, resume navigation, and log
 
  await expect(page.getByText(/Recovery code created|Emergency Recovery Phrase Generated/)).toBeVisible({timeout:30_000});
  await page.getByRole('button',{name:/I saved my recovery code/}).click();
- await expect(page.getByRole('navigation',{name:'Mobile navigation'})).toBeVisible({timeout:30_000});
+ await expect(page.getByRole('button',{name:'My Resume'}).first()).toBeVisible({timeout:30_000});\n await expect(page.getByRole('button',{name:'Find Jobs'}).first()).toBeVisible();\n await expect(page.getByRole('button',{name:'My Applications'}).first()).toBeVisible();
  await page.getByRole('button',{name:'My Resume'}).click();
  await expect(page.getByRole('tab',{name:'Master Resume'})).toBeVisible();
  await expect(page.getByRole('tab',{name:'Tailored for Job'})).toBeVisible();
