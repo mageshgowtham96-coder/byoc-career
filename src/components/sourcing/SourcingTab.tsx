@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { getMatchWarningMessage } from '../../utils/matchWarning';
 import { useWizardStore } from '../../store/useWizardStore';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
   jobSearchEngine,
   calculateHonestMatch,
@@ -38,8 +39,12 @@ import {
 } from 'lucide-react';
 
 export const SourcingTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     jobs,
+    applications,
+    applyForJob,
+    updateApplicationStatus,
     setJobs,
     selectedJobId,
     setSelectedJobId,
@@ -63,6 +68,7 @@ export const SourcingTab: React.FC = () => {
   const [optionalLocation, setOptionalLocation] = useState(
     candidatePreferences?.preferredLocations?.[0] || ''
   );
+  const [locationSuggestionsOpen, setLocationSuggestionsOpen] = useState(false);
   const [isSearchingLive, setIsSearchingLive] = useState(false);
   const [liveSearchReport, setLiveSearchReport] = useState<JobSearchResult | null>(null);
   const [showAddJobModal, setShowAddJobModal] = useState(false);
@@ -78,6 +84,7 @@ export const SourcingTab: React.FC = () => {
   const [shortcutUrl, setShortcutUrl] = useState('');
   const [editingUrlJobId, setEditingUrlJobId] = useState<string | null>(null);
   const [inlineUrlDraft, setInlineUrlDraft] = useState('');
+  const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
 
   // Rejection collision alert modal state
   const [collisionRecord, setCollisionRecord] = useState<{ job: JobPosting; pastApp: ApplicationRecord } | null>(null);
@@ -99,6 +106,15 @@ export const SourcingTab: React.FC = () => {
   );
 
   const resumeIngested = hasMasterResume();
+  const cityAliases: Record<string,string> = {trichy:'Tiruchirappalli',tiruchirappalli:'Trichy',bangalore:'Bengaluru',bengaluru:'Bangalore',madras:'Chennai',chennai:'Madras',bombay:'Mumbai',mumbai:'Bombay',cochin:'Kochi',kochi:'Cochin'};
+  const normalizeCity = (value:string) => cityAliases[value.trim().toLowerCase()] || value.trim();
+  const locationCandidates = React.useMemo(()=>Array.from(new Set([
+    ...jobs.map(j=>j.location.split(/[·,]/)[0].trim()),
+    masterResume?.contactInfo.location || '',
+    ...candidatePreferences.preferredLocations
+  ].filter(Boolean).flatMap(value=>[value,normalizeCity(value)]))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
+  const locationSuggestions = optionalLocation.trim().length>=2 ? locationCandidates.filter(value=>value.toLowerCase().includes(optionalLocation.trim().toLowerCase())||normalizeCity(value).toLowerCase().includes(optionalLocation.trim().toLowerCase())).slice(0,6) : [];
+
 
   const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.rawText||'',jobs.map(j=>j.title)),[searchQuery,masterResume?.rawText,jobs]);
   const handleDiscoverJobs=async(title=searchQuery)=>{
@@ -413,22 +429,29 @@ export const SourcingTab: React.FC = () => {
           <label htmlFor="sourcing-location-filter" className="font-bold text-white">
             Filter by location:
           </label>
-          <input
-            id="sourcing-location-filter"
-            type="text"
-            aria-label="Filter saved and imported positions by location"
-            value={optionalLocation}
-            onChange={(e) => {
-              const value = e.target.value;
-              setOptionalLocation(value);
-              setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
-            }}
-            placeholder="City or region (e.g. Bengaluru)"
-            className="px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 w-52"
-          />
+          <div className="relative w-52">
+            <input
+              id="sourcing-location-filter"
+              type="text"
+              aria-label="Filter saved and imported positions by location"
+              value={optionalLocation}
+              onFocus={()=>setLocationSuggestionsOpen(true)}
+              onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setOptionalLocation(value);
+                setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
+                setLocationSuggestionsOpen(true);
+              }}
+              placeholder={t("Any city or Remote")}
+              autoComplete="off"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+            />
+            {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}</div>}
+          </div>
         </div>
         <p className="text-[11px] text-slate-400 leading-relaxed">
-          BYOC searches positions already saved in your workspace or manually imported. External portal shortcuts open their websites; job listings are not fetched from those sites.
+          BYOC searches jobs saved here or jobs you add yourself. External portal shortcuts open their websites; job listings are not fetched from those sites.
         </p>
       </div>
 
@@ -487,7 +510,7 @@ export const SourcingTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowAddShortcutForm(!showAddShortcutForm)}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shrink-0"
+              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>{showAddShortcutForm ? 'Close' : 'Add Portal Shortcut'}</span>
@@ -605,7 +628,7 @@ export const SourcingTab: React.FC = () => {
             onFocus={()=>setOccupationSuggestionsOpen(true)}
             onChange={(e) => {setSearchQuery(e.target.value);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
             onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim()){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
-            placeholder="Occupation / job title (type 2+ letters)..."
+            placeholder={t("Enter job title")}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
           />
           {occupationSuggestionsOpen&&occupationSuggestions.length>0&&(
@@ -742,6 +765,9 @@ export const SourcingTab: React.FC = () => {
             const isSelected = selectedJobId === job.id;
             const isUpgrade = Boolean(job.isRoleUpgrade);
             const isPreviouslyTracked = isJobPreviouslyTracked(job.company, job.title);
+            const trackedRecord = applications.find(app => app.company.trim().toLowerCase() === job.company.trim().toLowerCase() && app.role.trim().toLowerCase() === job.title.trim().toLowerCase());
+            const isNotSelected = trackedRecord?.status === 'Rejected';
+            const historyBadge = trackedRecord ? (t(isNotSelected ? 'Not Selected' : 'Previously Applied') + ' · ' + t('Applied') + ' ' + new Date(trackedRecord.appliedDate).toLocaleDateString()) : t('Previously Applied');
             const matchWarning = getMatchWarningMessage(job);
 
             return (
@@ -749,7 +775,7 @@ export const SourcingTab: React.FC = () => {
                 key={job.id}
                 className={`p-5 rounded-3xl border transition-all relative overflow-hidden ${
                   isPreviouslyTracked
-                    ? 'border-purple-500/40 bg-slate-800/50 opacity-90'
+                    ? 'border-slate-700/50 bg-slate-900/40 opacity-55 grayscale-[.15]'
                     : isUpgrade
                     ? 'border-indigo-500/80 bg-gradient-to-br from-slate-800 via-slate-800/90 to-indigo-950/30 shadow-xl shadow-indigo-950/40'
                     : isSelected
@@ -781,7 +807,7 @@ export const SourcingTab: React.FC = () => {
                       {isPreviouslyTracked && (
                         <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
                           <BookmarkCheck className="w-3 h-3 text-purple-400" />
-                          <span>Previously Tracked</span>
+                          <span>{historyBadge}</span>
                         </span>
                       )}
 
@@ -820,37 +846,22 @@ export const SourcingTab: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Honest Fit Score Badge */}
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1">
-                    {resumeIngested && job.fitScore !== null ? (
-                      <>
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-black text-white font-mono">{job.fitScore}%</span>
-                          <span className="text-[10px] uppercase font-bold text-emerald-400">Match</span>
-                        </div>
-                        <div className="w-24 h-1.5 rounded-full bg-slate-700 overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-sky-400 to-indigo-500"
-                            style={{ width: `${job.fitScore}%` }}
-                          />
-                        </div>
-                        <span className="text-[9px] text-slate-400 font-mono">
-                          {job.matchedKeywords.length}/{job.skillsRequired.length} Verified
-                        </span>
-                      </>
-                    ) : (
-                      <div className="text-right">
-                        <span className="px-2 py-1 rounded-lg bg-slate-700/60 border border-slate-600/50 text-[10px] font-mono text-amber-300 block">
-                          {job.fitStatusText || 'Insufficient profile data'}
-                        </span>
-                        <span className="text-[9px] text-slate-500 mt-0.5 block">
-                          {!resumeIngested ? 'Upload resume in Intake' : 'No job skill criteria specified'}
-                        </span>
-                      </div>
-                    )}
+                  {/* Prototype percentage ring */}
+                  <div className="flex shrink-0 items-center justify-center">
+                    {resumeIngested && job.fitScore !== null ? (() => {
+                      const score=job.fitScore;
+                      const color=score>=70?'#10B981':'#F59E0B';
+                      const circumference=144.51;
+                      return <div className="relative w-[58px] h-[58px]">
+                        <svg viewBox="0 0 58 58" className="w-full h-full -rotate-90">
+                          <circle cx="29" cy="29" r="23" fill="none" stroke="rgba(203,213,225,.15)" strokeWidth="5"/>
+                          <circle cx="29" cy="29" r="23" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference*(1-score/100)}/>
+                        </svg>
+                        <span className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums" style={{color}}>{score}%</span>
+                      </div>;
+                    })() : <div className="text-right text-xs text-amber-300 max-w-28">{job.fitStatusText || 'Score not available yet'}</div>}
                   </div>
                 </div>
-
                 {matchWarning && (
                   <div
                     role="status"
@@ -861,7 +872,7 @@ export const SourcingTab: React.FC = () => {
                       <p className="leading-relaxed">{matchWarning}</p>
                     </div>
                     <p className="mt-1 pl-6 text-[11px] text-amber-200/80">
-                      This is an advisory only. You can still continue to Tailor Kit or mark the job as Applied.
+                      This is an advisory only. You can continue to My Resume or mark the job as Applied.
                     </p>
                   </div>
                 )}
@@ -909,6 +920,22 @@ export const SourcingTab: React.FC = () => {
                   {job.jobDescriptionRaw}
                 </p>
 
+                <button type="button" onClick={()=>setExpandedJobId(expandedJobId===job.id?null:job.id)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
+                  <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
+                </button>
+                {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
+                  <h4 className="text-sm font-bold text-ivory">Full Job Description</h4>
+                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||'No full job description was provided.'}</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched in Experience')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.filter(k=>masterResume?.experiences.some(e=>e.bullets.some(b=>b.toLowerCase().includes(k.toLowerCase())))).map(k=><li key={k}>• {k}</li>)}</ul></div>
+                    <div><h5 className="text-xs font-semibold text-sky-300 mb-1.5">{t('Matched in Skills')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.filter(k=>!masterResume?.experiences.some(e=>e.bullets.some(b=>b.toLowerCase().includes(k.toLowerCase())))).map(k=><li key={k}>• {k}</li>)}</ul></div>
+                  </div>
+                  {job.missingKeywords.length>0&&<div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Requirements')}</h5><ul className="flex flex-wrap gap-1.5">{job.missingKeywords.map(k=><li key={k} className="rounded-full border border-amber-500/25 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-200">{k}</li>)}</ul></div>}
+                  <div className="flex gap-2 pt-2 border-t border-slate-700/50">
+                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const app=applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-[#060812] font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
+                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{setSelectedJobId(job.id);setActiveTab('customization')}} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Tailor Resume')}</button>
+                  </div>
+                </div>}
                 {/* Action Buttons */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-700/50">
                   {isPreviouslyTracked ? (
@@ -917,7 +944,7 @@ export const SourcingTab: React.FC = () => {
                       title="Role is already recorded in your Tracking Pipeline. Duplicate selection disabled to prevent resifting fatigue."
                     >
                       <BookmarkCheck className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Already in Tracking</span>
+                      <span>{historyBadge}</span>
                     </div>
                   ) : (
                     <button
@@ -936,11 +963,13 @@ export const SourcingTab: React.FC = () => {
                   )}
 
                   <button
-                    onClick={() => {
+                    onClick={() =>
+                    {
                       setSelectedJobId(job.id);
                       setActiveTab('vetting');
                     }}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition cursor-pointer"
+                    disabled={isPreviouslyTracked}
                   >
                     <span>Vetting Analysis</span>
                     <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
@@ -996,7 +1025,7 @@ export const SourcingTab: React.FC = () => {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition cursor-pointer ml-auto"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Tailor Kit</span>
+                    <span>Tailor Resume</span>
                   </button>
                 </div>
 
@@ -1122,7 +1151,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="e.g. Lead Software Engineer"
+                    placeholder="Job title"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1135,7 +1164,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customCompany}
                     onChange={(e) => setCustomCompany(e.target.value)}
-                    placeholder="e.g. Acme Tech"
+                    placeholder="Company name"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1199,7 +1228,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customLocation}
                     onChange={(e) => setCustomLocation(e.target.value)}
-                    placeholder="e.g. San Francisco, CA"
+                    placeholder="Any city or Remote"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -1211,7 +1240,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customSalary}
                     onChange={(e) => setCustomSalary(e.target.value)}
-                    placeholder="e.g. $170k - $200k"
+                    placeholder="Salary (optional)"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                   />
                 </div>

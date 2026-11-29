@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getMatchWarningMessage } from '../../utils/matchWarning';
 import { useWizardStore } from '../../store/useWizardStore';
 import { tailorResumeWithGemini, draftQuestionnaireAnswer, formatGeminiError } from '../../services/geminiService';
@@ -82,6 +82,7 @@ export const CustomizationTab: React.FC = () => {
   const [showEditUrlForm, setShowEditUrlForm] = useState(false);
   const [draftListingUrl, setDraftListingUrl] = useState('');
   const [humanReviewedConfirmed, setHumanReviewedConfirmed] = useState(false);
+  useEffect(() => { setHumanReviewedConfirmed(false); }, [selectedJobId, currentArtifact?.id, currentArtifact?.selectedVariantId]);
 
   const handleCopyChip = (key: string, value: string) => {
     if (!value.trim()) return;
@@ -160,7 +161,7 @@ export const CustomizationTab: React.FC = () => {
       saveTailoredArtifact(selectedJob!.id, artifact);
       addToast({
         type: 'success',
-        title: 'Tailored Kit Synthesized',
+        title: 'Resume Versions Ready',
         message: '3 AI draft variations generated. Review all generated wording before use.'
       });
     } catch (err: unknown) {
@@ -252,12 +253,12 @@ export const CustomizationTab: React.FC = () => {
           fileName,
           exportedAt: new Date().toISOString(),
           variantId: currentArtifact.selectedVariantId,
-          variantName: activeVariant?.name || 'Master Baseline'
+          variantName: activeVariant?.name || 'Master Resume'
         });
         addToast({
           type: 'success',
           title: 'Export Dispatched',
-          message: `Saved ${fileName} and recorded export in your Assisted-Apply kit.`
+          message: `Saved ${fileName} and added it to your application files.`
         });
       }
     } catch (err: unknown) {
@@ -308,7 +309,7 @@ export const CustomizationTab: React.FC = () => {
     // Freeze snapshot and save into applications pipeline
     const app = applyForJob(
       selectedJob.id,
-      `Submitted manually on ${selectedJob.source || 'external portal'} via BYOC Assisted-Apply.`
+      `Recorded your application submitted through ${selectedJob.source || 'the company website'}.`
     );
     if (app) {
       updateApplicationStatus(app.id, 'Applied');
@@ -422,8 +423,8 @@ export const CustomizationTab: React.FC = () => {
               {currentArtifact
                 ? currentArtifact.variants && currentArtifact.variants.length > 0
                   ? '3 Sibling Tailoring Variations Ready'
-                  : 'Offline Baseline Kit Ready'
-                : 'Synthesize 3 Sibling Variations'}
+                  : 'Basic Resume Ready'
+                : 'Create 3 Resume Versions'}
             </h3>
             <p className="text-xs text-slate-400 max-w-xl mt-1 leading-relaxed">
               Generates 3 framing angles. Replacement bullets and listed skills are checked against your Master Resume; AI-written summaries, cover letters, and talking points still require your review before use.
@@ -439,7 +440,7 @@ export const CustomizationTab: React.FC = () => {
                   ? 'Add your master resume in the Intake tab to unlock AI tailoring'
                   : !hasJob
                   ? 'Pick a target position in Sourcing to tailor your kit against'
-                  : 'Generate 3 Sibling Variants'
+                  : 'Create 3 Resume Versions'
               }
               className={`flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-white font-bold text-sm shadow-xl transition active:scale-95 cursor-pointer ${
                 !hasResume || !hasJob
@@ -448,7 +449,7 @@ export const CustomizationTab: React.FC = () => {
               }`}
             >
               <Sparkles className={`w-4 h-4 ${!hasResume || !hasJob ? 'text-amber-400' : 'text-sky-300'} ${isGenerating ? 'animate-spin' : ''}`} />
-              <span>{isGenerating ? 'Synthesizing 3 Variations...' : currentArtifact ? 'Re-Generate 3 Variations' : 'Generate 3 Sibling Variants'}</span>
+              <span>{isGenerating ? 'Synthesizing 3 Variations...' : currentArtifact ? 'Create Again' : 'Create 3 Resume Versions'}</span>
             </button>
             {!hasResume && (
               <span className="text-[11px] text-amber-400 font-medium flex items-center gap-1">
@@ -556,7 +557,7 @@ export const CustomizationTab: React.FC = () => {
         </div>
       )}
 
-      {/* Tailored Artifact Viewer & Exporters */}
+      {/* Your Tailored Resume */}
       {currentArtifact ? (
         <div className="space-y-5">
           {/* Sub Navigation */}
@@ -617,7 +618,7 @@ export const CustomizationTab: React.FC = () => {
               {/* Skills */}
               <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700">
                 <span className="text-[10px] uppercase font-mono text-sky-400 block mb-2">
-                  Core Competencies (Included in Exports)
+                  Skills Included in Your Resume
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {(resolvedPreview ? resolvedPreview.skills : currentArtifact.highlightedSkills).map((s, i) => (
@@ -710,7 +711,7 @@ export const CustomizationTab: React.FC = () => {
                 <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700 space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[10px] uppercase font-mono text-indigo-300 block">
-                      Complete Resume Preview (Matches TXT / PDF / DOCX Exports)
+                      Review Your Resume Before Download
                     </span>
                     <span className="text-[10px] font-mono text-slate-400">
                       All Original Sections &amp; Unmatched Bullets Preserved
@@ -838,7 +839,7 @@ export const CustomizationTab: React.FC = () => {
                 </div>
               ) : (
                 <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-xs text-slate-400">
-                  No AI cover letter generated in this baseline offline kit. Configure your Gemini key and click &quot;Generate 3 Sibling Variants&quot; above if you want a role-tailored cover letter draft.
+                  No cover letter is included in this basic version. Add your Gemini key and create three resume versions if you want a job-specific cover letter draft.
                 </div>
               )}
             </div>
@@ -887,7 +888,7 @@ export const CustomizationTab: React.FC = () => {
               <div>
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-1 flex items-center gap-2">
                   <Download className="w-4 h-4 text-sky-400" />
-                  <span>Step 1 — Prepared Resume Exports &amp; Cover Letter</span>
+                  <span>Step 1 — Download Your Resume and Cover Letter</span>
                 </h4>
                 <p className="text-[11px] text-slate-400">
                   Generates local .PDF, .DOCX, or .TXT files (with mobile Web Share support) for portal upload.
@@ -898,27 +899,27 @@ export const CustomizationTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleExport('pdf')}
-                  disabled={isExporting !== null}
+                  disabled={!humanReviewedConfirmed || isExporting !== null}
                   className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-rose-400" />
-                  <span>{isExporting === 'pdf' ? 'Building...' : 'Export .PDF'}</span>
+                  <span>{isExporting === 'pdf' ? 'Building...' : 'Download Tailored PDF'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleExport('docx')}
-                  disabled={isExporting !== null}
+                  disabled={!humanReviewedConfirmed || isExporting !== null}
                   className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-blue-400" />
-                  <span>{isExporting === 'docx' ? 'Building...' : 'Export .DOCX'}</span>
+                  <span>{isExporting === 'docx' ? 'Building...' : 'Download Tailored Word (.DOCX)'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleExport('txt')}
-                  disabled={isExporting !== null}
+                  disabled={!humanReviewedConfirmed || isExporting !== null}
                   className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer"
                 >
                   .TXT
@@ -962,7 +963,7 @@ export const CustomizationTab: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                     <Shield className="w-4 h-4 text-emerald-400" />
-                    <span>Step 2 &amp; 3 — Assisted-Apply Review &amp; Manual Portal Submission</span>
+                    <span>Step 2 &amp; 3 — Review Your Documents and Apply on the Company Website</span>
                   </h4>
                   <p className="text-[11px] text-slate-400 mt-0.5">
                     Open the verified job link yourself, copy your authentic answers, review screening fields, and submit directly on the employer site. BYOC never runs automated logins or submits on your behalf.
@@ -1310,7 +1311,7 @@ export const CustomizationTab: React.FC = () => {
                     onChange={(e) => setHumanReviewedConfirmed(e.target.checked)}
                     className="rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500"
                   />
-                  <span>I reviewed my exported files, portal questions, and authentic answers.</span>
+                  <span>I have reviewed this resume and the answers for this job.</span>
                 </label>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1334,7 +1335,7 @@ export const CustomizationTab: React.FC = () => {
                     className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition cursor-pointer"
                   >
                     <CheckCircle className="w-4 h-4" />
-                    <span>I Submitted on Portal (Mark Applied)</span>
+                    <span>I Applied on Company Site (Mark as Applied)</span>
                   </button>
                 </div>
               </div>
@@ -1344,7 +1345,7 @@ export const CustomizationTab: React.FC = () => {
       ) : (
         <div className="p-6 sm:p-8 rounded-3xl bg-slate-800/40 border border-slate-800 text-center space-y-3">
           <p className="text-xs text-slate-400 max-w-lg mx-auto leading-relaxed">
-            No tailored artifact synthesized yet. Click &quot;Generate 3 Sibling Variants&quot; above (with a Gemini key), or prepare an offline baseline kit using only your authentic Master Profile to export documents and launch Assisted-Apply without AI.
+            No resume versions for this job yet. Create three versions using your Gemini key, or prepare a basic version using only your saved resume.
           </p>
           {hasResume && hasJob && (
             <button

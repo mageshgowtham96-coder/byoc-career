@@ -250,9 +250,9 @@ export async function parseResumeWithGemini(
 ): Promise<MasterResume> {
   const rawText = localProfile.rawText.trim();
   if (!rawText) throw new GeminiApiError('The extracted resume text is empty.', 400, 'RESUME_TEXT_EMPTY');
-  if (rawText.length > 24000) {
+  if (rawText.length > 6000) {
     throw new GeminiApiError(
-      'This resume exceeds the 24,000-character limit for optional AI structuring. The local parsed version is still available.',
+      'This resume exceeds the 6,000-character limit for optional AI structuring. The local parsed version is still available.',
       413,
       'RESUME_TOO_LONG'
     );
@@ -271,6 +271,31 @@ export async function parseResumeWithGemini(
 
 const GEMINI_MODEL = 'gemini-2.5-flash';
 const GEMINI_TIMEOUT_MS = 45000;
+const GEMINI_INPUT_LIMIT = 6000;
+const GEMINI_OUTPUT_LIMIT = 3800;
+const geminiResponseCache = new Map<string, string>();
+const geminiInFlight = new Map<string, Promise<string>>();
+
+export function compactGeminiInput(input: string, limit = GEMINI_INPUT_LIMIT): string {
+  const compact = input.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (compact.length <= limit) return compact;
+  const marker = '\n[Input shortened to protect the free-tier request budget]';
+  return compact.slice(0, Math.max(0, limit - marker.length)).trimEnd() + marker;
+}
+function geminiHash(input: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) hash = Math.imul(hash ^ input.charCodeAt(i), 16777619);
+  return (hash >>> 0).toString(16);
+}
+function extractPromptLanguage(systemPrompt: string, userPrompt: string, explicit?: string): string {
+  if (explicit) return explicit.trim().toLowerCase();
+  const match = (systemPrompt + '\n' + userPrompt).match(/(?:target|output)\s+language\s*[:=]\s*([a-zA-Z-]+)/i);
+  return match?.[1]?.toLowerCase() || 'en';
+}
+export function clearGeminiResponseCache(): void {
+  geminiResponseCache.clear();
+  geminiInFlight.clear();
+}
 
 async function withGeminiTimeout<T>(operation: Promise<T>): Promise<T> {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -325,40 +350,61 @@ export async function getAvailableGeminiModels(apiKey: string): Promise<string[]
 export async function callGeminiChat(
   systemPrompt: string,
   userPrompt: string,
-  apiKey?: string
+  apiKey?: string,
+  targetLanguage?: string
 ): Promise<string> {
   if (!apiKey || !apiKey.trim()) {
     throw new GeminiApiError('Gemini API key is missing. Configure your BYOK credential in Settings.', 401, 'API_KEY_REQUIRED');
   }
-  try {
-    const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: apiKey.trim(), httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
-    const response = await withGeminiTimeout(ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: userPrompt,
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.15,
-        maxOutputTokens: 3800,
-        responseMimeType: 'application/json'
+  const compactSystem = systemPrompt.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  const compactUser = compactGeminiInput(userPrompt);
+  const language = extractPromptLanguage(compactSystem, compactUser, targetLanguage);
+  const cacheKey = `g25f:v1:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
+  const cached = geminiResponseCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const pending = geminiInFlight.get(cacheKey);
+  if (pending) return pending;
+
+  const request = (async () => {
+    try {
+      const { GoogleGenAI } = await import('@google/genai');
+      const ai = new GoogleGenAI({ apiKey: apiKey.trim(), httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
+      const response = await withGeminiTimeout(ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: compactUser,
+        config: {
+          systemInstruction: compactSystem,
+          temperature: 0.15,
+          maxOutputTokens: GEMINI_OUTPUT_LIMIT,
+          responseMimeType: 'application/json'
+        }
+      }));
+      const content = response.text?.trim();
+      if (!content) throw new GeminiApiError('Gemini returned an empty response.', 502, 'EMPTY_RESPONSE', 'Retry the request.');
+      geminiResponseCache.set(cacheKey, content);
+      if (geminiResponseCache.size > 24) {
+        const oldest = geminiResponseCache.keys().next().value;
+        if (oldest) geminiResponseCache.delete(oldest);
       }
-    }));
-    const content = response.text?.trim();
-    if (!content) throw new GeminiApiError('Gemini returned an empty response.', 502, 'EMPTY_RESPONSE', 'Retry the request.');
-    return content;
-  } catch (err: unknown) {
-    if (err instanceof GeminiApiError) throw err;
-    const message = err instanceof Error ? err.message : 'Unknown communication failure with Gemini.';
-    const status = typeof err === 'object' && err !== null && 'status' in err
-      ? Number((err as { status?: unknown }).status) || undefined
-      : undefined;
-    throw new GeminiApiError(
-      message,
-      status,
-      status === 401 || status === 403 ? 'UNAUTHORIZED' : status === 429 ? 'RATE_LIMITED' : 'GEMINI_REQUEST_FAILED',
-      status === 429 ? 'Check your Gemini API quota and retry later.' : 'Verify your network connection and Gemini API key.'
-    );
-  }
+      return content;
+    } catch (err: unknown) {
+      if (err instanceof GeminiApiError) throw err;
+      const message = err instanceof Error ? err.message : 'Unknown communication failure with Gemini.';
+      const status = typeof err === 'object' && err !== null && 'status' in err
+        ? Number((err as { status?: unknown }).status) || undefined
+        : undefined;
+      throw new GeminiApiError(
+        message,
+        status,
+        status === 401 || status === 403 ? 'UNAUTHORIZED' : status === 429 ? 'RATE_LIMITED' : 'GEMINI_REQUEST_FAILED',
+        status === 429 ? 'Check your Gemini API quota and retry later.' : 'Verify your network connection and Gemini API key.'
+      );
+    } finally {
+      geminiInFlight.delete(cacheKey);
+    }
+  })();
+  geminiInFlight.set(cacheKey, request);
+  return request;
 }
 
 /**

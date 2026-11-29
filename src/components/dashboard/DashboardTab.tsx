@@ -1,6 +1,7 @@
 import React from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
 import { ChakraLogo } from '../ChakraLogo';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
   ArrowRight,
   Sparkles,
@@ -21,6 +22,7 @@ import { getApplicationCheckInStage } from '../../utils/applicationLifecycle';
 import { hasActiveVaultKey, readStoredVaultEnvelope } from '../../utils/cryptoVault';
 
 export const DashboardTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     user,
     masterResume,
@@ -60,7 +62,7 @@ export const DashboardTab: React.FC = () => {
         type: searchRes.jobs.length > 0 ? 'success' : 'info',
         title: searchRes.jobs.length > 0 ? 'Stored Positions Checked' : 'No Stored Positions Found',
         message: searchRes.jobs.length > 0
-          ? `${searchRes.jobs.length} saved or imported position(s) match your current workspace filters.`
+          ? `${searchRes.jobs.length} saved or imported position(s) match your preferences.`
           : 'Add a job description in Sourcing to build your local position list.'
       });
     } catch (err: unknown) {
@@ -82,9 +84,6 @@ export const DashboardTab: React.FC = () => {
   const isVaultEncryptedActive = Boolean(storedVaultEnvelope && hasActiveVaultKey());
 
   // Metric stats
-  const totalApps = applications.length;
-  const activeInterviews = applications.filter((a) => a.status === 'Interview' || a.status === 'Screening').length;
-  const skillsCount = masterResume?.skills.technical.length || 0;
   const upgradeJobsCount = jobs.filter((j) => j.isRoleUpgrade).length;
   const followUpApps = getFollowUpRequiredApplications();
 
@@ -96,12 +95,12 @@ export const DashboardTab: React.FC = () => {
     ? 'customization'
     : 'tracking';
   const nextActionLabel = !hasResume
-    ? 'Ingest Master Resume'
+    ? 'Add Resume'
     : !hasJob
-    ? 'Source Target Role'
+    ? 'Find Jobs'
     : !hasTailored
-    ? 'Build Tailored Kit'
-    : 'Review Pipeline';
+    ? 'Tailor Resume'
+    : 'Track Applications';
 
   return (
     <div className="space-y-6 pb-8">
@@ -112,7 +111,7 @@ export const DashboardTab: React.FC = () => {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 mb-2.5 flex-wrap">
-              <span className="text-sky-400 font-semibold uppercase tracking-wider">Local Encrypted Vault</span>
+              <span className="text-sky-400 font-semibold uppercase tracking-wider">Saved on this device</span>
               <span aria-hidden="true" className="text-slate-600">·</span>
               <span className={geminiApiKey ? 'text-emerald-400' : 'text-amber-400'}>
                 {geminiApiKey ? 'Gemini BYOK Ready' : 'Gemini BYOK Key Pending'}
@@ -132,7 +131,7 @@ export const DashboardTab: React.FC = () => {
               Build Your Own Career
             </p>
             <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
-              {user?.name ? `Welcome back, ${user.name}. ` : ''}Your workspace is decrypted in volatile memory. Ingest your Master Resume, source openings, audit fit gaps honestly, and generate grounded tailored kits.
+              {user?.name ? `Welcome back, ${user.name}. ` : ''}Your information is available on this device. Add your resume, find jobs, check how your experience fits, and prepare your application.
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -223,13 +222,13 @@ export const DashboardTab: React.FC = () => {
               Generate Follow-Up
             </button>
             <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Interview')} className="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Moved to Interview</button>
-            <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Rejected',{reason:'Did not progress',notes:''})} className="px-3 py-2 rounded-xl border border-rose-500/40 text-rose-300 text-xs font-semibold">Mark Rejected</button>
+            <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Rejected',{reason:'Did not progress',notes:''})} className="px-3 py-2 rounded-xl border border-rose-500/40 text-rose-300 text-xs font-semibold">Not Selected</button>
             <button
               type="button"
               onClick={() => setActiveTab('tracking')}
               className="px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-semibold transition cursor-pointer"
             >
-              View Pipeline
+              My Applications
             </button>
           </div>
         </div>
@@ -261,149 +260,48 @@ export const DashboardTab: React.FC = () => {
         </div>
       )}
 
-      {/* Guided Hub Readiness Selector */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-sky-400" />
-              <span>Career Workflow Readiness</span>
-            </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Select any stage below to review or update your active workspace.
-            </p>
+      {/* Prototype 4-step job journey + factual counters */}
+      {(() => {
+        const appliedStatuses = ['Applied','Screening','Interview','Offer','Rejected'];
+        const appliedCount = applications.filter(app=>appliedStatuses.includes(app.status)).length;
+        const steps = [
+          {title:t('Add your resume'),description:t('Upload a resume or build one step by step.'),done:hasResume,tab:'intake' as const},
+          {title:t('Find a job'),description:t('Choose a job that fits your experience.'),done:hasJob,tab:'sourcing' as const},
+          {title:t('Tailor your resume'),description:t('Review a version made for the job.'),done:hasTailored,tab:'customization' as const},
+          {title:t('Apply and track'),description:t('Record applications and follow-ups.'),done:appliedCount>0,tab:'tracking' as const}
+        ];
+        const done=steps.filter(s=>s.done).length;
+        const next=steps.find(s=>!s.done);
+        const counters=[
+          {label:t('Saved Jobs'),value:jobs.length,tab:'sourcing' as const},
+          {label:t('Applied'),value:appliedCount,tab:'tracking' as const},
+          {label:t('Follow-Ups Due'),value:followUpApps.length,tab:'tracking' as const}
+        ];
+        return <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="relative overflow-hidden byoc-glass rounded-3xl p-5 sm:p-6">
+            <div className="absolute inset-0 byoc-gold-grid opacity-50 pointer-events-none"/>
+            <div className="relative">
+              <div className="text-[10px] uppercase tracking-[.18em] text-amber-300 font-mono">{t('Your Job Journey')}</div>
+              <h2 className="font-display text-2xl font-semibold mt-1"><span className="text-amber-400">{done} of 4</span> {t('Completed')}</h2>
+              <div className="grid grid-cols-4 gap-1.5 mt-3" aria-label={`${done} of 4 steps completed`}>{steps.map((s,i)=><span key={i} className={`h-2 rounded-full ${s.done?'bg-gradient-to-r from-amber-400 to-orange-600':'bg-white/10'}`}/>)}</div>
+              <ol className="mt-5 space-y-2.5">{steps.map((s,i)=><li key={s.title}><button type="button" onClick={()=>setActiveTab(s.tab)} className={`w-full text-left flex items-center gap-3 rounded-2xl p-3.5 border transition ${!s.done&&next===s?'border-amber-400/50 bg-amber-500/10':'border-white/5 bg-black/15 hover:border-amber-500/25'}`}>
+                <span className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 font-display text-lg font-bold ${s.done?'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300':next===s?'bg-gradient-to-br from-amber-400 to-orange-600 text-[#060812]':'bg-white/5 text-slate-500 border border-white/10'}`}>{s.done?'✓':i+1}</span>
+                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ivory">{s.title}</span><span className="block text-xs text-slate-400 mt-0.5">{s.description}</span></span>
+                <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">{s.done?t('Done'):next===s?t('Next'):t('To do')}</span>
+              </button></li>)}</ol>
+              {next&&<button type="button" onClick={()=>setActiveTab(next.tab)} className="byoc-primary rounded-xl min-h-12 px-4 mt-4 w-full flex items-center justify-center gap-2">{t(next.title)} <ArrowRight className="w-4 h-4"/></button>}
+              {!next&&<p className="mt-4 text-sm text-emerald-300 text-center">{t('All four steps complete. Keep track of your follow-ups.')}</p>}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleLocalJobRefresh()}
-            disabled={isRefreshingJobs}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingJobs ? 'animate-spin text-sky-400' : ''}`} />
-            <span>{isRefreshingJobs ? 'Checking...' : 'Refresh Stored Positions'}</span>
-          </button>
-        </div>
+          <div className="grid grid-cols-3 lg:grid-cols-1 gap-2.5">
+            {counters.map(k=><button key={k.label} type="button" onClick={()=>setActiveTab(k.tab)} className="byoc-glass rounded-2xl p-3.5 text-left hover:border-amber-400/40 transition">
+              <div className="font-display text-2xl font-bold text-ivory tabular-nums">{k.value}</div><div className="text-[11px] text-slate-400 mt-1">{k.label}</div>
+            </button>)}
+          </div>
+        </section>;
+      })()}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab('intake')}
-            className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
-              hasResume
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 text-slate-300'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider">Milestone 01</span>
-              {hasResume ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-amber-400" />
-              )}
-            </div>
-            <h3 className="text-sm font-bold text-white mb-1">Master Resume Intake</h3>
-            <p className="text-[11px] text-slate-400 tabular-nums">
-              {hasResume
-                ? `Ingested: ${masterResume?.stats.wordCount} words (${masterResume?.experiences.length} roles)`
-                : 'Upload PDF/DOCX or paste resume text'}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('sourcing')}
-            className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
-              hasJob
-                ? 'bg-sky-500/10 border-sky-500/30 text-sky-200'
-                : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 text-slate-300'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider">Milestone 02</span>
-              {hasJob ? (
-                <CheckCircle2 className="w-4 h-4 text-sky-400" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-slate-500" />
-              )}
-            </div>
-            <h3 className="text-sm font-bold text-white mb-1">Target Job Sourcing</h3>
-            <p className="text-[11px] text-slate-400 truncate">
-              {hasJob
-                ? `${selectedJob?.title} @ ${selectedJob?.company}`
-                : 'Select or paste a target job'}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('customization')}
-            className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
-              hasTailored
-                ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-200'
-                : 'bg-slate-900/90 border-slate-800 hover:border-slate-700 text-slate-300'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider">Milestone 03</span>
-              {hasTailored ? (
-                <CheckCircle2 className="w-4 h-4 text-indigo-400" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-slate-500" />
-              )}
-            </div>
-            <h3 className="text-sm font-bold text-white mb-1">Tailored Kit & Variants</h3>
-            <p className="text-[11px] text-slate-400">
-              {hasTailored
-                ? 'Tailored resume, 3 variants & letter ready'
-                : 'Synthesize kit for target position'}
-            </p>
-          </button>
-        </div>
-      </section>
-
-      {/* Metrics Grid */}
-      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-4 rounded-2xl bg-[#0F172A] border border-slate-800">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">Tracked Apps</span>
-          <p className="text-2xl font-black text-white font-mono tabular-nums mt-1">{totalApps}</p>
-          <span className="text-[10px] text-slate-500">Encrypted Pipeline</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#0F172A] border border-slate-800">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">Live Stages</span>
-          <p className="text-2xl font-black text-sky-400 font-mono tabular-nums mt-1">{activeInterviews}</p>
-          <span className="text-[10px] text-slate-500">Interviews & Screens</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#0F172A] border border-slate-800">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">Verified Skills</span>
-          <p className="text-2xl font-black text-indigo-400 font-mono tabular-nums mt-1">{skillsCount}</p>
-          <span className="text-[10px] text-slate-500">From Master Resume</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-[#0F172A] border border-slate-800">
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">Target Match</span>
-          <p className="text-xl font-black text-emerald-400 font-mono tabular-nums mt-1">
-            {selectedJob
-              ? hasResume && selectedJobMatch && selectedJobMatch.score !== null
-                ? `${selectedJobMatch.score}%`
-                : 'Insufficient profile data'
-              : 'No Target'}
-          </p>
-          <span className="text-[10px] text-slate-500">
-            {!selectedJob
-              ? 'Select a target role'
-              : !hasResume
-              ? 'Add Master Resume'
-              : selectedJobMatch?.score === null
-              ? 'No job skill criteria specified'
-              : 'Verified Evidence Index'}
-          </span>
-        </div>
-      </section>
-
-      {/* Vault & Recovery Shortcut Card */}
+      {/* Backup & Recovery Shortcut Card */}
       <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
@@ -411,13 +309,13 @@ export const DashboardTab: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-bold text-white">Vault &amp; Recovery</h2>
+              <h2 className="text-sm font-bold text-white">Backup &amp; Recovery</h2>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] font-mono font-semibold">
-                {isVaultEncryptedActive ? 'AES-256-GCM Active' : 'AES-256-GCM Vault'}
+                {isVaultEncryptedActive ? 'Protected on this device' : 'Saved information'}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Encrypted at rest with AES-256-GCM. Emergency recovery phrases are sealed offline during setup and never shown here.
+              Your information is protected on this device. Keep your recovery code somewhere safe.
             </p>
           </div>
         </div>
@@ -432,7 +330,7 @@ export const DashboardTab: React.FC = () => {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
           >
             <FileKey2 className="w-3.5 h-3.5" />
-            <span>Encrypted Backup</span>
+            <span>Download Backup</span>
           </button>
           <button
             type="button"
@@ -567,7 +465,9 @@ export const DashboardTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        void navigator.clipboard.writeText(`${emailContent.subject}\n\n${emailContent.body}`);
+                        void navigator.clipboard.writeText(`${emailContent.subject}
+
+${emailContent.body}`);
                         setCopiedFollowUp(true);
                         setTimeout(() => setCopiedFollowUp(false), 2000);
                         addToast({ type: 'success', message: 'Full follow-up email copied to clipboard!' });

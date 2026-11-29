@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
   extractResumeFile,
   parseRawResumeToStructured,
@@ -9,10 +10,11 @@ import { formatGeminiError, parseResumeWithGemini } from '../../services/geminiS
 import { safeRemoveItem, wipeCachedFormData } from '../../utils/storagePersistence';
 import { ExtractionLoadingSkeleton } from './ExtractionLoadingSkeleton';
 import { ChakraLogo } from '../ChakraLogo';
-import type { MasterResume, ExperienceItem } from '../../types';
+import type { MasterResume, ExperienceItem, TailoredArtifact } from '../../types';
 import {
   UploadCloud,
   FileText,
+  Download,
   AlertTriangle,
   CheckCircle2,
   Trash2,
@@ -28,6 +30,7 @@ import {
 } from 'lucide-react';
 
 export const IntakeTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     masterResume,
     geminiApiKey,
@@ -60,9 +63,11 @@ export const IntakeTab: React.FC = () => {
   // Clear Master Resume Confirmation State
   const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
   const [showReplaceMasterConfirm, setShowReplaceMasterConfirm] = useState(false);
+  const [showUploadReplace, setShowUploadReplace] = useState(false);
 
-  // Half-Built Resume Builder State
+  // Add Work Experience State
   const [showBuilderModal, setShowBuilderModal] = useState(false);
+  const [isExportingMaster, setIsExportingMaster] = useState(false);
   const [newRole, setNewRole] = useState('');
   const [newCompany, setNewCompany] = useState('');
   const [newDates, setNewDates] = useState('');
@@ -108,8 +113,8 @@ export const IntakeTab: React.FC = () => {
     // 4. Dynamically trigger prominent real-time visual success toast
     addToast({
       type: 'success',
-      title: 'Master Resume State Cleanly Purged',
-      message: 'All resume profile arrays, extraction metadata, and cached drafting collections reset to baseline.',
+      title: 'Resume Cleared',
+      message: 'Your saved resume details and draft documents were cleared from this device.',
       duration: 5000
     });
   };
@@ -126,6 +131,7 @@ export const IntakeTab: React.FC = () => {
     return Math.min(100, score);
   };
 
+  const hasSavedResume = hasMasterResume();
   const completenessScore = calculateCompleteness(masterResume);
   const isHalfBuilt = masterResume && completenessScore < 85;
 
@@ -144,7 +150,7 @@ export const IntakeTab: React.FC = () => {
         setScannedFallbackActive(true);
         addToast({
           type: 'warning',
-          title: result.isScannedImage ? 'Scanned Document Detected' : 'Document Ingestion Alert',
+          title: result.isScannedImage ? 'Scanned Document Detected' : 'Resume Upload Notice',
           message: result.error || 'No selectable text stream was found. Please paste your resume text below in the manual fallback.'
         });
       } else if (result.parsedProfile) {
@@ -278,6 +284,37 @@ export const IntakeTab: React.FC = () => {
     setShowReplaceMasterConfirm(false);
   };
 
+  const handleMasterResumeExport = async (format:'pdf'|'docx') => {
+    if(!masterResume){addToast({type:'warning',message:'Save your resume first.'});return;}
+    setIsExportingMaster(true);
+    try{
+      const artifact:TailoredArtifact={
+        id:'master-resume-export-'+Date.now(),
+        jobId:'master-resume',
+        jobTitle:'Master Resume',
+        company:'BYOC',
+        selectedVariantId:'master-baseline',
+        variants:[],
+        tailoredSummary:masterResume.summary||'',
+        highlightedSkills:masterResume.skills.technical||[],
+        optimizedBullets:[],
+        coverLetter:'',
+        interviewPrepQuestions:[],
+        generationTimestamp:new Date().toISOString(),
+        authenticityGuaranteed:true,
+        exportedMaterials:[]
+      };
+      const {generatePdfResume,generateDocxResume,dispatchExportFile}=await import('../../services/exporterService');
+      const blob=format==='pdf'?await generatePdfResume(artifact,masterResume):await generateDocxResume(artifact,masterResume);
+      const ext=format==='pdf'?'pdf':'docx';
+      const mime=format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const safeName=(masterResume.contactInfo.name||'Candidate').replace(/[^a-zA-Z0-9]/g,'_');
+      const saved=await dispatchExportFile(blob,`${safeName}_Master_Resume.${ext}`,mime);
+      if(saved)addToast({type:'success',message:`Master resume downloaded as ${ext.toUpperCase()}.`});
+    }catch(err){addToast({type:'error',message:err instanceof Error?err.message:'Could not export your resume.'});}
+    finally{setIsExportingMaster(false);}
+  };
+
   const handleApproveStaged = () => {
     if (!stagedParsedResume) return;
     if (masterResume) {
@@ -350,10 +387,10 @@ export const IntakeTab: React.FC = () => {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <FileText className="w-6 h-6 text-sky-400" />
-            <span>Master Resume Intake & Structural Builder</span>
+            <span>My Resume</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Ingest PDF, DOCX, TXT, or MD files up to 10MB into your client-side vault.
+            Upload PDF, Word, Text, or Markdown files up to 10 MB.
           </p>
         </div>
 
@@ -364,12 +401,12 @@ export const IntakeTab: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition cursor-pointer"
             >
               <Wrench className="w-3.5 h-3.5" />
-              <span>Half-Built Resume Builder</span>
+              <span>Add Work Experience</span>
             </button>
             <button
               onClick={() => setShowClearConfirmModal(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-xs font-semibold transition cursor-pointer"
-              title="Purge master resume and drafting collections"
+              title="Clear saved resume and draft documents"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear Master Resume</span>
@@ -391,11 +428,11 @@ export const IntakeTab: React.FC = () => {
                   Half-Built Resume Detected ({completenessScore}% Complete)
                 </h4>
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  Missing Structural Evidence
+                  Your Resume Needs More Details
                 </span>
               </div>
               <p className="text-[11px] text-amber-300/80 mt-1">
-                Your profile is missing key sections (such as multiple experience milestones or core competencies). Use the interactive builder to fill missing structural components.
+                Your resume needs a few more details, such as work history or skills. Use the step-by-step builder to add them.
               </p>
             </div>
           </div>
@@ -418,7 +455,7 @@ export const IntakeTab: React.FC = () => {
           </div>
 
           <h3 className="text-lg font-bold text-white">
-            Review Ingested Evidence Slab
+            Review Extracted Resume Details
           </h3>
           <p className="text-xs text-slate-400 mt-0.5 mb-4">
             Verify parsed metrics and layout bounds before committing to your master store.
@@ -635,8 +672,13 @@ export const IntakeTab: React.FC = () => {
         />
       )}
 
-      {/* Upload Zone & Manual Paste Fallback */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+      {/* Saved resume strip or upload/update zone */}
+      {hasSavedResume&&!showUploadReplace&&<div className="byoc-glass rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0"><CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0"/><span className="text-sm font-semibold text-emerald-200">{t('Master Resume Saved ✓')}</span></div>
+        <button type="button" onClick={()=>setShowUploadReplace(true)} className="rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 px-3 py-2 text-xs font-semibold whitespace-nowrap">{t('Update / Replace')}</button>
+      </div>}
+      {(!hasSavedResume||showUploadReplace)&&<div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+        {hasSavedResume&&showUploadReplace&&<button type="button" onClick={()=>setShowUploadReplace(false)} className="md:col-span-12 justify-self-start rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300">{t('Cancel Update')}</button>}
         {/* Upload Dropzone */}
         <div className="md:col-span-7">
           <div
@@ -767,7 +809,7 @@ export const IntakeTab: React.FC = () => {
             </button>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Active Master Resume Profile Slab */}
       {masterResume ? (
@@ -777,7 +819,7 @@ export const IntakeTab: React.FC = () => {
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold text-white">{masterResume.contactInfo.name}</h3>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 text-[10px] font-mono font-bold">
-                  Vault Ingested
+                  Resume Saved
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-mono">
                   {completenessScore}% Complete
@@ -802,7 +844,13 @@ export const IntakeTab: React.FC = () => {
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
               >
                 <PlusCircle className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Add Milestone</span>
+                <span>Add Experience</span>
+              </button>
+              <button type="button" onClick={()=>void handleMasterResumeExport('docx')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
+                <Download className="w-3.5 h-3.5"/><span>{isExportingMaster?'Preparing…':t('Download Master Word (.DOCX)')}</span>
+              </button>
+              <button type="button" onClick={()=>void handleMasterResumeExport('pdf')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
+                <Download className="w-3.5 h-3.5"/><span>{t('Download Master PDF')}</span>
               </button>
               <button
                 onClick={() => setActiveTab('sourcing')}
@@ -878,7 +926,7 @@ export const IntakeTab: React.FC = () => {
                 type="text"
                 value={newSkillInput}
                 onChange={(e) => setNewSkillInput(e.target.value)}
-                placeholder="Add skill (e.g. Docker, GraphQL, Kubernetes)"
+                placeholder="Add a skill"
                 className="flex-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
               />
               <button
@@ -896,7 +944,7 @@ export const IntakeTab: React.FC = () => {
             <FileText className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-white">Master Resume Baseline Purged / Unassigned</h4>
+            <h4 className="text-sm font-bold text-white">No Saved Resume</h4>
             <p className="text-xs text-slate-400 max-w-md mx-auto mt-1 leading-relaxed">
               Your candidate profile is currently cleared. Drop your resume file in the upload zone above, or paste raw text in the manual fallback slab to begin.
             </p>
@@ -925,16 +973,16 @@ export const IntakeTab: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Purge Master Resume State?
+                  Clear your saved resume?
                 </h3>
                 <p className="text-xs text-rose-300/80 font-mono">
-                  Hard Structural Reset
+                  Clear Saved Resume
                 </p>
               </div>
             </div>
 
             <p className="text-xs text-slate-300 mb-5 leading-relaxed">
-              This action executes a complete structural purge of your active Master Resume, wiping all parsed skills, milestones, extraction provenance trackers, and active drafting kits from local memory and device storage. Previously submitted application snapshots in Tracking remain safely preserved.
+              This removes your saved resume and the details used to prepare applications. Your previously recorded applications will stay saved.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-700/80">
@@ -951,45 +999,45 @@ export const IntakeTab: React.FC = () => {
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/30 transition cursor-pointer flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Purge Master Resume</span>
+                <span>Clear Resume</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Half-Built Resume Builder Modal */}
+      {/* Add Work Experience Modal */}
       {showBuilderModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
           <div className="w-full max-w-lg bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl relative text-left my-8">
             <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
               <Wrench className="w-5 h-5 text-indigo-400" />
-              <span>Half-Built Resume Builder Panel</span>
+              <span>Add Work Experience Panel</span>
             </h3>
             <p className="text-xs text-slate-400 mb-4">
-              Add verified career milestones directly into your master profile to eliminate gaps.
+              Add a role, company, dates, and achievements from your work history.
             </p>
 
             <form onSubmit={handleAddMilestone} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Role Title *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Job Title *</label>
                   <input
                     type="text"
                     value={newRole}
                     onChange={(e) => setNewRole(e.target.value)}
-                    placeholder="e.g. Senior Frontend Engineer"
+                    placeholder="Job title"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Company / Organization *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Company *</label>
                   <input
                     type="text"
                     value={newCompany}
                     onChange={(e) => setNewCompany(e.target.value)}
-                    placeholder="e.g. Cloud Matrix Labs"
+                    placeholder="Company name"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1002,29 +1050,29 @@ export const IntakeTab: React.FC = () => {
                   type="text"
                   value={newDates}
                   onChange={(e) => setNewDates(e.target.value)}
-                  placeholder="e.g. 2021 - Present"
+                  placeholder="Start and end dates"
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Key Impact Bullet #1</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Achievement #1</label>
                 <textarea
                   rows={2}
                   value={newBullet1}
                   onChange={(e) => setNewBullet1(e.target.value)}
-                  placeholder="e.g. Spearheaded micro-frontend migration cutting bundle payload by 35%..."
+                  placeholder="Describe what you did and the result"
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Key Impact Bullet #2</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Achievement #2</label>
                 <textarea
                   rows={2}
                   value={newBullet2}
                   onChange={(e) => setNewBullet2(e.target.value)}
-                  placeholder="e.g. Mentored 4 engineers on automated testing and zero-downtime releases..."
+                  placeholder="Describe another achievement"
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -1041,7 +1089,7 @@ export const IntakeTab: React.FC = () => {
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
                 >
-                  Commit Milestone to Master Profile
+                  Save Experience
                 </button>
               </div>
             </form>
