@@ -215,7 +215,9 @@ export const TrackingTab: React.FC = () => {
         </div>
       )}
 
-      {applications.some(a=>a.status==='Rejected')&&<button type="button" onClick={()=>setShowArchivedRejections(v=>!v)} className="mb-3 px-3 py-2 rounded-lg border border-rose-500/30 text-xs text-rose-300">{showArchivedRejections?'Hide Not Selected':'Show Not Selected'} ({applications.filter(a=>a.status==='Rejected').length})</button>}\n\n      {/* Main Kanban / Application Pipeline */}
+      {applications.some(a=>a.status==='Rejected')&&<button type="button" onClick={()=>setShowArchivedRejections(v=>!v)} className="mb-3 px-3 py-2 rounded-lg border border-rose-500/30 text-xs text-rose-300">{showArchivedRejections?'Hide Not Selected':'Show Not Selected'} ({applications.filter(a=>a.status==='Rejected').length})</button>}
+
+      {/* Main Kanban / Application Pipeline */}
       {applications.length === 0 ? (
         <div className="p-10 rounded-3xl bg-slate-800/40 border border-slate-800 text-center max-w-md mx-auto my-10">
           <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto mb-3">
@@ -257,7 +259,7 @@ export const TrackingTab: React.FC = () => {
                       }`}
                     />
                     <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                      {status}
+                      {status === 'Rejected' ? 'Not Selected' : status}
                     </h3>
                   </div>
                   <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-900 text-slate-300">
@@ -749,7 +751,9 @@ export const TrackingTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(`${email.subject}\n\n${email.body}`);
+                          navigator.clipboard.writeText(`${email.subject}
+
+${email.body}`);
                           setCopiedFollowUpModal(true);
                           setTimeout(() => setCopiedFollowUpModal(false), 2000);
                           addToast({ type: 'success', message: 'Follow-up email copied to clipboard!' });
