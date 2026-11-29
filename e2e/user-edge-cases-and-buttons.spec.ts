@@ -231,7 +231,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15000 });
     const manualForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste Job Description Text') });
     await expect(manualForm).toBeVisible();
-    await expect(manualForm.getByPlaceholder('https://www.glassdoor.com/job-listing/...')).toHaveValue(url);
+    await expect(manualForm.getByPlaceholder('Paste a job link (URL)')).toHaveValue(url);
   });
 
   test('blocked job URL shows a calm fallback and the manual job form preserves user-entered text', async ({ page }) => {
@@ -247,7 +247,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
     const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
     await expect(form).toBeVisible();
-    await expect(form.getByPlaceholder('https://www.glassdoor.com/job-listing/...')).toHaveValue(originalUrl);
+    await expect(form.getByPlaceholder('Paste a job link (URL)')).toHaveValue(originalUrl);
     const manualText = 'Manually pasted description survives the blocked source request. Required: SQL and test design.';
     await form.getByPlaceholder(/Paste the full JD text/i).fill(manualText);
     await expect(form.getByPlaceholder(/Paste the full JD text/i)).toHaveValue(manualText);
