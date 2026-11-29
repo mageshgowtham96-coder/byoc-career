@@ -309,13 +309,13 @@ export const DashboardTab: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-bold text-white">Backup &amp; Recovery</h2>
+              <h2 className="text-sm font-bold text-white">{t('Backup & Recovery')}</h2>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] font-mono font-semibold">
-                {isVaultEncryptedActive ? 'Protected on this device' : 'Saved information'}
+                {t(isVaultEncryptedActive ? 'Protected on this device' : 'Saved information')}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Your information is protected on this device. Keep your recovery code somewhere safe.
+              {t('Your information is protected on this device. Keep your recovery code somewhere safe.')}
             </p>
           </div>
         </div>
@@ -327,10 +327,10 @@ export const DashboardTab: React.FC = () => {
               setSettingsFocusSection('backup');
               setActiveTab('settings');
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold transition cursor-pointer"
           >
             <FileKey2 className="w-3.5 h-3.5" />
-            <span>Download Backup</span>
+            <span>{t('Download Backup')}</span>
           </button>
           <button
             type="button"
@@ -338,10 +338,10 @@ export const DashboardTab: React.FC = () => {
               setSettingsFocusSection('recovery-help');
               setActiveTab('settings');
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700 bg-[#0B0F24] hover:bg-amber-500/10 border-amber-500/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
           >
-            <BookOpen className="w-3.5 h-3.5 text-sky-400" />
-            <span>Recovery Help</span>
+            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+            <span>{t('Recovery Help')}</span>
           </button>
         </div>
       </section>
@@ -386,19 +386,19 @@ export const DashboardTab: React.FC = () => {
         <section className="p-6 rounded-2xl bg-[#0F172A] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-bold text-white mb-1">
-              Ready to target your next opportunity?
+              {t('Ready to target your next opportunity?')}
             </h3>
             <p className="text-xs text-slate-400">
-              Browse external job portals using the Sourcing shortcuts, then import a job description to compare it with your verified profile.
+              {t('Browse external job portals using the Sourcing shortcuts, then import a job description to compare it with your verified profile.')}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('sourcing')}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-md cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold transition shadow-md cursor-pointer"
             >
-              Explore Opportunities
+              {t('Explore Opportunities')}
             </button>
           </div>
         </section>
