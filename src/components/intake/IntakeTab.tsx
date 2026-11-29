@@ -643,6 +643,7 @@ export const IntakeTab: React.FC = () => {
         <button type="button" onClick={()=>setShowUploadReplace(true)} className="rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-200 px-3 py-2 text-xs font-semibold whitespace-nowrap">Update / Replace</button>
       </div>}
       {(!hasSavedResume||showUploadReplace)&&<div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+        {hasSavedResume&&showUploadReplace&&<button type="button" onClick={()=>setShowUploadReplace(false)} className="md:col-span-12 justify-self-start rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300">Cancel Update</button>}
         {/* Upload Dropzone */}
         <div className="md:col-span-7">
           <div
