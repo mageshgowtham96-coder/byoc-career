@@ -9,7 +9,7 @@ import { formatGeminiError, parseResumeWithGemini } from '../../services/geminiS
 import { safeRemoveItem, wipeCachedFormData } from '../../utils/storagePersistence';
 import { ExtractionLoadingSkeleton } from './ExtractionLoadingSkeleton';
 import { ChakraLogo } from '../ChakraLogo';
-import type { MasterResume, ExperienceItem } from '../../types';
+import type { MasterResume, ExperienceItem, TailoredArtifact } from '../../types';
 import {
   UploadCloud,
   FileText,
@@ -63,7 +63,7 @@ export const IntakeTab: React.FC = () => {
   const [showUploadReplace, setShowUploadReplace] = useState(false);
 
   // Half-Built Resume Builder State
-  const [showBuilderModal, setShowBuilderModal] = useState(false);
+  const [showBuilderModal, setShowBuilderModal] = useState(false);\n  const [isExportingMaster, setIsExportingMaster] = useState(false);
   const [newRole, setNewRole] = useState('');
   const [newCompany, setNewCompany] = useState('');
   const [newDates, setNewDates] = useState('');
@@ -278,6 +278,37 @@ export const IntakeTab: React.FC = () => {
     useWizardStore.setState({ stagedParsedResume: finalStaged });
     confirmStagedResume();
     setShowReplaceMasterConfirm(false);
+  };
+
+  const handleMasterResumeExport = async (format:'pdf'|'docx') => {
+    if(!masterResume){addToast({type:'warning',message:'Save your resume first.'});return;}
+    setIsExportingMaster(true);
+    try{
+      const artifact:TailoredArtifact={
+        id:'master-resume-export-'+Date.now(),
+        jobId:'master-resume',
+        jobTitle:'Master Resume',
+        company:'BYOC',
+        selectedVariantId:'master-baseline',
+        variants:[],
+        tailoredSummary:masterResume.summary||'',
+        highlightedSkills:masterResume.skills.technical||[],
+        optimizedBullets:[],
+        coverLetter:'',
+        interviewPrepQuestions:[],
+        generationTimestamp:new Date().toISOString(),
+        authenticityGuaranteed:true,
+        exportedMaterials:[]
+      };
+      const {generatePdfResume,generateDocxResume,dispatchExportFile}=await import('../../services/exporterService');
+      const blob=format==='pdf'?await generatePdfResume(artifact,masterResume):await generateDocxResume(artifact,masterResume);
+      const ext=format==='pdf'?'pdf':'docx';
+      const mime=format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const safeName=(masterResume.contactInfo.name||'Candidate').replace(/[^a-zA-Z0-9]/g,'_');
+      const saved=await dispatchExportFile(blob,`${safeName}_Master_Resume.${ext}`,mime);
+      if(saved)addToast({type:'success',message:`Master resume downloaded as ${ext.toUpperCase()}.`});
+    }catch(err){addToast({type:'error',message:err instanceof Error?err.message:'Could not export your resume.'});}
+    finally{setIsExportingMaster(false);}
   };
 
   const handleApproveStaged = () => {
@@ -810,6 +841,12 @@ export const IntakeTab: React.FC = () => {
               >
                 <PlusCircle className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Add Milestone</span>
+              </button>
+              <button type="button" onClick={()=>void handleMasterResumeExport('docx')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
+                <Download className="w-3.5 h-3.5"/><span>{isExportingMaster?'Preparing…':'Download Master Word (.DOCX)'}</span>
+              </button>
+              <button type="button" onClick={()=>void handleMasterResumeExport('pdf')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
+                <Download className="w-3.5 h-3.5"/><span>Download Master PDF</span>
               </button>
               <button
                 onClick={() => setActiveTab('sourcing')}
