@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useWizardStore, syncSaved InformationFromStoreNow } from '../../store/useWizardStore';
+import { useWizardStore, syncVaultFromStoreNow } from '../../store/useWizardStore';
 import {
   VAULT_STORAGE_KEY,
   lockVaultSession,
   readStoredVaultEnvelope
 } from '../../utils/cryptoVault';
-import { WORKSPACE_STORE_KEY } from '../../utils/saved informationMigration';
+import { WORKSPACE_STORE_KEY } from '../../utils/vaultMigration';
 import { emailVault } from '../../services/emailSyncService';
 import { safeRemoveItem } from '../../utils/storagePersistence';
 import { getAvailableGeminiModels, formatGeminiError } from '../../services/geminiService';
@@ -86,13 +86,13 @@ export const SettingsTab: React.FC = () => {
         type: 'success',
         title: 'Gemini API Key Saved',
         message: synced
-          ? 'Your key is protected on this device. Gemini is ready.'
+          ? 'Encrypted in your AES-256-GCM vault. Live Gemini inference active.'
           : 'Gemini key active for this session.'
       });
     } else {
       addToast({
         type: 'info',
-        message: 'Gemini API key cleared. Saved resume and job tools are still available.'
+        message: 'Gemini API Key cleared from vault. Local non-AI tools remain available.'
       });
     }
   };
@@ -114,7 +114,7 @@ export const SettingsTab: React.FC = () => {
       await syncVaultFromStoreNow();
       setTestResult({
         success: true,
-        msg: `Connection verified (${models.length} model${models.length === 1 ? '' : 's'} reachable). Key saved securely on this device.`
+        msg: `Connection verified (${models.length} model${models.length === 1 ? '' : 's'} reachable). Key saved cleanly into your encrypted vault.`
       });
     } catch (err: unknown) {
       setTestResult({
@@ -126,7 +126,7 @@ export const SettingsTab: React.FC = () => {
     }
   };
 
-  const handleExportBYOCJson = () => {
+  const handleExportWorkspaceJson = () => {
     const fullState = useWizardStore.getState();
     const sanitizedUser = fullState.user
       ? {
@@ -157,7 +157,7 @@ export const SettingsTab: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `BYOC_Backup_${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `BYOC_Workspace_Snapshot_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
     addToast({
@@ -172,8 +172,8 @@ export const SettingsTab: React.FC = () => {
     if (!envelope) {
       addToast({
         type: 'warning',
-        title: 'Backup unavailable',
-        message: 'No saved backup was found on this device.'
+        title: 'Vault Envelope Unavailable',
+        message: 'No encrypted vault envelope found in local storage.'
       });
       return;
     }
@@ -182,13 +182,13 @@ export const SettingsTab: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `BYOC_Backup_${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `BYOC_Encrypted_Vault_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
     addToast({
       type: 'success',
-      title: 'Backup exported',
-      message: 'Backup file saved (.json). Use your password or recovery code to restore it.'
+      title: 'Encrypted Vault Exported',
+      message: 'Ciphertext envelope saved (.json). Requires your passphrase or recovery phrase to restore.'
     });
   };
 
@@ -225,7 +225,7 @@ export const SettingsTab: React.FC = () => {
           <span>Settings</span>
         </h2>
         <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-          Manage your Gemini API key, backups, device protection, and help.
+          Manage your Gemini BYOK credentials, AES-256-GCM vault backups, biometric screen shield, and documentation.
         </p>
       </div>
 
@@ -261,7 +261,7 @@ export const SettingsTab: React.FC = () => {
 
         <div>
           <label htmlFor="settings-gemini-key" className="block text-xs font-semibold text-slate-300 mb-1.5">
-            Gemini API Key (Saved securely on this device)
+            Gemini API Key (Stored Exclusively Inside Encrypted Vault)
           </label>
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
@@ -321,7 +321,7 @@ export const SettingsTab: React.FC = () => {
 
         <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
           <span>
-            Gemini helps organize your resume, review jobs, tailor your resume, and prepare for interviews. Requests go directly from this device to Google. Your key is protected on this device.
+            Gemini BYOK powers resume structuring, job vetting, tailoring, and interview preparation. Requests go directly from this device to Google Gemini; the API key is held in memory after vault unlock and persisted only inside the AES-256-GCM encrypted vault.
           </span>
           <span className="text-emerald-400 font-mono text-[11px] shrink-0">Direct connection</span>
         </div>
@@ -355,7 +355,7 @@ export const SettingsTab: React.FC = () => {
           <div>
             <span className="text-xs font-bold text-white block">Session Hardware Lock</span>
             <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-              Adds a quick screen lock while BYOC is open. When you return, enter your password to access your saved information.
+              Locks quick physical screen access during an active session. Cold starts still require your Vault Passphrase to unwrap the AES-256-GCM Master Vault Key.
             </p>
           </div>
 
@@ -404,9 +404,9 @@ export const SettingsTab: React.FC = () => {
               <Mail className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Saved email updates</h3>
+              <h3 className="text-sm font-bold text-white">Local Email Interaction Vault</h3>
               <p className="text-xs text-slate-400">
-                Saved securely on this device ({emailInteractions.length} stored) · OAuth external inbox sync is not connected
+                AES-256-GCM encrypted vault storage ({emailInteractions.length} stored) · OAuth external inbox sync is not connected
               </p>
             </div>
           </div>
@@ -418,12 +418,12 @@ export const SettingsTab: React.FC = () => {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isEmailSyncing ? 'animate-spin' : ''}`} />
-            <span>{isEmailSyncing ? 'Checking...' : 'Check saved email updates'}</span>
+            <span>{isEmailSyncing ? 'Checking...' : 'Check Local Email Vault'}</span>
           </button>
         </div>
 
         <p className="text-xs text-slate-400 leading-relaxed">
-          No email inbox is connected. This only checks saved email updates; it does not fetch new messages.
+          No inbox is connected, so this check does not fetch new email. It checks access to records already stored in the encrypted local vault; Gmail/Workspace OAuth is not connected.
           {lastEmailSyncDate && (
             <span className="block text-[11px] font-mono text-slate-500 mt-1 tabular-nums">
               Last Checked: {new Date(lastEmailSyncDate).toLocaleTimeString()}
@@ -432,22 +432,22 @@ export const SettingsTab: React.FC = () => {
         </p>
       </section>
 
-      {/* Account and device protection */}
+      {/* Encrypted Vault Identity & Lock */}
       <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-400 shrink-0">
             <Shield className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Saved information on this device</h3>
+            <h3 className="text-sm font-bold text-white">Encrypted Local Vault</h3>
             <p className="text-xs text-slate-400">All sensitive career records are encrypted on-device at rest</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
           <div className="p-3.5 rounded-xl bg-[#070B14] border border-slate-800">
-            <span className="text-[11px] text-slate-400 font-mono block">Account</span>
-            <span className="font-bold text-white mt-1 block">{user?.name?.trim() || 'BYOC account'}</span>
+            <span className="text-[11px] text-slate-400 font-mono block">Workspace Identity</span>
+            <span className="font-bold text-white mt-1 block">{user?.name?.trim() || 'Local Workspace'}</span>
             <span className="text-slate-400 text-[11px]">{user?.email?.trim() || 'No email set'}</span>
           </div>
 
@@ -608,7 +608,7 @@ export const SettingsTab: React.FC = () => {
                 </div>
                 <div>
                   <h3 id="wipe-modal-title" className="text-base font-bold text-white">
-                    Wipe Entire BYOC account?
+                    Wipe Entire Local Workspace?
                   </h3>
                   <p className="text-xs text-rose-300 font-mono">Permanent On-Device Purge</p>
                 </div>
