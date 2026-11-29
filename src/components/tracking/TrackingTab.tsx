@@ -137,22 +137,7 @@ export const TrackingTab: React.FC = () => {
           </p>
         </div>
 
-        {/* Email Vault Check Action & OAuth Disclosure */}
-        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-[11px] text-slate-400">
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-            <span>Mailbox Sync: Not Connected (No OAuth)</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => runEmailSync()}
-            disabled={isEmailSyncing}
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer shadow-sm"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isEmailSyncing ? 'animate-spin' : ''}`} />
-            <span>{isEmailSyncing ? 'Checking...' : t('Check saved email updates')}</span>
-          </button>
-        </div>
+
       </div>
 
       {/* Email-derived applications awaiting user review */}
@@ -226,10 +211,10 @@ export const TrackingTab: React.FC = () => {
             <KanbanSquare className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-white mb-1">
-            Pipeline Empty
+            No Applications Yet
           </h3>
           <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-            Move jobs from Sourcing or Tailoring by clicking &quot;Mark as Applied&quot; to record your first immutable snapshot.
+            Save or tailor a job in Find Jobs, then tap “Mark as Applied” to track your progress and follow-up reminders here.
           </p>
         </div>
       ) : (
