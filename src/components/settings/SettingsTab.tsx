@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { useWizardStore, syncVaultFromStoreNow } from '../../store/useWizardStore';
 import {
   VAULT_STORAGE_KEY,
@@ -32,6 +33,7 @@ import {
 } from 'lucide-react';
 
 export const SettingsTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     geminiApiKey,
     setGeminiApiKey,
@@ -222,7 +224,7 @@ export const SettingsTab: React.FC = () => {
       <div>
         <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
           <Settings className="w-6 h-6 text-sky-400" />
-          <span>Settings</span>
+          <span>{t('Settings')}</span>
         </h2>
         <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
           Manage your Gemini API key, backups, device protection, and help.
