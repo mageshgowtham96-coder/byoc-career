@@ -13,7 +13,7 @@ const test = base.extend<{ diagnostics: RuntimeDiagnostics }>({
     await use(diagnostics);
     expect(diagnostics.pageErrors, 'uncaught page errors').toEqual([]);
     expect(diagnostics.consoleErrors, 'console.error messages').toEqual([]);
-  }
+  }, { auto: true }]
 });
 
 const password = 'BYOC-edge-case-password-123';
