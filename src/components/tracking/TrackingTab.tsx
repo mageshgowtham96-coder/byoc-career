@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { sanitizeExternalHttpUrl } from '../../services/jobSearchService';
 import { getApplicationCheckInStage } from '../../utils/applicationLifecycle';
 import type { ApplicationRecord, ApplicationStatus } from '../../types';
@@ -30,7 +31,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 
-export const TrackingTab: React.FC = () => {
+export const TrackingTab: React.FC = () => {\n  const { t } = useIndianLanguage();
   const {
     applications,
     unsavedQueue,
@@ -128,7 +129,7 @@ export const TrackingTab: React.FC = () => {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <KanbanSquare className="w-6 h-6 text-sky-400" />
-            <span>My Applications</span>
+            <span>{t('My Applications')}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
             Keep track of applications, interviews, and follow-ups in one place.
@@ -148,7 +149,7 @@ export const TrackingTab: React.FC = () => {
             className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer shadow-sm"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isEmailSyncing ? 'animate-spin' : ''}`} />
-            <span>{isEmailSyncing ? 'Checking...' : 'Check saved email updates'}</span>
+            <span>{isEmailSyncing ? 'Checking...' : '{t('Check saved email updates')}'}</span>
           </button>
         </div>
       </div>
@@ -215,7 +216,7 @@ export const TrackingTab: React.FC = () => {
         </div>
       )}
 
-      {applications.some(a=>a.status==='Rejected')&&<button type="button" onClick={()=>setShowArchivedRejections(v=>!v)} className="mb-3 px-3 py-2 rounded-lg border border-rose-500/30 text-xs text-rose-300">{showArchivedRejections?'Hide Not Selected':'Show Not Selected'} ({applications.filter(a=>a.status==='Rejected').length})</button>}
+      {applications.some(a=>a.status==='Rejected')&&<button type="button" onClick={()=>setShowArchivedRejections(v=>!v)} className="mb-3 px-3 py-2 rounded-lg border border-rose-500/30 text-xs text-rose-300">{showArchivedRejections?'Hide {t('Not Selected')}':'Show Not Selected'} ({applications.filter(a=>a.status==='Rejected').length})</button>}
 
       {/* Main Kanban / Application Pipeline */}
       {applications.length === 0 ? (
@@ -238,7 +239,7 @@ export const TrackingTab: React.FC = () => {
 
             return (
               <div
-                key={status === 'Rejected' ? 'Not Selected' : status}
+                key={t(status === 'Rejected' ? 'Not Selected' : status)}
                 className="p-4 rounded-3xl bg-slate-800/60 border border-slate-800 flex flex-col h-full"
               >
                 <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-700/60">
@@ -295,8 +296,8 @@ export const TrackingTab: React.FC = () => {
                         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 mb-2 text-[10px] text-amber-200">
                           <div className="font-bold mb-1">{getApplicationCheckInStage(app)===14?'14-Day Status Check-In':'7-Day Follow-Up Check-In'}</div>
                           <div className="flex flex-wrap gap-1">
-                            <button type="button" onClick={e=>{e.stopPropagation();acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);setSelectedApp(app);setActiveModalTab('followup');}} className="px-2 py-1 rounded bg-amber-500 text-slate-950 font-bold">Draft Follow-Up Email</button>
-                            <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Interview');acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded bg-sky-600 text-white">Moved to Interview</button>
+                            <button type="button" onClick={e=>{e.stopPropagation();acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);setSelectedApp(app);setActiveModalTab('followup');}} className="px-2 py-1 rounded bg-amber-500 text-slate-950 font-bold">{t('Draft Follow-Up Email')}</button>
+                            <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Interview');acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded bg-sky-600 text-white">{t('Moved to Interview')}</button>
                             <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Rejected',{reason:'Did not progress',notes:''});}} className="px-2 py-1 rounded border border-rose-500/40 text-rose-300">Not Selected</button>
                             <button type="button" onClick={e=>{e.stopPropagation();acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded border border-slate-600 text-slate-300">Snooze Check-In</button>
                           </div>
