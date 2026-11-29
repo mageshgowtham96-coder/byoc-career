@@ -86,7 +86,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
     const language = page.getByRole('combobox', { name: 'Language' });
     await language.selectOption('ta');
-    await expect(page.getByText('அமைப்புகள்', { exact: true })).toBeVisible().catch(() => undefined);
+    await expect(language).toHaveValue('ta');
     await language.selectOption('en');
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     expect(diagnostics.pageErrors).toEqual([]);
@@ -147,7 +147,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
     await addCustomJob(page);
     const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
-    const card = jobHeading.locator('xpath=../..');
+    const card = jobHeading.locator('xpath=../../..');
     await card.getByRole('button', { name: 'See Details' }).click();
     await expect(card.getByText(/Full Job Description/i)).toBeVisible();
     await expect(card.getByText(/Playwright/)).toBeVisible();
