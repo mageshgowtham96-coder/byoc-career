@@ -35,11 +35,11 @@ import {
   writeStoredVaultEnvelope,
   verifyActiveSessionEnvelopeRestorable,
   isValidVaultEnvelope,
-  hasDemoWorkspaceIdentity,
+  hasDemoBYOCIdentity,
   sanitizeStoredVaultEnvelopeMetadata,
   sanitizeVaultMeta,
-  stripDemoWorkspaceEmail,
-  stripDemoWorkspaceName,
+  stripDemoBYOCEmail,
+  stripDemoBYOCName,
   type DecryptedVaultData,
   type VaultEnvelope
 } from '../utils/cryptoVault';
@@ -89,12 +89,12 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   const hasLegacyEmails = legacyEmailFallbackCapture.status === 'valid' || hasAsyncLegacyEmails;
   const hasLegacySensitive = hasSensitiveLegacyData(legacyCapture) || hasLegacyDraft || hasLegacyEmails;
   const needsLegacyEncryptionMigration = !storedEnvelope && hasLegacySensitive;
-  const hasExistingWorkspace = Boolean(storedEnvelope || user || hasLegacySensitive);
+  const hasExistingBYOC = Boolean(storedEnvelope || user || hasLegacySensitive);
 
   const [step, setStep] = useState<'details' | 'unlock' | 'migrate'>(
     needsLegacyEncryptionMigration
       ? 'migrate'
-      : hasExistingWorkspace
+      : hasExistingBYOC
       ? 'unlock'
       : 'details'
   );
@@ -102,19 +102,19 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   // Registration & Migration form states (never prefill demo identity; preserve blank for existing workspace)
   const [name, setName] = useState(() => {
     if (!needsLegacyEncryptionMigration) return '';
-    if (legacyCapture?.user) return stripDemoWorkspaceName(legacyCapture.user.name);
-    if (user) return stripDemoWorkspaceName(user.name);
+    if (legacyCapture?.user) return stripDemoBYOCName(legacyCapture.user.name);
+    if (user) return stripDemoBYOCName(user.name);
     if (legacyDraftCapture.status === 'valid') {
-      return stripDemoWorkspaceName(legacyDraftCapture.draft.personalDetails.fullName);
+      return stripDemoBYOCName(legacyDraftCapture.draft.personalDetails.fullName);
     }
     return '';
   });
   const [email, setEmail] = useState(() => {
     if (!needsLegacyEncryptionMigration) return '';
-    if (legacyCapture?.user) return stripDemoWorkspaceEmail(legacyCapture.user.email);
-    if (user) return stripDemoWorkspaceEmail(user.email);
+    if (legacyCapture?.user) return stripDemoBYOCEmail(legacyCapture.user.email);
+    if (user) return stripDemoBYOCEmail(user.email);
     if (legacyDraftCapture.status === 'valid') {
-      return stripDemoWorkspaceEmail(legacyDraftCapture.draft.personalDetails.email);
+      return stripDemoBYOCEmail(legacyDraftCapture.draft.personalDetails.email);
     }
     return '';
   });
@@ -135,7 +135,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Processing & inline confirmation states
   const [isProcessing, setIsProcessing] = useState(false);
-  const [showNewWorkspaceConfirm, setShowNewWorkspaceConfirm] = useState(false);
+  const [showNewBYOCConfirm, setShowNewBYOCConfirm] = useState(false);
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
   const [recoveryInput, setRecoveryInput] = useState('');
   const [newPassphraseInput, setNewPassphraseInput] = useState('');
@@ -152,7 +152,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     if (isAuthenticated) return;
     let cancelled = false;
     sanitizeStoredVaultEnvelopeMetadata();
-    if (user && hasDemoWorkspaceIdentity(user)) {
+    if (user && hasDemoBYOCIdentity(user)) {
       setUser(sanitizeUserMetadata(user));
     }
     void readLegacyEmailRecords().then((res) => {
@@ -177,14 +177,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const activeEnvelope = readStoredVaultEnvelope();
   const displayProfileName =
-    stripDemoWorkspaceName(user?.name) ||
-    stripDemoWorkspaceName(activeEnvelope?.meta?.name) ||
-    stripDemoWorkspaceName(legacyCapture?.user?.name) ||
-    'Workspace';
+    stripDemoBYOCName(user?.name) ||
+    stripDemoBYOCName(activeEnvelope?.meta?.name) ||
+    stripDemoBYOCName(legacyCapture?.user?.name) ||
+    'BYOC user';
   const displayProfileEmail =
-    stripDemoWorkspaceEmail(user?.email) ||
-    stripDemoWorkspaceEmail(activeEnvelope?.meta?.email) ||
-    stripDemoWorkspaceEmail(legacyCapture?.user?.email) ||
+    stripDemoBYOCEmail(user?.email) ||
+    stripDemoBYOCEmail(activeEnvelope?.meta?.email) ||
+    stripDemoBYOCEmail(legacyCapture?.user?.email) ||
     '';
 
   const emptyVaultPayload = (geminiKey: string = ''): DecryptedVaultData => ({
@@ -200,14 +200,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   /**
-   * Initialize New Encrypted Vault OR Encrypt & Migrate Legacy Plaintext Workspace
+   * Initialize New Encrypted Vault OR Encrypt & Migrate Legacy Plaintext BYOC
    */
   const handleInitializeOrMigrateVault = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    const cleanName = stripDemoWorkspaceName(name).trim();
-    const cleanEmail = stripDemoWorkspaceEmail(email).trim();
+    const cleanName = stripDemoBYOCName(name).trim();
+    const cleanEmail = stripDemoBYOCEmail(email).trim();
 
     if (step === 'details') {
       if (!cleanName) {
@@ -224,7 +224,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     if (passphrase.length < 8) {
-      setError('Vault Passphrase must be at least 8 characters for AES-256-GCM encryption.');
+      setError('Password must be at least 8 characters.');
       return;
     }
 
@@ -240,7 +240,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       let biometricCredentialId: string | undefined = undefined;
       if (enableBiometricOnSignup) {
         const reg = await registerWebAuthnCredential(
-          cleanName || 'BYOC Workspace',
+          cleanName || 'BYOC BYOC',
           cleanEmail || 'local-vault@byoc.internal'
         );
         if (reg.success && reg.credentialId) {
@@ -373,7 +373,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Encryption initialization failed';
-      setError(`Failed to initialize secure vault: ${msg}`);
+      setError(`Unable to create account: ${msg}`);
     } finally {
       setIsProcessing(false);
     }
@@ -387,7 +387,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     setError('');
 
     if (!passphrase.trim()) {
-      setError('Enter your Vault Passphrase to unlock.');
+      setError('Enter your Password to unlock.');
       return;
     }
 
@@ -414,8 +414,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       const cleanedEnvelopeMeta = sanitizeVaultMeta(envelope.meta);
       const restoredUser = sanitizeUserMetadata({
         id: user?.id || cleanedEnvelopeMeta.id,
-        name: stripDemoWorkspaceName(user?.name) || cleanedEnvelopeMeta.name,
-        email: stripDemoWorkspaceEmail(user?.email) || cleanedEnvelopeMeta.email,
+        name: stripDemoBYOCName(user?.name) || cleanedEnvelopeMeta.name,
+        email: stripDemoBYOCEmail(user?.email) || cleanedEnvelopeMeta.email,
         isEmailVerified: Boolean(user?.isEmailVerified),
         biometricEnabled: Boolean(user?.biometricEnabled ?? cleanedEnvelopeMeta.biometricEnabled),
         biometricCredentialId: user?.biometricCredentialId ?? cleanedEnvelopeMeta.biometricCredentialId,
@@ -474,7 +474,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       restoreVaultDataToStore(decrypted, restoredUser);
       useWizardStore.setState({ isAuthenticated: true, isBiometricLocked: false });
 
-      if (hasDemoWorkspaceIdentity(envelope.meta)) {
+      if (hasDemoBYOCIdentity(envelope.meta)) {
         sanitizeStoredVaultEnvelopeMetadata();
       }
 
@@ -510,7 +510,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       const parsed = JSON.parse(rawText);
       const candidateEnvelope = parsed?.envelope ? parsed.envelope : parsed;
       if (!isValidVaultEnvelope(candidateEnvelope)) {
-        setError('Invalid encrypted vault backup file. Expecting a valid BYOC AES-256-GCM envelope.');
+        setError('This backup file is not valid. Choose a BYOC backup file.');
         return;
       }
       const sanitizedEnvelope: VaultEnvelope = {
@@ -536,8 +536,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       setEnvelopeVersion((v) => v + 1);
       addToast({
         type: 'success',
-        title: 'Encrypted Vault Imported',
-        message: 'Enter your Vault Passphrase or Emergency Recovery Phrase to decrypt.'
+        title: 'Backup restored',
+        message: 'Enter your Password or Recovery code to decrypt.'
       });
     } catch {
       setError('Unable to parse backup file. Ensure it is a valid BYOC encrypted envelope JSON.');
@@ -545,18 +545,18 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   /**
-   * Emergency Vault Recovery Flow (Passphrase reset via Recovery Phrase)
+   * Account Recovery Flow (Passphrase reset via Recovery Phrase)
    */
   const handleExecuteRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     if (!recoveryInput.trim()) {
-      setError('Please provide your Emergency Recovery Phrase.');
+      setError('Please provide your Recovery code.');
       return;
     }
     if (newPassphraseInput.length < 8) {
-      setError('New Vault Passphrase must be at least 8 characters.');
+      setError('New Password must be at least 8 characters.');
       return;
     }
 
@@ -564,7 +564,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const envelope = readStoredVaultEnvelope();
       if (!envelope) {
-        throw new Error('No encrypted vault envelope found on this device.');
+        throw new Error('No saved account was found on this device.');
       }
 
       let recoveredData = await recoverVaultWithSecret(envelope, recoveryInput.trim());
@@ -586,8 +586,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const restoredUser = sanitizeUserMetadata({
         id: user?.id || meta.id,
-        name: stripDemoWorkspaceName(user?.name) || meta.name,
-        email: stripDemoWorkspaceEmail(user?.email) || meta.email,
+        name: stripDemoBYOCName(user?.name) || meta.name,
+        email: stripDemoBYOCEmail(user?.email) || meta.email,
         isEmailVerified: Boolean(user?.isEmailVerified),
         biometricEnabled: Boolean(user?.biometricEnabled ?? meta.biometricEnabled),
         biometricCredentialId: user?.biometricCredentialId ?? meta.biometricCredentialId,
@@ -654,8 +654,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       setShowRecoveryModal(false);
       addToast({
         type: 'success',
-        title: 'Emergency Vault Recovery Complete',
-        message: 'New passphrase set and workspace restored.'
+        title: 'Account Recovery Complete',
+        message: 'Your new password is set and your information is restored.'
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Recovery failed';
@@ -680,7 +680,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         <div className="mb-6">
           <p className="text-[11px] font-mono text-sky-400 tracking-wider uppercase mb-1.5 flex items-center justify-center gap-1.5">
             <Shield className="w-3.5 h-3.5" />
-            <span>AES-256-GCM Local Vault</span>
+            <span>Your information stays on this device</span>
           </p>
           <h1 className="text-2xl font-bold text-white tracking-tight">
             BYOC
@@ -696,11 +696,11 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             <div className="flex items-center gap-2 text-amber-300">
               <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
               <h3 className="text-xs font-bold uppercase tracking-wider">
-                Emergency Recovery Phrase Generated
+                Recovery code Generated
               </h3>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Store this recovery phrase safely. Because BYOC uses zero-server encryption, it is the <strong>only way</strong> to recover your workspace if you forget your Vault Passphrase.
+              Store this recovery phrase safely. Because BYOC uses zero-server encryption, it is the <strong>only way</strong> to recover your workspace if you forget your Password.
             </p>
             <div className="p-3 rounded-xl bg-slate-950 border border-indigo-500/30 font-mono text-sm text-center text-sky-300 select-all font-bold tracking-wider">
               {createdRecoveryPhrase}
@@ -715,7 +715,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               {hasCopiedRecovery ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-              <span>{hasCopiedRecovery ? 'Copied to Clipboard' : 'Copy Recovery Phrase'}</span>
+              <span>{hasCopiedRecovery ? 'Copied' : 'Copy recovery code'}</span>
             </button>
             <button
               type="button"
@@ -725,7 +725,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               }}
               className="w-full py-2.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold text-xs transition cursor-pointer"
             >
-              I Have Saved My Recovery Phrase &rarr; Enter Workspace
+              I saved my recovery code — Continue
             </button>
           </div>
         )}
@@ -733,13 +733,13 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         {!createdRecoveryPhrase && (
           <>
             {/* Mode Switcher */}
-            {(hasExistingWorkspace || step === 'details') && !needsLegacyEncryptionMigration && (user || activeEnvelope) && (
+            {(hasExistingBYOC || step === 'details') && !needsLegacyEncryptionMigration && (user || activeEnvelope) && (
               <div className="flex p-1 bg-slate-950 rounded-xl mb-5 border border-slate-800">
                 <button
                   type="button"
                   onClick={() => {
                     setStep('unlock');
-                    setShowNewWorkspaceConfirm(false);
+                    setShowNewBYOCConfirm(false);
                     setError('');
                   }}
                   className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
@@ -748,13 +748,13 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  Unlock Vault
+                  Log In
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     if (step === 'details') return;
-                    setShowNewWorkspaceConfirm(true);
+                    setShowNewBYOCConfirm(true);
                     setError('');
                   }}
                   className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
@@ -763,25 +763,25 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  New Workspace
+                  Create Account
                 </button>
               </div>
             )}
 
-            {/* Inline New Workspace Confirmation (replaces window.confirm) */}
-            {showNewWorkspaceConfirm && (
+            {/* Inline Create Account Confirmation (replaces window.confirm) */}
+            {showNewBYOCConfirm && (
               <div className="mb-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left space-y-2.5">
                 <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>Initialize a New Encrypted Vault?</span>
+                  <span>Create a new account on this device?</span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Initializing a new workspace creates a fresh encrypted vault envelope on this device. Export any needed backup first before replacing your current vault.
+                  This replaces the information currently saved on this device. Export a backup first if you need it.
                 </p>
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowNewWorkspaceConfirm(false)}
+                    onClick={() => setShowNewBYOCConfirm(false)}
                     className="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:text-white text-xs font-medium cursor-pointer"
                   >
                     Cancel
@@ -789,7 +789,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   <button
                     type="button"
                     onClick={() => {
-                      setShowNewWorkspaceConfirm(false);
+                      setShowNewBYOCConfirm(false);
                       setName('');
                       setEmail('');
                       setPassphrase('');
@@ -816,10 +816,10 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               <div className="mb-4 p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-left space-y-1.5">
                 <div className="flex items-center gap-2 text-sky-300 text-xs font-bold">
                   <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span>Encrypt Existing Workspace Data</span>
+                  <span>Restore my saved information</span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Unencrypted workspace data is ready to be sealed inside an AES-256-GCM encrypted vault with zero data loss:
+                  Your saved career information will be protected before you continue:
                   {legacyCapture?.sensitiveData.masterResume ? ' Master Resume' : ''}
                   {hasLegacyDraft ? ' · Intake Form Draft' : ''}
                   {hasLegacyEmails ? ' · Email Records' : ''}
@@ -863,14 +863,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Vault Passphrase * (Min 8 Characters)
+                    Password * (At least 8 characters)
                   </label>
                   <div className="relative">
                     <input
                       type={showPassphrase ? 'text' : 'password'}
                       value={passphrase}
                       onChange={(e) => setPassphrase(e.target.value)}
-                      placeholder="Passphrase for AES-256-GCM key derivation"
+                      placeholder="Create a password"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500 pr-10"
                       required
                     />
@@ -884,7 +884,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Derived via PBKDF2-SHA256 (100,000 iterations). Never stored on disk.
+                    Your password is not saved in plain text.
                   </p>
                 </div>
 
@@ -894,12 +894,12 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       Gemini API Key (Optional)
                     </label>
                     <a
-                      href="https://aistudio.google.com/app/apikey"
+                      href="https://aistudio.google.com/apikey"
                       target="_blank"
                       rel="noreferrer"
                       className="text-[11px] text-sky-400 hover:underline"
                     >
-                      Get Free Key &rarr;
+                      Get your free Gemini API Key from Google AI Studio ↗
                     </a>
                   </div>
                   <div className="relative">
@@ -920,7 +920,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Encrypted inside your vault envelope. Offline unlock never requires an internet connection.
+                    Saved securely on this device. You can use BYOC offline.
                   </p>
                 </div>
 
@@ -946,11 +946,11 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   {isProcessing ? (
                     <>
                       <RefreshCw className="w-4 h-4 text-sky-200 animate-spin" />
-                      <span>Encrypting AES-256-GCM Vault...</span>
+                      <span>Creating your account…</span>
                     </>
                   ) : (
                     <>
-                      <span>{step === 'migrate' ? 'Encrypt & Migrate Workspace' : 'Initialize Encrypted Vault'}</span>
+                      <span>{step === 'migrate' ? 'Protect and restore my saved information' : 'Create Account'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -958,7 +958,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               </form>
             )}
 
-            {/* Unlock Existing Workspace Screen */}
+            {/* Unlock Existing BYOC Screen */}
             {step === 'unlock' && (
               <form onSubmit={handleUnlockExisting} className="space-y-4 text-left">
                 <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
@@ -974,7 +974,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </div>
                   </div>
                   <span className="text-[11px] font-mono text-emerald-400 shrink-0">
-                    {activeEnvelope ? 'Offline Ready' : 'Vault Missing'}
+                    {activeEnvelope ? 'Available offline' : 'Saved information missing'}
                   </span>
                 </div>
 
@@ -984,7 +984,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     <div className="flex items-start gap-2 text-rose-300 text-xs">
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
                       <div>
-                        <p className="font-bold">Encrypted Vault Envelope Missing</p>
+                        <p className="font-bold">Saved information backup missing</p>
                         <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
                           The encrypted vault envelope (<span className="font-mono">byoc_secure_vault_envelope</span>) is absent on this browser. Access remains locked. Import your encrypted vault backup to restore access, or initialize a new workspace above.
                         </p>
@@ -1004,7 +1004,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>Import Encrypted Vault Backup (.json)</span>
+                      <span>Restore backup (.json)</span>
                     </button>
                   </div>
                 ) : (
@@ -1013,7 +1013,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       <p className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
                         <Fingerprint className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                         <span>
-                          Session biometrics enabled. Cold start requires Vault Passphrase to unwrap AES-256-GCM key.
+                          Session biometrics enabled. Cold start requires Password to unwrap AES-256-GCM key.
                         </span>
                       </p>
                     )}
@@ -1021,14 +1021,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="block text-xs font-semibold text-slate-300">
-                          Vault Passphrase
+                          Password
                         </label>
                         <button
                           type="button"
                           onClick={() => { setShowRecoveryModal(true); setError(''); }}
                           className="text-[11px] text-sky-400 hover:text-sky-300 transition cursor-pointer"
                         >
-                          Forgot Passphrase?
+                          Forgot password?
                         </button>
                       </div>
                       <div className="relative">
@@ -1036,7 +1036,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                           type={showPassphrase ? 'text' : 'password'}
                           value={passphrase}
                           onChange={(e) => setPassphrase(e.target.value)}
-                          placeholder="Enter vault passphrase"
+                          placeholder="Enter your password"
                           className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500 pr-10"
                           autoFocus
                           required
@@ -1063,12 +1063,12 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       {isProcessing ? (
                         <>
                           <RefreshCw className="w-4 h-4 text-sky-300 animate-spin" />
-                          <span>Decrypting AES-256-GCM Vault...</span>
+                          <span>Logging in…</span>
                         </>
                       ) : (
                         <>
                           <KeyRound className="w-4 h-4" />
-                          <span>Unlock Local Vault</span>
+                          <span>Log In</span>
                         </>
                       )}
                     </button>
@@ -1086,7 +1086,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-amber-400" />
-                  <h3 className="text-sm font-bold text-white">Emergency Vault Recovery</h3>
+                  <h3 className="text-sm font-bold text-white">Account Recovery</h3>
                 </div>
                 <button
                   type="button"
@@ -1100,31 +1100,31 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               <form onSubmit={handleExecuteRecovery} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Emergency Recovery Phrase
+                    Recovery code
                   </label>
                   <input
                     type="text"
                     value={recoveryInput}
                     onChange={(e) => setRecoveryInput(e.target.value)}
-                    placeholder="BYOC-XXXX-XXXX-XXXX-XXXX"
+                    placeholder="Enter your recovery code"
                     className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-sky-500"
                     required
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Generated when this encrypted vault was initialized.
+                    Created when you set up BYOC.
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    New Vault Passphrase (Min 8 Chars)
+                    New Password (Min 8 Chars)
                   </label>
                   <div className="relative">
                     <input
                       type={showNewPassphrase ? 'text' : 'password'}
                       value={newPassphraseInput}
                       onChange={(e) => setNewPassphraseInput(e.target.value)}
-                      placeholder="Set new passphrase"
+                      placeholder="Create a new password"
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-sky-500 pr-9"
                       required
                     />
@@ -1144,7 +1144,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   disabled={isProcessing}
                   className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-slate-950 font-bold text-xs transition cursor-pointer shadow-md"
                 >
-                  {isProcessing ? 'Verifying Recovery Key...' : 'Recover & Set New Passphrase'}
+                  {isProcessing ? 'Checking recovery code…' : 'Recover account and set a new password'}
                 </button>
               </form>
             </div>
