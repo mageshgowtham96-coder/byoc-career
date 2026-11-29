@@ -557,7 +557,7 @@ export const CustomizationTab: React.FC = () => {
         </div>
       )}
 
-      {/* Tailored Artifact Viewer & Exporters */}
+      {/* Your Tailored Resume */}
       {currentArtifact ? (
         <div className="space-y-5">
           {/* Sub Navigation */}
@@ -618,7 +618,7 @@ export const CustomizationTab: React.FC = () => {
               {/* Skills */}
               <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700">
                 <span className="text-[10px] uppercase font-mono text-sky-400 block mb-2">
-                  Core Competencies (Included in Exports)
+                  Skills Included in Your Resume
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {(resolvedPreview ? resolvedPreview.skills : currentArtifact.highlightedSkills).map((s, i) => (
@@ -711,7 +711,7 @@ export const CustomizationTab: React.FC = () => {
                 <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700 space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[10px] uppercase font-mono text-indigo-300 block">
-                      Complete Resume Preview (Matches TXT / PDF / DOCX Exports)
+                      Review Your Resume Before Download
                     </span>
                     <span className="text-[10px] font-mono text-slate-400">
                       All Original Sections &amp; Unmatched Bullets Preserved
@@ -903,23 +903,23 @@ export const CustomizationTab: React.FC = () => {
                   className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-rose-400" />
-                  <span>{isExporting === 'pdf' ? 'Building...' : 'Export .PDF'}</span>
+                  <span>{isExporting === 'pdf' ? 'Building...' : 'Download Tailored PDF'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleExport('docx')}
-                  disabled={isExporting !== null}
+                  disabled={!humanReviewedConfirmed || isExporting !== null}
                   className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-blue-400" />
-                  <span>{isExporting === 'docx' ? 'Building...' : 'Export .DOCX'}</span>
+                  <span>{isExporting === 'docx' ? 'Building...' : 'Download Tailored Word (.DOCX)'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleExport('txt')}
-                  disabled={isExporting !== null}
+                  disabled={!humanReviewedConfirmed || isExporting !== null}
                   className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer"
                 >
                   .TXT
@@ -1335,7 +1335,7 @@ export const CustomizationTab: React.FC = () => {
                     className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition cursor-pointer"
                   >
                     <CheckCircle className="w-4 h-4" />
-                    <span>I Submitted on Portal (Mark Applied)</span>
+                    <span>I Applied on Company Site (Mark as Applied)</span>
                   </button>
                 </div>
               </div>
