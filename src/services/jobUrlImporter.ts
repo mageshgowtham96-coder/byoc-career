@@ -99,6 +99,7 @@ export function extractJobPostingFromHtml(html: string): ParsedJobDetails | null
 }
 const BOILERPLATE = /^(home|menu|navigation|skip to content|sign in|log in|join now|create account|cookie preferences|accept cookies|privacy policy|terms of use|all rights reserved|follow us|share this job|apply now|related jobs|recommended jobs|you may also like)(\b|\s*[:|])/i;
 export function parseReaderMarkdown(markdown: string): ParsedJobDetails | null {
+  if (BLOCKED.test(markdown)) return null;
   const lines = markdown.split(/\r?\n/).map(line => line.trim())
     .filter(line => line && !BOILERPLATE.test(line) && !/^[-*_]{3,}$/.test(line));
   const clean = (line: string) => line.replace(/^#{1,6}\s*/, '').replace(/^\*\*|\*\*$/g, '').trim();
