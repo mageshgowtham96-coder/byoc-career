@@ -15,7 +15,6 @@ import {
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions, expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
 
-const citySuggestionCache = new Map<string, string[]>();
 import {
   Search,
   MapPin,
@@ -38,6 +37,10 @@ import {
   Trash2,
   X
 } from 'lucide-react';
+
+
+const citySuggestionCache = new Map<string, string[]>();
+
 
 export const SourcingTab: React.FC = () => {
   const { t } = useIndianLanguage();
@@ -65,7 +68,7 @@ export const SourcingTab: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const workplaceFilter: 'All' | 'Remote' | 'Hybrid' | 'On-site' = 'All';
-  const [portalFilter, setPortalFilter] = useState<JobSourcePortal>('All');
+  const portalFilter: JobSourcePortal = 'All';
   const [optionalLocation, setOptionalLocation] = useState(
     candidatePreferences?.preferredLocations?.[0] || ''
   );
@@ -478,18 +481,6 @@ export const SourcingTab: React.FC = () => {
           </button>
         </div>
       )}
-
-      {/* Stored Position Source Filter */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Globe className="w-3.5 h-3.5 text-sky-400" />
-            <span>Position Sources</span>
-          </span>
-          <span className="text-[10px] text-slate-500 font-mono tabular-nums">
-            {filteredJobs.length} role{filteredJobs.length === 1 ? '' : 's'} shown
-          </span>
-        </div>
 
       {/* External Portal Shortcuts (Shortcut Only — No Live API) */}
         <div className="p-3.5 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-2.5">
