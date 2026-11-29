@@ -546,70 +546,72 @@ export function parseRawResumeToStructured(
     }
   });
 
-  // 4. Experiences Extraction (strictly parsed, zero fabrication)
+  // 4. Work-history extraction. This is deliberately heuristic and never invents roles.
   const experiences: ExperienceItem[] = [];
-  const expIndex = lines.findIndex((l) => /^(experience|work experience|employment history|work history|professional experience)/i.test(l));
-
-  if (expIndex !== -1) {
+  const expHeader = /^(experience|work experience|employment history|work history|professional experience|career history)$/i;
+  const otherSection = /^(education|projects|certifications|skills|awards|publications|volunteer|interests|references|summary|professional summary)$/i;
+  const expIndex = lines.findIndex((line) => expHeader.test(line.replace(/[:：]$/, '').trim()));
+  if (expIndex >= 0) {
     const expSlice = lines.slice(expIndex + 1);
-    let currentExp: Partial<ExperienceItem> | null = null;
+    const dateRange = /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)?\.?\s*(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)?\.?\s*(?:19|20)\d{2}|present|current)|(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:(?:19|20)\d{2}|present|current)|\b(?:present|current)\b)/i;
+    let current: Partial<ExperienceItem> | null = null;
     let bullets: string[] = [];
-
-    for (let i = 0; i < expSlice.length; i++) {
-      const line = expSlice[i];
-      if (/^(education|projects|certifications|skills|awards|publications)/i.test(line)) {
-        break;
-      }
-
-      const dateMatch = line.match(/(20\d\d|19\d\d|present|current)/i);
-      const isBullet = line.startsWith('•') || line.startsWith('-') || line.startsWith('*') || /^\d+\./.test(line);
-
-      if (dateMatch && !isBullet && line.length < 90) {
-        if (currentExp && bullets.length > 0) {
-          experiences.push({
-            id: 'exp-' + experiences.length,
-            company: currentExp.company || '',
-            role: currentExp.role || '',
-            startDate: currentExp.startDate || '',
-            endDate: currentExp.endDate || '',
-            location: currentExp.location || '',
-            bullets: [...bullets],
-            isCurrent: currentExp.isCurrent || false
-          });
-          bullets = [];
-        }
-
-        const parts = line.split(/[-–|,]/).map((p) => p.trim());
-        const role = parts[0] || '';
-        const company = parts[1] || '';
-        const isCurrent = /present|current/i.test(line);
-
-        currentExp = {
-          role,
-          company,
-          startDate: dateMatch[0],
-          endDate: isCurrent ? 'Present' : '',
-          isCurrent
-        };
-      } else if (isBullet) {
-        bullets.push(line.replace(/^[•\-*]\s*/, '').trim());
-      } else if (line.length > 25 && currentExp) {
-        bullets.push(line);
-      }
-    }
-
-    if (currentExp && (bullets.length > 0 || currentExp.role || currentExp.company)) {
+    const flush = () => {
+      if (!current || (!current.role && !current.company && bullets.length === 0)) return;
       experiences.push({
         id: 'exp-' + experiences.length,
-        company: currentExp.company || '',
-        role: currentExp.role || '',
-        startDate: currentExp.startDate || '',
-        endDate: currentExp.endDate || '',
-        location: currentExp.location || '',
-        bullets: [...bullets],
-        isCurrent: currentExp.isCurrent || false
+        company: current.company || '',
+        role: current.role || '',
+        startDate: current.startDate || '',
+        endDate: current.endDate || '',
+        location: current.location || '',
+        bullets: bullets.slice(),
+        isCurrent: current.isCurrent || false
       });
+      current = null;
+      bullets = [];
+    };
+    const parseHeader = (header: string): { role: string; company: string } => {
+      const cleaned = header.replace(/^[•*\-]+\s*/, '').trim();
+      const at = cleaned.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
+      if (at) return { role: at[1].trim(), company: at[2].trim() };
+      const parts = cleaned.split(/\s*[|•]\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean);
+      if (parts.length >= 2) return { role: parts[0], company: parts.slice(1).join(' | ') };
+      return { role: cleaned, company: '' };
+    };
+    for (let index = 0; index < expSlice.length; index += 1) {
+      const line = expSlice[index].trim();
+      if (otherSection.test(line.replace(/[:：]$/, '').trim())) break;
+      const isBullet = /^[•*\-]|^\d+[.)]/.test(line);
+      const range = line.match(dateRange);
+      const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|\s[|•]\s|\s+[—–-]\s)/i.test(line));
+      if (range) {
+        // Dates may be on their own line, following a title/company line.
+        const preceding = index > 0 ? expSlice[index - 1].trim() : '';
+        const precedingIsHeader = preceding && !/^[•*\-]|^\d+[.)]/.test(preceding) && preceding.length <= 110 && !dateRange.test(preceding);
+        flush();
+        const header = precedingIsHeader ? preceding : line.replace(range[0], '').replace(/[|,–—-]+\s*$/, '').trim();
+        const parsed = parseHeader(header || line);
+        const dateText = range[0].replace(/\s+/g, ' ').trim();
+        const splitDates = dateText.match(/(.+?)\s*(?:[-–—]|\bto\b)\s*(.+)$/i);
+        const isCurrent = /present|current/i.test(dateText);
+        current = { role: parsed.role, company: parsed.company, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
+        if (precedingIsHeader) index += 0; // header is not treated as a bullet
+      } else if (looksHeader && current && (bullets.length > 0 || current.role || current.company)) {
+        flush();
+        const parsed = parseHeader(line);
+        current = { role: parsed.role, company: parsed.company };
+      } else if (isBullet && current) {
+        const text = line.replace(/^[•*\-]+\s*|^\d+[.)]\s*/, '').trim();
+        if (text) bullets.push(text);
+      } else if (current && line.length > 12 && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
+        bullets.push(line);
+      } else if (!current && looksHeader) {
+        const parsed = parseHeader(line);
+        current = { role: parsed.role, company: parsed.company };
+      }
     }
+    flush();
   }
 
   // 5. Education Extraction (strictly parsed, zero fabrication)
