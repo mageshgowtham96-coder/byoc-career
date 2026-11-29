@@ -211,20 +211,10 @@ export const SourcingTab: React.FC = () => {
           if (!matches) return false;
         }
         if (locFilter && !job.location.toLowerCase().includes(locFilter)) return false;
-        if (workplaceFilter !== 'All' && job.workplaceType.toLowerCase() !== workplaceFilter.toLowerCase()) {
-          return false;
-        }
-        if (portalFilter !== 'All') {
-          if (portalFilter !== 'User Import') {
-            const matchPortal = (job.source || '').toLowerCase().includes(portalFilter.toLowerCase()) ||
-              (job.url || '').toLowerCase().includes(portalFilter.toLowerCase());
-            if (!matchPortal) return false;
-          }
-        }
         return true;
       })
       .sort((a, b) => (b.fitScore ?? -1) - (a.fitScore ?? -1));
-  }, [jobs, searchQuery, workplaceFilter, portalFilter, masterResume, optionalLocation]);
+  }, [jobs, searchQuery, masterResume, optionalLocation]);
 
   const handleSelectJob = async (job: JobPosting) => {
     // Check Rejection Deduplication Guard
