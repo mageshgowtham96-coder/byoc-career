@@ -377,7 +377,7 @@ export const TrackingTab: React.FC = () => {
                         className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-semibold"
                       >
                         <ExternalLink className="w-3 h-3" />
-                        <span>Open Original Listing</span>
+                        <span>Verify on Original Site ↗</span>
                       </a>
                     ) : null;
                   })()}
