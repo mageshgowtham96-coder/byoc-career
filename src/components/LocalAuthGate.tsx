@@ -59,7 +59,6 @@ import {
   dedupeEmailInteractions,
   readLegacyEmailRecords
 } from '../services/emailSyncService';
-import { registerWebAuthnCredential } from '../utils/webauthn';
 
 
 const LOGIN_LOCK_STORAGE_KEY = 'byoc_login_attempt_lock';
@@ -274,24 +273,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
           ? (legacyCapture?.user?.id || user?.id || 'ws-' + Math.random().toString(36).substring(2, 9))
           : 'ws-' + Math.random().toString(36).substring(2, 9);
 
-      let biometricEnabled = false;
-      let biometricCredentialId: string | undefined = undefined;
-      if (enableBiometricOnSignup) {
-        const reg = await registerWebAuthnCredential(
-          cleanName || 'BYOC BYOC',
-          cleanEmail || 'local-vault@byoc.internal'
-        );
-        if (reg.success && reg.credentialId) {
-          biometricEnabled = true;
-          biometricCredentialId = reg.credentialId;
-        } else {
-          addToast({
-            type: 'warning',
-            title: 'Biometric Enrollment Skipped',
-            message: reg.error || 'You can enroll hardware biometrics anytime from Settings.'
-          });
-        }
-      }
+      const biometricEnabled = false;
+      const biometricCredentialId: string | undefined = undefined;
 
       const meta: VaultEnvelope['meta'] = {
         id: workspaceId,
