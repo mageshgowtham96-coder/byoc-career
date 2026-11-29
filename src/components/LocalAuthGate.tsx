@@ -722,7 +722,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       key={envelopeVersion}
       className="min-h-screen byoc-cosmic-canvas flex flex-col justify-center items-center p-4 relative overflow-hidden select-none"
     >
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-gradient-to-br from-indigo-500/12 to-sky-500/8 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-gradient-to-br from-amber-500/12 to-orange-500/8 rounded-full blur-3xl pointer-events-none" />
 
       <div className="w-full max-w-md byoc-glass rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 text-center">
         <div className="flex justify-end mb-3"><label className="sr-only" htmlFor="auth-language">Language</label><select id="auth-language" value={language} onChange={e=>setLanguage(e.target.value as typeof language)} className="bg-[#0F1630] text-slate-200 border border-amber-500/25 rounded-lg px-2 py-1.5 text-xs">{INDIAN_LANGUAGES.map(l=><option key={l.code} value={l.code}>{l.nativeName}</option>)}</select></div>
@@ -731,13 +731,11 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         </div>
 
         <div className="mb-6">
-          
-          <h1 className="text-2xl font-bold text-white tracking-tight">
-            BYOC
-          </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            {t("Build Your Own Career")}
-          </p>
+          <h1 className="text-2xl font-bold text-white tracking-tight">BYOC</h1>
+          <p className="text-xs text-slate-400 mt-1">{t("Build Your Own Career")}</p>
+          {hasExistingBYOC && step === 'unlock' && (
+            <p className="mt-3 text-sm font-semibold tracking-wide text-amber-300">{displayProfileName}</p>
+          )}
         </div>
 
         {!isOnline && step === 'unlock' && (
@@ -748,7 +746,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
         {/* Post-Signup / Post-Migration Recovery Secret Modal */}
         {createdRecoveryPhrase && (
-          <div className="space-y-4 text-left p-4 rounded-2xl bg-indigo-950/40 border border-indigo-500/40">
+          <div className="space-y-4 text-left p-4 rounded-2xl bg-amber-500/5 border border-amber-500/30">
             <div className="flex items-center gap-2 text-amber-300">
               <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
               <h3 className="text-xs font-bold uppercase tracking-wider">
@@ -758,7 +756,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             <p className="text-xs text-slate-300 leading-relaxed">
               Save this recovery code somewhere safe. It is the only way to restore your information if you forget your password.
             </p>
-            <div role="status" aria-label="Recovery code" data-testid="recovery-code" className="p-3 rounded-xl bg-slate-950 border border-indigo-500/30 font-mono text-sm text-center text-sky-300 select-all font-bold tracking-wider">
+            <div role="status" aria-label="Recovery code" data-testid="recovery-code" className="p-3 rounded-xl bg-slate-950 border border-amber-500/30 font-mono text-sm text-center text-amber-300 select-all font-bold tracking-wider">
               {createdRecoveryPhrase}
             </div>
             <button
@@ -768,7 +766,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 setHasCopiedRecovery(true);
                 addToast({ type: 'success', message: 'Recovery phrase copied to clipboard.' });
               }}
-              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="w-full py-2.5 rounded-xl byoc-primary hover:brightness-110 text-[#060812] font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               {hasCopiedRecovery ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
               <span>{hasCopiedRecovery ? 'Copied' : 'Copy recovery code'}</span>
@@ -789,7 +787,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         {!createdRecoveryPhrase && (
           <>
             {/* Mode Switcher */}
-            {(hasExistingBYOC || step === 'details') && !needsLegacyEncryptionMigration && (user || activeEnvelope) && (
+            {!hasExistingBYOC && !needsLegacyEncryptionMigration && (
               <div className="flex p-1 bg-slate-950 rounded-xl mb-5 border border-slate-800">
                 <button
                   type="button"
@@ -800,8 +798,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   }}
                   className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
                     step === 'unlock'
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'byoc-primary shadow-sm'
+                      : 'text-slate-400 hover:text-amber-300'
                   }`}
                 >
                   Log In
@@ -809,14 +807,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 <button
                   type="button"
                   onClick={() => {
-                    if (step === 'details') return;
-                    setShowNewBYOCConfirm(true);
+                    setStep('details');
+                    setShowNewBYOCConfirm(false);
                     setError('');
                   }}
                   className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
                     step === 'details'
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'byoc-primary text-[#060812] shadow-sm'
+                      : 'text-slate-400 hover:text-amber-300'
                   }`}
                 >
                   Create Account
@@ -869,8 +867,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
             {/* Legacy Encryption Upgrade Banner */}
             {step === 'migrate' && (
-              <div className="mb-4 p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-left space-y-1.5">
-                <div className="flex items-center gap-2 text-sky-300 text-xs font-bold">
+              <div className="mb-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left space-y-1.5">
+                <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
                   <ShieldCheck className="w-4 h-4 shrink-0" />
                   <span>Restore my saved information</span>
                 </div>
@@ -898,7 +896,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={step === 'migrate' ? 'Optional — your name' : 'Your full name'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400"
                     required={step === 'details'}
                   />
                 </div>
@@ -912,7 +910,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={step === 'migrate' ? 'Optional — you@domain.com' : 'you@domain.com'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400"
                     required={step === 'details'}
                   />
                 </div>
@@ -927,7 +925,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={passphrase}
                       onChange={(e) => setPassphrase(e.target.value)}
                       placeholder={t("Create a password")}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500 pr-10"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
                       required
                     />
                     <button
@@ -953,7 +951,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       href="https://aistudio.google.com/apikey"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[11px] text-sky-400 hover:underline"
+                      className="text-[11px] text-amber-400 hover:underline"
                     >
                       {t("Get your free Gemini API Key from Google AI Studio ↗")}
                     </a>
@@ -964,7 +962,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={apiKeyInput}
                       onChange={(e) => setApiKeyInput(e.target.value)}
                       placeholder="AIza... (Can be added later in Settings)"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm font-mono focus:outline-none focus:border-sky-500 pr-10"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm font-mono focus:outline-none focus:border-amber-400 pr-10"
                     />
                     <button
                       type="button"
@@ -986,10 +984,10 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     id="bioEnroll"
                     checked={enableBiometricOnSignup}
                     onChange={(e) => setEnableBiometricOnSignup(e.target.checked)}
-                    className="rounded border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                    className="rounded border-slate-700 text-amber-500 focus:ring-amber-400 cursor-pointer"
                   />
                   <label htmlFor="bioEnroll" className="text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer">
-                    <Fingerprint className="w-3.5 h-3.5 text-sky-400" />
+                    <Fingerprint className="w-3.5 h-3.5 text-amber-400" />
                     <span>Use fingerprint or face unlock while BYOC is open</span>
                   </label>
                 </div>
@@ -997,11 +995,11 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 <button
                   type="submit"
                   disabled={isProcessing}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer mt-2 disabled:opacity-60"
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] font-bold text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer mt-2 disabled:opacity-60"
                 >
                   {loginLocked ? `Try again in ${lockSecondsRemaining}s` : isProcessing ? (
                     <>
-                      <RefreshCw className="w-4 h-4 text-sky-200 animate-spin" />
+                      <RefreshCw className="w-4 h-4 text-amber-200 animate-spin" />
                       <span>Creating your account…</span>
                     </>
                   ) : (
@@ -1016,6 +1014,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
             {/* Unlock Existing BYOC Screen */}
             {step === 'unlock' && (
+              <>
               <form onSubmit={handleUnlockExisting} className="space-y-4 text-left">
                 {/* Missing Vault Envelope Hard Lock Recovery State */}
                 {!activeEnvelope ? (
@@ -1040,7 +1039,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     <button
                       type="button"
                       onClick={() => backupImportRef.current?.click()}
-                      className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                      className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Restore backup (.json)</span>
@@ -1050,7 +1049,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   <>
                     {user?.biometricEnabled && (
                       <p className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
-                        <Fingerprint className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        <Fingerprint className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         <span>
                           Screen lock is enabled. Enter your password when reopening BYOC.
                         </span>
@@ -1060,12 +1059,12 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="block text-xs font-semibold text-slate-300">
-                          Password
+                          Enter your password
                         </label>
                         <button
                           type="button"
                           onClick={() => { setShowRecoveryModal(true); setError(''); }}
-                          className="text-[11px] text-sky-400 hover:text-sky-300 transition cursor-pointer"
+                          className="text-[11px] text-amber-400 hover:text-amber-300 transition cursor-pointer"
                         >
                           Forgot password?
                         </button>
@@ -1076,7 +1075,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                           value={passphrase}
                           onChange={(e) => setPassphrase(e.target.value)}
                           placeholder={t("Enter your password")}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500 pr-10"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
                           autoFocus
                           required
                         />
@@ -1089,20 +1088,17 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                           {showPassphrase ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Your information is restored on this device.
-                      </p>
                     </div>
 
                     {loginLocked && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Too many incorrect password attempts. Use your recovery code or wait {lockSecondsRemaining} seconds.</p>}
                     <button
                       type="submit"
                       disabled={isProcessing || loginLocked}
-                      className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer disabled:opacity-60"
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] font-bold text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer disabled:opacity-60"
                     >
                       {loginLocked ? `Try again in ${lockSecondsRemaining}s` : isProcessing ? (
                         <>
-                          <RefreshCw className="w-4 h-4 text-sky-300 animate-spin" />
+                          <RefreshCw className="w-4 h-4 text-amber-300 animate-spin" />
                           <span>Logging in…</span>
                         </>
                       ) : (
@@ -1115,6 +1111,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   </>
                 )}
               </form>
+              {hasExistingBYOC && (
+                <div className="mt-4 text-center">
+                  <button type="button" onClick={() => { setShowNewBYOCConfirm(true); setError(''); }} className="text-[11px] font-medium text-slate-500 hover:text-amber-300 underline-offset-4 hover:underline transition">
+                    Create a separate account
+                  </button>
+                </div>
+              )}
+              </>
             )}
           </>
         )}
@@ -1147,7 +1151,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     value={recoveryInput}
                     onChange={(e) => setRecoveryInput(e.target.value)}
                     placeholder="Enter your recovery code"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-sky-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
                     required
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
@@ -1165,7 +1169,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={newPassphraseInput}
                       onChange={(e) => setNewPassphraseInput(e.target.value)}
                       placeholder="Create a new password"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-sky-500 pr-9"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-amber-400 pr-9"
                       required
                     />
                     <button
@@ -1182,7 +1186,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 <button
                   type="submit"
                   disabled={isProcessing}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-slate-950 font-bold text-xs transition cursor-pointer shadow-md"
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold text-xs transition cursor-pointer shadow-md"
                 >
                   {isProcessing ? 'Checking recovery code…' : 'Recover account and set a new password'}
                 </button>

@@ -36,6 +36,8 @@ const sampleResume = [
 async function register(page: Page) {
   await page.goto('/');
   await expect(page.getByText('BYOC', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log In', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create Account', exact: true }).first()).toBeVisible();
   const aiStudioLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });
   await expect(aiStudioLink).toHaveAttribute('href', 'https://aistudio.google.com/apikey');
   await expect(aiStudioLink).toHaveAttribute('target', '_blank');
@@ -44,7 +46,7 @@ async function register(page: Page) {
   await page.getByPlaceholder('Your full name').fill('BYOC E2E Candidate');
   await page.getByPlaceholder('you@domain.com').fill(`e2e-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.test`);
   await page.getByPlaceholder('Create a password').fill(password);
-  await page.getByRole('button', { name: /Create Account/i }).click();
+  await page.getByRole('button', { name: 'Create Account', exact: true }).last().click();
 
   const recovery = page.getByRole('status', { name: 'Recovery code' });
   await expect(recovery).toBeVisible({ timeout: 30_000 });

@@ -5,6 +5,8 @@ test('first-run account creation, language selection, resume navigation, and log
  await page.route('**/generativelanguage.googleapis.com/**',route=>{geminiCalls++;return route.abort();});
  await page.goto('/');
  await expect(page.getByText('BYOC',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Log In',exact:true}).first()).toBeVisible();
+ await expect(page.getByRole('button',{name:'Create Account',exact:true}).first()).toBeVisible();
 
  const language=page.locator('#auth-language');
  await expect(language).toBeVisible();
@@ -16,7 +18,7 @@ test('first-run account creation, language selection, resume navigation, and log
  await page.getByPlaceholder('you@domain.com').fill('e2e@example.test');
  await page.getByPlaceholder('Create a password').fill('E2E-test-password-123');
  await expect(page.getByRole('link',{name:/Get your free Gemini API Key from Google AI Studio/})).toHaveAttribute('href','https://aistudio.google.com/apikey');
- await page.getByRole('button',{name:/Create Account/}).click();
+ await page.getByRole('button',{name:'Create Account',exact:true}).last().click();
 
  await expect(page.getByText(/Recovery code created|Emergency Recovery Phrase Generated/)).toBeVisible({timeout:30_000});
  const recoveryCodeLocator=page.getByRole('status',{name:'Recovery code'});
@@ -37,6 +39,13 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.getByText(/File size exceeds the 10MB limit/i)).toBeVisible({timeout:10_000});
  await page.getByRole('button',{name:'Log Out'}).click();
  await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
+ await expect(page.getByText('E2E Candidate',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Create Account',exact:true})).toHaveCount(0);
+ const separateAccount=page.getByRole('button',{name:'Create a separate account',exact:true});
+ await expect(separateAccount).toBeVisible();
+ await separateAccount.click();
+ await expect(page.getByText('Create a new account on this device?')).toBeVisible();
+ await page.getByRole('button',{name:'Cancel'}).click();
  for(let attempt=0;attempt<3;attempt++){
   await page.getByPlaceholder('Enter your password').fill('incorrect-password');
   await page.getByRole('button',{name:'Log In'}).last().click();

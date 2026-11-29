@@ -6,6 +6,7 @@ const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './icon.svg',
+  './favicon.svg',
   './manifest.webmanifest'
 ];
 
