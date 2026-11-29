@@ -82,9 +82,6 @@ export const DashboardTab: React.FC = () => {\n  const { t } = useIndianLanguage
   const isVaultEncryptedActive = Boolean(storedVaultEnvelope && hasActiveVaultKey());
 
   // Metric stats
-  const totalApps = applications.length;
-  const activeInterviews = applications.filter((a) => a.status === 'Interview' || a.status === 'Screening').length;
-  const skillsCount = masterResume?.skills.technical.length || 0;
   const upgradeJobsCount = jobs.filter((j) => j.isRoleUpgrade).length;
   const followUpApps = getFollowUpRequiredApplications();
 
