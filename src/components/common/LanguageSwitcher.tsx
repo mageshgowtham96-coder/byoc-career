@@ -20,7 +20,7 @@ export const LanguageSwitcher: React.FC<{ className?: string }> = ({ className =
   }, [open]);
 
   return <div ref={rootRef} className={`relative inline-block ${className}`}>
-    <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(value => !value)}
+    <button type="button" aria-label="Language" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(value => !value)}
       className="inline-flex items-center gap-2 rounded-lg border border-amber-500/35 bg-[#0B0F24] px-3 py-2 text-xs font-medium text-slate-50 shadow-sm hover:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-500/40">
       <Languages className="h-4 w-4 text-amber-400" /><span>{active.nativeName}</span><ChevronDown className={`h-3.5 w-3.5 text-amber-300 transition-transform ${open ? 'rotate-180' : ''}`} />
     </button>
