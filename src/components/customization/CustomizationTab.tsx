@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getMatchWarningMessage } from '../../utils/matchWarning';
 import { useWizardStore } from '../../store/useWizardStore';
 import { tailorResumeWithGemini, draftQuestionnaireAnswer, formatGeminiError } from '../../services/geminiService';
@@ -81,7 +81,7 @@ export const CustomizationTab: React.FC = () => {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showEditUrlForm, setShowEditUrlForm] = useState(false);
   const [draftListingUrl, setDraftListingUrl] = useState('');
-  const [humanReviewedConfirmed, setHumanReviewedConfirmed] = useState(false);
+  const [humanReviewedConfirmed, setHumanReviewedConfirmed] = useState(false);\n  useEffect(() => { setHumanReviewedConfirmed(false); }, [selectedJobId, currentArtifact?.id, currentArtifact?.selectedVariantId]);
 
   const handleCopyChip = (key: string, value: string) => {
     if (!value.trim()) return;
@@ -898,7 +898,7 @@ export const CustomizationTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleExport('pdf')}
-                  disabled={isExporting !== null}
+                  disabled={!humanReviewedConfirmed || isExporting !== null}
                   className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-rose-400" />
@@ -1310,7 +1310,7 @@ export const CustomizationTab: React.FC = () => {
                     onChange={(e) => setHumanReviewedConfirmed(e.target.checked)}
                     className="rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500"
                   />
-                  <span>I reviewed my exported files, portal questions, and authentic answers.</span>
+                  <span>I have reviewed this resume and the answers for this job.</span>
                 </label>
 
                 <div className="flex items-center gap-2 flex-wrap">
