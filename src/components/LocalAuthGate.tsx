@@ -165,9 +165,20 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   const [envelopeVersion, setEnvelopeVersion] = useState(0);
   const [loginLock, setLoginLock] = useState<LoginLockState>(readLoginLockState);
   const [clockNow, setClockNow] = useState(Date.now());
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
   const loginLocked = loginLock.lockUntil > clockNow;
   const lockSecondsRemaining = Math.max(0, Math.ceil((loginLock.lockUntil - clockNow) / 1000));
   useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => {
+    const updateOnlineStatus = () => setIsOnline(navigator.onLine);
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
+    return () => {
+      window.removeEventListener('online', updateOnlineStatus);
+      window.removeEventListener('offline', updateOnlineStatus);
+    };
+  }, []);
   useEffect(() => { if (loginLock.lockUntil && loginLock.lockUntil <= clockNow) { const cleared = { failures: 0, lockUntil: 0 }; writeLoginLockState(cleared); setLoginLock(cleared); } }, [loginLock.lockUntil, clockNow]);
 
   useEffect(() => {
@@ -728,6 +739,12 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             {t("Build Your Own Career")}
           </p>
         </div>
+
+        {!isOnline && step === 'unlock' && (
+          <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-left text-xs font-medium text-amber-200">
+            Offline Mode — your saved information is available on this device
+          </div>
+        )}
 
         {/* Post-Signup / Post-Migration Recovery Secret Modal */}
         {createdRecoveryPhrase && (

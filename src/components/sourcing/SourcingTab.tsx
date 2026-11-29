@@ -146,7 +146,11 @@ export const SourcingTab: React.FC = () => {
       const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
       addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
-    }catch(err){addToast({type:'warning',title:'Automatic Import Failed',message:err instanceof Error?err.message:'Please paste the full job description manually.'});setShowAddJobModal(true);setCustomUrl(url);}
+    }catch{
+      addToast({type:'info',title:'Manual Description Needed',message:'Could not retrieve the full job description automatically. Paste the job details below to continue.'});
+      setCustomUrl(url);
+      setShowAddJobModal(true);
+    }
     finally{setIsAutoImporting(false);}
   };
 
@@ -915,10 +919,10 @@ export const SourcingTab: React.FC = () => {
                   })}
                 </div>
 
-                {/* Raw JD Preview */}
-                <p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-slate-800">
+                {/* Raw JD Preview: hide the duplicate snippet while the full description is expanded */}
+                {expandedJobId!==job.id&&<p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-slate-800">
                   {job.jobDescriptionRaw}
-                </p>
+                </p>}
 
                 <button type="button" onClick={()=>setExpandedJobId(expandedJobId===job.id?null:job.id)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
                   <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>

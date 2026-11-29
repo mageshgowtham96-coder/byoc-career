@@ -81,10 +81,10 @@ jobs:
           echo "Verified: no legacy job-feed references in src/."
 
       - name: TypeScript check
-        run: bun run lint
+        run: npx tsc --noEmit
 
       - name: Unit tests
-        run: bun run test
+        run: bun run test:unit
 
       - name: Production web build
         run: bun run build
