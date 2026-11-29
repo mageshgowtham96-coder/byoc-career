@@ -52,7 +52,7 @@ test('first-run account creation, language selection, resume navigation, and log
  await page.getByRole('button',{name:'Log Out'}).click();
  await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
  await page.getByPlaceholder('Enter your password').fill('Recovered-password-123');
- await page.getByRole('button',{name:'Log In'}).click();
+ await page.getByRole('button',{name:'Log In'}).last().click();
  await expect(page.getByRole('button',{name:'Find Jobs'})).toBeVisible({timeout:30_000});
  await page.getByRole('button',{name:'Find Jobs'}).click();
  const roleInput=page.getByPlaceholder('Enter job title');
