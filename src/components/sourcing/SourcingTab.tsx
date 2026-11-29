@@ -428,7 +428,7 @@ export const SourcingTab: React.FC = () => {
           />
         </div>
         <p className="text-[11px] text-slate-400 leading-relaxed">
-          BYOC searches positions already saved in your workspace or manually imported. External portal shortcuts open their websites; job listings are not fetched from those sites.
+          BYOC searches jobs saved here or jobs you add yourself. External portal shortcuts open their websites; job listings are not fetched from those sites.
         </p>
       </div>
 
