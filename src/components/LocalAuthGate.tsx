@@ -813,7 +813,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   }}
                   className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
                     step === 'details'
-                      ? 'byoc-primary text-white shadow-sm'
+                      ? 'byoc-primary text-[#060812] shadow-sm'
                       : 'text-slate-400 hover:text-amber-300'
                   }`}
                 >
@@ -1014,6 +1014,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
             {/* Unlock Existing BYOC Screen */}
             {step === 'unlock' && (
+              <>
               <form onSubmit={handleUnlockExisting} className="space-y-4 text-left">
                 {/* Missing Vault Envelope Hard Lock Recovery State */}
                 {!activeEnvelope ? (
@@ -1117,6 +1118,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   </button>
                 </div>
               )}
+              </>
             )}
           </>
         )}
