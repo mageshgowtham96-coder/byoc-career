@@ -36,11 +36,11 @@ import {
   writeStoredVaultEnvelope,
   verifyActiveSessionEnvelopeRestorable,
   isValidVaultEnvelope,
-  hasDemoBYOCIdentity,
+  hasDemoWorkspaceIdentity,
   sanitizeStoredVaultEnvelopeMetadata,
   sanitizeVaultMeta,
-  stripDemoBYOCEmail,
-  stripDemoBYOCName,
+  stripDemoWorkspaceEmail,
+  stripDemoWorkspaceName,
   type DecryptedVaultData,
   type VaultEnvelope
 } from '../utils/cryptoVault';
@@ -104,19 +104,19 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   // Registration & Migration form states (never prefill demo identity; preserve blank for existing workspace)
   const [name, setName] = useState(() => {
     if (!needsLegacyEncryptionMigration) return '';
-    if (legacyCapture?.user) return stripDemoBYOCName(legacyCapture.user.name);
-    if (user) return stripDemoBYOCName(user.name);
+    if (legacyCapture?.user) return stripDemoWorkspaceName(legacyCapture.user.name);
+    if (user) return stripDemoWorkspaceName(user.name);
     if (legacyDraftCapture.status === 'valid') {
-      return stripDemoBYOCName(legacyDraftCapture.draft.personalDetails.fullName);
+      return stripDemoWorkspaceName(legacyDraftCapture.draft.personalDetails.fullName);
     }
     return '';
   });
   const [email, setEmail] = useState(() => {
     if (!needsLegacyEncryptionMigration) return '';
-    if (legacyCapture?.user) return stripDemoBYOCEmail(legacyCapture.user.email);
-    if (user) return stripDemoBYOCEmail(user.email);
+    if (legacyCapture?.user) return stripDemoWorkspaceEmail(legacyCapture.user.email);
+    if (user) return stripDemoWorkspaceEmail(user.email);
     if (legacyDraftCapture.status === 'valid') {
-      return stripDemoBYOCEmail(legacyDraftCapture.draft.personalDetails.email);
+      return stripDemoWorkspaceEmail(legacyDraftCapture.draft.personalDetails.email);
     }
     return '';
   });
@@ -154,7 +154,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     if (isAuthenticated) return;
     let cancelled = false;
     sanitizeStoredVaultEnvelopeMetadata();
-    if (user && hasDemoBYOCIdentity(user)) {
+    if (user && hasDemoWorkspaceIdentity(user)) {
       setUser(sanitizeUserMetadata(user));
     }
     void readLegacyEmailRecords().then((res) => {
@@ -179,14 +179,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const activeEnvelope = readStoredVaultEnvelope();
   const displayProfileName =
-    stripDemoBYOCName(user?.name) ||
-    stripDemoBYOCName(activeEnvelope?.meta?.name) ||
-    stripDemoBYOCName(legacyCapture?.user?.name) ||
+    stripDemoWorkspaceName(user?.name) ||
+    stripDemoWorkspaceName(activeEnvelope?.meta?.name) ||
+    stripDemoWorkspaceName(legacyCapture?.user?.name) ||
     'BYOC user';
   const displayProfileEmail =
-    stripDemoBYOCEmail(user?.email) ||
-    stripDemoBYOCEmail(activeEnvelope?.meta?.email) ||
-    stripDemoBYOCEmail(legacyCapture?.user?.email) ||
+    stripDemoWorkspaceEmail(user?.email) ||
+    stripDemoWorkspaceEmail(activeEnvelope?.meta?.email) ||
+    stripDemoWorkspaceEmail(legacyCapture?.user?.email) ||
     '';
 
   const emptyVaultPayload = (geminiKey: string = ''): DecryptedVaultData => ({
@@ -208,8 +208,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     e.preventDefault();
     setError('');
 
-    const cleanName = stripDemoBYOCName(name).trim();
-    const cleanEmail = stripDemoBYOCEmail(email).trim();
+    const cleanName = stripDemoWorkspaceName(name).trim();
+    const cleanEmail = stripDemoWorkspaceEmail(email).trim();
 
     if (step === 'details') {
       if (!cleanName) {
@@ -416,8 +416,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       const cleanedEnvelopeMeta = sanitizeVaultMeta(envelope.meta);
       const restoredUser = sanitizeUserMetadata({
         id: user?.id || cleanedEnvelopeMeta.id,
-        name: stripDemoBYOCName(user?.name) || cleanedEnvelopeMeta.name,
-        email: stripDemoBYOCEmail(user?.email) || cleanedEnvelopeMeta.email,
+        name: stripDemoWorkspaceName(user?.name) || cleanedEnvelopeMeta.name,
+        email: stripDemoWorkspaceEmail(user?.email) || cleanedEnvelopeMeta.email,
         isEmailVerified: Boolean(user?.isEmailVerified),
         biometricEnabled: Boolean(user?.biometricEnabled ?? cleanedEnvelopeMeta.biometricEnabled),
         biometricCredentialId: user?.biometricCredentialId ?? cleanedEnvelopeMeta.biometricCredentialId,
@@ -476,7 +476,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       restoreVaultDataToStore(decrypted, restoredUser);
       useWizardStore.setState({ isAuthenticated: true, isBiometricLocked: false });
 
-      if (hasDemoBYOCIdentity(envelope.meta)) {
+      if (hasDemoWorkspaceIdentity(envelope.meta)) {
         sanitizeStoredVaultEnvelopeMetadata();
       }
 
@@ -588,8 +588,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const restoredUser = sanitizeUserMetadata({
         id: user?.id || meta.id,
-        name: stripDemoBYOCName(user?.name) || meta.name,
-        email: stripDemoBYOCEmail(user?.email) || meta.email,
+        name: stripDemoWorkspaceName(user?.name) || meta.name,
+        email: stripDemoWorkspaceEmail(user?.email) || meta.email,
         isEmailVerified: Boolean(user?.isEmailVerified),
         biometricEnabled: Boolean(user?.biometricEnabled ?? meta.biometricEnabled),
         biometricCredentialId: user?.biometricCredentialId ?? meta.biometricCredentialId,
