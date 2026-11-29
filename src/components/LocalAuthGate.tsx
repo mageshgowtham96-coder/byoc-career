@@ -20,7 +20,6 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  Fingerprint,
   AlertCircle,
   RefreshCw,
   Copy,
@@ -143,7 +142,6 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     needsLegacyEncryptionMigration ? (legacyCapture?.sensitiveData.geminiApiKey || '') : ''
   );
   const [showApiKey, setShowApiKey] = useState(false);
-  const [enableBiometricOnSignup, setEnableBiometricOnSignup] = useState(false);
   const [error, setError] = useState(
     legacyDraftCapture.status === 'error'
       ? legacyDraftCapture.error
@@ -977,20 +975,6 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   <p className="text-[11px] text-slate-500 mt-1">
                     Saved securely on this device. You can use BYOC offline.
                   </p>
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="bioEnroll"
-                    checked={enableBiometricOnSignup}
-                    onChange={(e) => setEnableBiometricOnSignup(e.target.checked)}
-                    className="rounded border-slate-700 text-amber-500 focus:ring-amber-400 cursor-pointer"
-                  />
-                  <label htmlFor="bioEnroll" className="text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer">
-                    <Fingerprint className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Use fingerprint or face unlock while BYOC is open</span>
-                  </label>
                 </div>
 
                 <button
