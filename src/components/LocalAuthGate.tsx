@@ -360,7 +360,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       } else if (legacyEmailRead.status === 'error') {
         addToast({
           type: 'error',
-          title: 'Email Vault Migration Failed',
+          title: 'Email import failed',
           message: legacyEmailRead.error
         });
       }
@@ -468,7 +468,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       } else if (emailMigration.status === 'error') {
         addToast({
           type: 'error',
-          title: 'Email Vault Migration Failed',
+          title: 'Email import failed',
           message: emailMigration.error
         });
       }
@@ -642,7 +642,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       } else if (emailMigration.status === 'error') {
         addToast({
           type: 'error',
-          title: 'Email Vault Migration Failed',
+          title: 'Email import failed',
           message: emailMigration.error
         });
       }
@@ -841,7 +841,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={step === 'migrate' ? 'Optional — enter your full name' : 'Your full name'}
+                    placeholder={step === 'migrate' ? 'Optional — your name' : 'Your full name'}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500"
                     required={step === 'details'}
                   />
@@ -884,7 +884,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Your password is not saved in plain text.
+                    We do not store your password.
                   </p>
                 </div>
 
@@ -934,7 +934,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                   />
                   <label htmlFor="bioEnroll" className="text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer">
                     <Fingerprint className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Enable session hardware biometric shield</span>
+                    <span>Use fingerprint or face unlock while BYOC is open</span>
                   </label>
                 </div>
 
@@ -950,7 +950,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </>
                   ) : (
                     <>
-                      <span>{step === 'migrate' ? 'Protect and restore my saved information' : 'Create Account'}</span>
+                      <span>{step === 'migrate' ? 'Restore saved information' : 'Create Account'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
