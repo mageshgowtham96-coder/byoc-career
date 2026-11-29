@@ -1,9 +1,53 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Solar-gold Shree Sudarshana Chakra">
-<defs><linearGradient id="solar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBBF24"/><stop offset=".52" stop-color="#F59E0B"/><stop offset="1" stop-color="#EA580C"/></linearGradient><radialGradient id="aura"><stop offset="0" stop-color="#F59E0B" stop-opacity=".24"/><stop offset="1" stop-color="#060812" stop-opacity="0"/></radialGradient></defs>
-<rect id="background" width="512" height="512" rx="112" fill="#060812"/><circle cx="256" cy="256" r="226" fill="url(#aura)"/>
-<g transform="translate(256 256)" fill="url(#solar)" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round"><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(0)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(22.5)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(45)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(67.5)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(90)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(112.5)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(135)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(157.5)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(180)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(202.5)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(225)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(247.5)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(270)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(292.5)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(315)"/><path d="M0 -222 L19 -181 L6 -163 Z" transform="rotate(337.5)"/></g>
-<g transform="translate(256 256)" fill="none" stroke="url(#solar)" stroke-width="5"><circle r="164"/><circle r="149" stroke-width="2.5" stroke-dasharray="3 8"/><circle r="137" stroke-width="3"/></g>
-<g transform="translate(256 256)" fill="rgba(245,158,11,.08)" stroke="url(#solar)" stroke-width="3"><path d="M0 -132 C26 -119 31 -91 0 -77 C-31 -91 -26 -119 0 -132 Z" transform="rotate(0)"/><path d="M0 -132 C26 -119 31 -91 0 -77 C-31 -91 -26 -119 0 -132 Z" transform="rotate(45)"/><path d="M0 -132 C26 -119 31 -91 0 -77 C-31 -91 -26 -119 0 -132 Z" transform="rotate(90)"/><path d="M0 -132 C26 -119 31 -91 0 -77 C-31 -91 -26 -119 0 -132 Z" transform="rotate(135)"/><path d="M0 -132 C26 -119 31 -91 0 -77 C-31 -91 -26 -119 0 -132 Z" transform="rotate(180)"/><path d="M0 -132 C26 -119 31 -91 0 -77 C-31 -91 -26 -119 0 -132 Z" transform="rotate(225)"/><path d="M0 -132 C26 -119 31 -91 0 -77 C-31 -91 -26 -119 0 -132 Z" transform="rotate(270)"/><path d="M0 -132 C26 -119 31 -91 0 -77 C-31 -91 -26 -119 0 -132 Z" transform="rotate(315)"/></g>
-<g transform="translate(256 256)" fill="none" stroke="url(#solar)"><circle r="82" stroke-width="5"/><circle r="62" stroke-width="2.5" stroke-dasharray="5 5"/><circle r="43" stroke-width="4"/><circle r="29" stroke-width="2"/></g>
-<path d="M256 226 L286 256 L256 286 L226 256 Z" fill="url(#solar)"/><circle cx="256" cy="256" r="9" fill="#FFF7ED"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120" shape-rendering="geometricPrecision" role="img" aria-label="Shree Sudarshana Chakra">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FDE68A"/><stop offset="50%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#D97706"/></linearGradient></defs>
+<rect width="120" height="120" fill="#060812"/>
+<polygon points="60,5 55.687,15.207 64.313,15.207" fill="url(#gold)"/>
+<polygon points="74.235,6.874 67.427,15.617 75.759,17.85" fill="url(#gold)"/>
+<polygon points="87.5,12.369 78.661,19.052 86.132,23.365" fill="url(#gold)"/>
+<polygon points="98.891,21.109 88.624,25.277 94.723,31.376" fill="url(#gold)"/>
+<polygon points="107.631,32.5 96.635,33.868 100.948,41.339" fill="url(#gold)"/>
+<polygon points="113.126,45.765 102.15,44.241 104.383,52.573" fill="url(#gold)"/>
+<polygon points="115,60 104.793,55.687 104.793,64.313" fill="url(#gold)"/>
+<polygon points="113.126,74.235 104.383,67.427 102.15,75.759" fill="url(#gold)"/>
+<polygon points="107.631,87.5 100.948,78.661 96.635,86.132" fill="url(#gold)"/>
+<polygon points="98.891,98.891 94.723,88.624 88.624,94.723" fill="url(#gold)"/>
+<polygon points="87.5,107.631 86.132,96.635 78.661,100.948" fill="url(#gold)"/>
+<polygon points="74.235,113.126 75.759,102.15 67.427,104.383" fill="url(#gold)"/>
+<polygon points="60,115 64.313,104.793 55.687,104.793" fill="url(#gold)"/>
+<polygon points="45.765,113.126 52.573,104.383 44.241,102.15" fill="url(#gold)"/>
+<polygon points="32.5,107.631 41.339,100.948 33.868,96.635" fill="url(#gold)"/>
+<polygon points="21.109,98.891 31.376,94.723 25.277,88.624" fill="url(#gold)"/>
+<polygon points="12.369,87.5 23.365,86.132 19.052,78.661" fill="url(#gold)"/>
+<polygon points="6.874,74.235 17.85,75.759 15.617,67.427" fill="url(#gold)"/>
+<polygon points="5,60 15.207,64.313 15.207,55.687" fill="url(#gold)"/>
+<polygon points="6.874,45.765 15.617,52.573 17.85,44.241" fill="url(#gold)"/>
+<polygon points="12.369,32.5 19.052,41.339 23.365,33.868" fill="url(#gold)"/>
+<polygon points="21.109,21.109 25.277,31.376 31.376,25.277" fill="url(#gold)"/>
+<polygon points="32.5,12.369 33.868,23.365 41.339,19.052" fill="url(#gold)"/>
+<polygon points="45.765,6.874 44.241,17.85 52.573,15.617" fill="url(#gold)"/>
+<circle cx="60" cy="60" r="45" stroke="url(#gold)" stroke-width="2.8" fill="#0B0F24"/>
+<circle cx="60" cy="60" r="35" stroke="#F59E0B" stroke-width="1.6" fill="none"/>
+<line x1="60" y1="44" x2="60" y2="25" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="68" y1="46.144" x2="77.5" y2="29.689" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="73.856" y1="52" x2="90.311" y2="42.5" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="76" y1="60" x2="95" y2="60" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="73.856" y1="68" x2="90.311" y2="77.5" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="68" y1="73.856" x2="77.5" y2="90.311" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="60" y1="76" x2="60" y2="95" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="52" y1="73.856" x2="42.5" y2="90.311" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="46.144" y1="68" x2="29.689" y2="77.5" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="44" y1="60" x2="25" y2="60" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="46.144" y1="52" x2="29.689" y2="42.5" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<line x1="52" y1="46.144" x2="42.5" y2="29.689" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"/>
+<circle cx="60" cy="60" r="16" stroke="url(#gold)" stroke-width="2.2" fill="#060812"/>
+<path d="M60 45.5 C66 49 69 55 60 60 C51 55 54 49 60 45.5 Z" transform="rotate(0 60 60)" fill="none" stroke="#F59E0B" stroke-width="1.4"/>
+<path d="M60 45.5 C66 49 69 55 60 60 C51 55 54 49 60 45.5 Z" transform="rotate(45 60 60)" fill="none" stroke="#F59E0B" stroke-width="1.4"/>
+<path d="M60 45.5 C66 49 69 55 60 60 C51 55 54 49 60 45.5 Z" transform="rotate(90 60 60)" fill="none" stroke="#F59E0B" stroke-width="1.4"/>
+<path d="M60 45.5 C66 49 69 55 60 60 C51 55 54 49 60 45.5 Z" transform="rotate(135 60 60)" fill="none" stroke="#F59E0B" stroke-width="1.4"/>
+<path d="M60 45.5 C66 49 69 55 60 60 C51 55 54 49 60 45.5 Z" transform="rotate(180 60 60)" fill="none" stroke="#F59E0B" stroke-width="1.4"/>
+<path d="M60 45.5 C66 49 69 55 60 60 C51 55 54 49 60 45.5 Z" transform="rotate(225 60 60)" fill="none" stroke="#F59E0B" stroke-width="1.4"/>
+<path d="M60 45.5 C66 49 69 55 60 60 C51 55 54 49 60 45.5 Z" transform="rotate(270 60 60)" fill="none" stroke="#F59E0B" stroke-width="1.4"/>
+<path d="M60 45.5 C66 49 69 55 60 60 C51 55 54 49 60 45.5 Z" transform="rotate(315 60 60)" fill="none" stroke="#F59E0B" stroke-width="1.4"/>
+<circle cx="60" cy="60" r="5.5" fill="url(#gold)"/>
+</svg>
