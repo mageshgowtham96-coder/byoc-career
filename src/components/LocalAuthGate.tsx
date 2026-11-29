@@ -12,6 +12,7 @@ import {
   sanitizeUserMetadata
 } from '../store/useWizardStore';
 import { ChakraLogo } from './ChakraLogo';
+import { useIndianLanguage, INDIAN_LANGUAGES } from '../i18n/indianLanguages';
 import {
   KeyRound,
   ShieldCheck,
@@ -60,7 +61,7 @@ import {
 } from '../services/emailSyncService';
 import { registerWebAuthnCredential } from '../utils/webauthn';
 
-export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {\n  const { language, setLanguage, t } = useIndianLanguage();
   const {
     user,
     isAuthenticated,
@@ -668,12 +669,12 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <div
       key={envelopeVersion}
-      className="min-h-screen bg-[#070B14] flex flex-col justify-center items-center p-4 relative overflow-hidden select-none"
+      className="min-h-screen byoc-cosmic-canvas flex flex-col justify-center items-center p-4 relative overflow-hidden select-none"
     >
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-gradient-to-br from-indigo-500/12 to-sky-500/8 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="w-full max-w-md bg-[#0F172A]/95 border border-slate-800 backdrop-blur-2xl rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 text-center">
-        <div className="flex justify-center mb-4">
+      <div className="w-full max-w-md byoc-glass rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 text-center">
+        <div className="flex justify-end mb-3"><label className="sr-only" htmlFor="auth-language">Language</label><select id="auth-language" value={language} onChange={e=>setLanguage(e.target.value as typeof language)} className="bg-[#0F1630] text-slate-200 border border-amber-500/25 rounded-lg px-2 py-1.5 text-xs">{INDIAN_LANGUAGES.map(l=><option key={l.code} value={l.code}>{l.nativeName}</option>)}</select></div>\n        <div className="flex justify-center mb-4">
           <ChakraLogo size={64} spin={false} glow={true} />
         </div>
 
@@ -686,7 +687,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             BYOC
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Build Your Own Career
+            {t("Build Your Own Career")}
           </p>
         </div>
 
@@ -870,7 +871,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       type={showPassphrase ? 'text' : 'password'}
                       value={passphrase}
                       onChange={(e) => setPassphrase(e.target.value)}
-                      placeholder="Create a password"
+                      placeholder={t("Create a password")}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500 pr-10"
                       required
                     />
@@ -899,7 +900,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       rel="noreferrer"
                       className="text-[11px] text-sky-400 hover:underline"
                     >
-                      Get your free Gemini API Key from Google AI Studio ↗
+                      {t("Get your free Gemini API Key from Google AI Studio ↗")}
                     </a>
                   </div>
                   <div className="relative">
@@ -1036,7 +1037,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                           type={showPassphrase ? 'text' : 'password'}
                           value={passphrase}
                           onChange={(e) => setPassphrase(e.target.value)}
-                          placeholder="Enter your password"
+                          placeholder={t("Enter your password")}
                           className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-500 pr-10"
                           autoFocus
                           required
