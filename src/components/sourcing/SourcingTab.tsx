@@ -400,7 +400,7 @@ export const SourcingTab: React.FC = () => {
           className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer"
         >
           <PlusCircle className="w-4 h-4" />
-          <span>Add Custom Job Description</span>
+          <span>Add a Job</span>
         </button>
       </div>
 
@@ -613,11 +613,6 @@ export const SourcingTab: React.FC = () => {
         </div>
       </div>
 
-      <p className="-mt-1 text-[11px] text-slate-400">
-        {workplaceFilter === 'All'
-          ? 'All shows saved and imported roles of any workplace type.'
-          : `${workplaceFilter} filters saved and imported positions only.`}
-      </p>
 
       <div className="flex flex-col sm:flex-row gap-2 p-3 rounded-2xl border border-sky-500/30 bg-sky-950/20">
         <Link2 className="w-4 h-4 text-sky-400 mt-2 shrink-0" />
