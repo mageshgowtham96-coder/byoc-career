@@ -416,7 +416,7 @@ export const SourcingTab: React.FC = () => {
           </div>
           <button
             onClick={() => setActiveTab('intake')}
-            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer shrink-0"
           >
             {t('Add Master Resume')}
           </button>
@@ -791,7 +791,7 @@ export const SourcingTab: React.FC = () => {
                       onClick={() => void handleSelectJob(job)}
                       className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]'
                           : isUpgrade
                           ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-md'
                           : 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]'
@@ -890,7 +890,7 @@ export const SourcingTab: React.FC = () => {
                     />
                     <button
                       type="submit"
-                      className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold cursor-pointer"
                     >
                       Save Link
                     </button>
