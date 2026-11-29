@@ -31,9 +31,24 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.getByText(/uploaded file is empty \(0 bytes\)/i)).toBeVisible({timeout:10_000});
  await resumeUpload.setInputFiles({name:'oversized.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(10*1024*1024+1)});
  await expect(page.getByText(/File size exceeds the 10MB limit/i)).toBeVisible({timeout:10_000});
+ const recoveryCode=await page.getByTestId('recovery-code').innerText();
  await page.getByRole('button',{name:'Log Out'}).click();
  await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
- await page.getByPlaceholder('Enter your password').fill('E2E-test-password-123');
+ for(let attempt=0;attempt<3;attempt++){
+  await page.getByPlaceholder('Enter your password').fill('incorrect-password');
+  await page.getByRole('button',{name:'Log In'}).click();
+  if(attempt<2) await expect(page.getByRole('alert')).toContainText(/Invalid vault passphrase/i);
+ }
+ await expect(page.getByRole('button',{name:/Try again in/})).toBeDisabled();
+ await expect(page.getByRole('alert')).toContainText(/Too many incorrect password attempts/i);
+ await page.getByRole('button',{name:'Forgot password?'}).click();
+ await page.getByPlaceholder('Enter your recovery code').fill(recoveryCode);
+ await page.getByPlaceholder('Create a new password').fill('Recovered-password-123');
+ await page.getByRole('button',{name:/Recover account and set a new password/}).click();
+ await expect(page.getByRole('button',{name:'Find Jobs'})).toBeVisible({timeout:30_000});
+ await page.getByRole('button',{name:'Log Out'}).click();
+ await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
+ await page.getByPlaceholder('Enter your password').fill('Recovered-password-123');
  await page.getByRole('button',{name:'Log In'}).click();
  await expect(page.getByRole('button',{name:'Find Jobs'})).toBeVisible({timeout:30_000});
  await page.getByRole('button',{name:'Find Jobs'}).click();
