@@ -39,7 +39,7 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
  for(let attempt=0;attempt<3;attempt++){
   await page.getByPlaceholder('Enter your password').fill('incorrect-password');
-  await page.getByRole('button',{name:'Log In'}).click();
+  await page.getByRole('button',{name:'Log In'}).last().click();
   if(attempt<2) await expect(page.getByText(/Incorrect password/i)).toBeVisible();
  }
  await expect(page.getByRole('button',{name:/Try again in/})).toBeDisabled();
