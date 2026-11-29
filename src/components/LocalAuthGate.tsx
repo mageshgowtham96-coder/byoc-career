@@ -871,13 +871,13 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               <form onSubmit={handleInitializeOrMigrateVault} className="space-y-4 text-left">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    User Name {step === 'details' ? '*' : '(Optional)'}
+                    {t(step === 'details' ? 'User Name *' : 'User Name (Optional)')}
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={step === 'migrate' ? 'Optional — your name' : 'Your full name'}
+                    placeholder={t(step === 'migrate' ? 'Optional — your name' : 'Your full name')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400"
                     required={step === 'details'}
                   />
@@ -885,13 +885,13 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Contact Email {step === 'details' ? '*' : '(Optional)'}
+                    {t(step === 'details' ? 'Contact Email *' : 'Contact Email (Optional)')}
                   </label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder={step === 'migrate' ? 'Optional — you@domain.com' : 'you@domain.com'}
+                    placeholder={t(step === 'migrate' ? 'Optional — you@domain.com' : 'you@domain.com')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400"
                     required={step === 'details'}
                   />
@@ -899,7 +899,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Password * (At least 8 characters)
+                    {t('Password * (At least 8 characters)')}
                   </label>
                   <div className="relative">
                     <input
@@ -920,14 +920,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    We do not store your password.
+                    {t('We do not store your password.')}
                   </p>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="block text-xs font-semibold text-slate-300">
-                      Gemini API Key (Optional)
+                      {t('Gemini API Key (Optional)')}
                     </label>
                     <a
                       href="https://aistudio.google.com/apikey"
@@ -935,7 +935,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       rel="noreferrer"
                       className="text-[11px] text-amber-400 hover:underline"
                     >
-                      {t("Get your free Gemini API Key from Google AI Studio ↗")}
+                      {t("{t('Get your free Gemini API Key from Google AI Studio ↗')}")}
                     </a>
                   </div>
                   <div className="relative">
@@ -956,7 +956,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Saved securely on this device. You can use BYOC offline.
+                    {t('Saved securely on this device. You can use BYOC offline.')}
                   </p>
                 </div>
 
@@ -1082,7 +1082,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               {hasExistingBYOC && (
                 <div className="mt-4 text-center">
                   <button type="button" onClick={() => { setShowNewBYOCConfirm(true); setError(''); }} className="text-[11px] font-medium text-slate-500 hover:text-amber-300 underline-offset-4 hover:underline transition">
-                    Create a separate account
+                    {t('Create a separate account')}
                   </button>
                 </div>
               )}
