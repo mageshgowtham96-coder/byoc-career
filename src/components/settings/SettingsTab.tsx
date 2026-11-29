@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useWizardStore, syncVaultFromStoreNow } from '../../store/useWizardStore';
+import { useWizardStore, syncSaved InformationFromStoreNow } from '../../store/useWizardStore';
 import {
   VAULT_STORAGE_KEY,
   lockVaultSession,
   readStoredVaultEnvelope
 } from '../../utils/cryptoVault';
-import { WORKSPACE_STORE_KEY } from '../../utils/vaultMigration';
+import { WORKSPACE_STORE_KEY } from '../../utils/saved informationMigration';
 import { emailVault } from '../../services/emailSyncService';
 import { safeRemoveItem } from '../../utils/storagePersistence';
 import { getAvailableGeminiModels, formatGeminiError } from '../../services/geminiService';
@@ -126,7 +126,7 @@ export const SettingsTab: React.FC = () => {
     }
   };
 
-  const handleExportWorkspaceJson = () => {
+  const handleExportBYOCJson = () => {
     const fullState = useWizardStore.getState();
     const sanitizedUser = fullState.user
       ? {
@@ -222,7 +222,7 @@ export const SettingsTab: React.FC = () => {
       <div>
         <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
           <Settings className="w-6 h-6 text-sky-400" />
-          <span>System &amp; Workspace Settings</span>
+          <span>Settings</span>
         </h2>
         <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
           Manage your Gemini API key, backups, device protection, and help.
@@ -237,9 +237,9 @@ export const SettingsTab: React.FC = () => {
               <Cpu className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Gemini API &amp; Model Orchestration</h3>
+              <h3 className="text-sm font-bold text-white">Gemini AI</h3>
               <p className="text-xs text-slate-400">
-                Direct browser-to-Gemini inference (Llama 3.3 70B &amp; sibling variants)
+                BYOC sends your selected AI request directly to Google Gemini.
               </p>
             </div>
           </div>
@@ -323,7 +323,7 @@ export const SettingsTab: React.FC = () => {
           <span>
             Gemini helps organize your resume, review jobs, tailor your resume, and prepare for interviews. Requests go directly from this device to Google. Your key is protected on this device.
           </span>
-          <span className="text-emerald-400 font-mono text-[11px] shrink-0">Live BYOK Architecture</span>
+          <span className="text-emerald-400 font-mono text-[11px] shrink-0">Direct connection</span>
         </div>
       </section>
 
@@ -454,7 +454,7 @@ export const SettingsTab: React.FC = () => {
           <div className="p-3.5 rounded-xl bg-[#070B14] border border-slate-800">
             <span className="text-[11px] text-slate-400 font-mono block">Cipher &amp; Key Derivation</span>
             <span className="font-bold text-emerald-400 mt-1 block">
-              {user?.hasEncryptedVault ? 'AES-256-GCM · PBKDF2-SHA256 (100k)' : 'Vault Protected'}
+              {user?.hasEncryptedVault ? 'Protected on this device' : 'Saved safely'}
             </span>
             <span className="text-slate-500 text-[11px] tabular-nums">
               Created {user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}
@@ -469,7 +469,7 @@ export const SettingsTab: React.FC = () => {
             className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5 text-slate-400" />
-            <span>Lock Workspace Vault</span>
+            <span>Lock BYOC</span>
           </button>
         </div>
       </section>
@@ -481,9 +481,9 @@ export const SettingsTab: React.FC = () => {
             <Database className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Data Portability, Encrypted Backup &amp; Reset</h3>
+            <h3 className="text-sm font-bold text-white">Backup, Restore, and Reset</h3>
             <p className="text-xs text-slate-400">
-              Export either an encrypted vault envelope (for cross-device restoration) or a redacted readable snapshot
+              Save a protected backup for restoring on another device, or export a readable copy of your saved information.
             </p>
           </div>
         </div>
@@ -495,7 +495,7 @@ export const SettingsTab: React.FC = () => {
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
           >
             <FileKey2 className="w-3.5 h-3.5" />
-            <span>Export Encrypted Vault (.json)</span>
+            <span>Download Protected Backup (.json)</span>
           </button>
 
           <button
@@ -527,7 +527,7 @@ export const SettingsTab: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-white">Help &amp; Documentation</h3>
-              <p className="text-xs text-slate-400">Built-in workspace workflow guide, encryption architecture, and format support</p>
+              <p className="text-xs text-slate-400">How to use BYOC and supported file types</p>
             </div>
           </div>
 
@@ -558,7 +558,7 @@ export const SettingsTab: React.FC = () => {
             <>
               <p className="font-semibold text-white">5-Stage Career Execution Pipeline</p>
               <ol className="list-decimal list-inside space-y-1.5 text-slate-400">
-                <li><strong className="text-slate-200">Intake:</strong> Upload your master resume or paste raw text, verify extracted milestones in the Review Gate, and approve into your vault.</li>
+                <li><strong className="text-slate-200">Intake:</strong> Upload your master resume or paste raw text, verify extracted milestones in the Review Gate, and save it on this device.</li>
                 <li><strong className="text-slate-200">Sourcing:</strong> Search saved positions and paste job descriptions from any external board. Portal shortcuts open external websites; BYOC does not fetch job listings from them.</li>
                 <li><strong className="text-slate-200">Vetting:</strong> Audit role requirements, culture signals, and skill gaps via Gemini before investing time tailoring.</li>
                 <li><strong className="text-slate-200">Customize:</strong> Generate 3 strictly grounded resume variations, review diffs, export PDF/DOCX/TXT, and use questionnaire chips.</li>
@@ -569,12 +569,12 @@ export const SettingsTab: React.FC = () => {
 
           {activeDocSection === 'security' && (
             <>
-              <p className="font-semibold text-white">AES-256-GCM Master Vault Key &amp; Recovery Architecture</p>
+              <p className="font-semibold text-white">How your information is protected</p>
               <ul className="space-y-1.5 text-slate-400">
-                <li>• <strong className="text-slate-200">Encrypted At Rest:</strong> Your master resume, intake drafts, email interaction records, saved jobs, tailored kits, applications, preferences, and API keys are stored solely inside <span className="font-mono text-sky-400">byoc_secure_vault_envelope</span> using a random 256-bit Master Vault Key (AES-256-GCM).</li>
-                <li>• <strong className="text-slate-200">Key Wrapping:</strong> Your Vault Passphrase and Emergency Recovery Phrase (<span className="font-mono text-sky-400">BYOC-XXXX-...</span>) each derive a 256-bit PBKDF2-SHA256 (100,000 iterations) wrapping key.</li>
-                <li>• <strong className="text-slate-200">Offline Recovery:</strong> If you forget your passphrase, switch to Emergency Recovery on the unlock screen, verify your recovery phrase, and set a new passphrase without losing any stored data.</li>
-                <li>• <strong className="text-slate-200">Portable Backups:</strong> Export your encrypted vault envelope above to back up your ciphertext offline or import it onto another browser.</li>
+                <li>• <strong className="text-slate-200">Encrypted At Rest:</strong> Your resume, drafts, saved jobs, applications, preferences, and API key are kept together in a protected file on this device. <span className="font-mono text-sky-400">byoc_secure_vault_envelope</span> </li>
+                <li>• <strong className="text-slate-200">Key Wrapping:</strong> Your password and recovery code (<span className="font-mono text-sky-400">BYOC-XXXX-...</span>) help restore access if you forget your password.</li>
+                <li>• <strong className="text-slate-200">Offline Recovery:</strong> If you forget your password, use your recovery code on the login screen to set a new one without losing your saved information.</li>
+                <li>• <strong className="text-slate-200">Portable Backups:</strong> Download a protected backup above and keep it somewhere safe. You can restore it on another browser or device.</li>
               </ul>
             </>
           )}
@@ -584,8 +584,8 @@ export const SettingsTab: React.FC = () => {
               <p className="font-semibold text-white">Supported Document Formats &amp; BYOK Behavior</p>
               <ul className="space-y-1.5 text-slate-400">
                 <li>• <strong className="text-slate-200">Supported Local Extraction:</strong> Processes <span className="font-mono text-slate-200">.txt</span>, <span className="font-mono text-slate-200">.md</span>, standard compressed XML <span className="font-mono text-slate-200">.docx</span>, and basic selectable-text <span className="font-mono text-slate-200">.pdf</span> files up to 10MB 100% locally on-device.</li>
-                <li>• <strong className="text-slate-200">Unsupported Formats (No OCR):</strong> Raster image OCR (PNG/JPG/scanned PDFs), encrypted PDFs, and complex CID/custom-font PDF glyph maps remain unsupported. When readable text cannot be extracted, BYOC directs you to the Manual Paste Fallback box.</li>
-                <li>• <strong className="text-slate-200">Gemini BYOK (Active AI Provider):</strong> Create a Gemini API key in Google AI Studio and paste it above. BYOC calls Gemini directly from this device using the official <span className="font-mono text-slate-200">@google/genai</span> SDK. Without a Gemini key (or if Gemini is unreachable/rate-limited), local vault, sourcing, offline baseline export, Assisted-Apply, and tracking workflows remain available.</li>
+                <li>• <strong className="text-slate-200">Files BYOC cannot read:</strong> BYOC cannot read text from images, scanned PDFs, password-protected PDFs, or some unusual PDF fonts. If the text cannot be read, paste it into the text box instead.</li>
+                <li>• <strong className="text-slate-200">Gemini AI:</strong> Get a free Gemini API key from Google AI Studio and paste it above. BYOC sends requests directly from this device to Google. <span className="font-mono text-slate-200">@google/genai</span> SDK. Without a key or when Gemini is unavailable, you can still save resumes, add jobs, export your original resume, and track applications.</li>
               </ul>
             </>
           )}
@@ -624,7 +624,7 @@ export const SettingsTab: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
-              This permanently removes your encrypted vault envelope, workspace metadata, IndexedDB email logs, master resume, saved jobs, applications, and API keys from this browser. Export an Encrypted Vault backup first if you plan to restore later.
+              This permanently removes your saved information, resume, jobs, applications, and API key from this browser. Download a backup first if you may need to restore it.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
