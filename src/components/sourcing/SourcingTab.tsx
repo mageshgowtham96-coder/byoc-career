@@ -147,7 +147,7 @@ export const SourcingTab: React.FC = () => {
       addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
     }catch{
-      addToast({type:'info',title:'Manual Description Needed',message:'Could not retrieve the full job description automatically. Paste the job details below to continue.'});
+      addToast({type:'info',title:'Manual Description Needed',message:'We could only read part of this page. Please paste the full job description below so your match score is accurate.'});
       setCustomUrl(url);
       setShowAddJobModal(true);
     }
@@ -339,6 +339,7 @@ export const SourcingTab: React.FC = () => {
       salary: customSalary.trim() || 'Undisclosed',
       postedDate: 'Just now',
       source: chosenSource,
+      extractionSource: 'manual',
       url: cleanListingUrl || '#',
       skillsRequired: skillsArray,
       fitScore: honest.score,
@@ -928,13 +929,16 @@ export const SourcingTab: React.FC = () => {
                   <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
                 </button>
                 {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
-                  <h4 className="text-sm font-bold text-ivory">Full Job Description</h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-ivory">Full Job Description</h4>
+                    <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':'Manually Pasted by You'}</span>
+                  </div>
+                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200">Verify on Original Site ↗</a>}
                   <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||'No full job description was provided.'}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched in Experience')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.filter(k=>masterResume?.experiences.some(e=>e.bullets.some(b=>b.toLowerCase().includes(k.toLowerCase())))).map(k=><li key={k}>• {k}</li>)}</ul></div>
-                    <div><h5 className="text-xs font-semibold text-sky-300 mb-1.5">{t('Matched in Skills')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.filter(k=>!masterResume?.experiences.some(e=>e.bullets.some(b=>b.toLowerCase().includes(k.toLowerCase())))).map(k=><li key={k}>• {k}</li>)}</ul></div>
+                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">Matched Qualifications (Found in your resume)</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
+                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">Missing Qualifications (Not found in your resume)</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
                   </div>
-                  {job.missingKeywords.length>0&&<div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Requirements')}</h5><ul className="flex flex-wrap gap-1.5">{job.missingKeywords.map(k=><li key={k} className="rounded-full border border-amber-500/25 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-200">{k}</li>)}</ul></div>}
                   <div className="flex gap-2 pt-2 border-t border-slate-700/50">
                     <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const app=applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-[#060812] font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
                     <button type="button" disabled={isPreviouslyTracked} onClick={()=>{setSelectedJobId(job.id);setActiveTab('customization')}} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Tailor Resume')}</button>
