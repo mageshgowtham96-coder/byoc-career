@@ -202,6 +202,26 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(page.getByRole('button', { name: 'Find Jobs' })).toBeVisible({ timeout: 30_000 });
   });
 
+
+  test('Gemini 401 and 429 connection errors are shown as recoverable Settings messages', async ({ page }) => {
+    await register(page);
+    let simulatedStatus = 401;
+    await page.route('**/generativelanguage.googleapis.com/**', route => route.fulfill({
+      status: simulatedStatus,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { message: simulatedStatus === 401 ? 'API key not valid' : 'Quota exceeded', status: simulatedStatus === 401 ? 'UNAUTHENTICATED' : 'RESOURCE_EXHAUSTED' } })
+    }));
+
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByPlaceholder('AIza...').fill('invalid-test-key');
+    await page.getByRole('button', { name: 'Test Connection' }).click();
+    await expect(page.getByText(/Verify the API key and network connection|API key not valid|invalid/i)).toBeVisible({ timeout: 15_000 });
+
+    simulatedStatus = 429;
+    await page.getByRole('button', { name: 'Test Connection' }).click();
+    await expect(page.getByText(/Check your Gemini API quota and retry later|Quota exceeded/i)).toBeVisible({ timeout: 15_000 });
+  });
+
   test.skip('guided builder asks dynamic role questions and exports DOCX/PDF after review', async () => {
     // Intentionally skipped until the no-resume guided builder is implemented.
     // PR #30 explicitly documents this product gap; this is not a passing assertion.
