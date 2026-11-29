@@ -959,23 +959,6 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             {/* Unlock Existing BYOC Screen */}
             {step === 'unlock' && (
               <form onSubmit={handleUnlockExisting} className="space-y-4 text-left">
-                <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500/30 to-sky-500/20 border border-indigo-500/40 flex items-center justify-center text-sky-300 font-bold text-sm shrink-0">
-                      {displayProfileName.charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-white truncate">{displayProfileName}</div>
-                      {displayProfileEmail && (
-                        <div className="text-xs text-slate-400 truncate">{displayProfileEmail}</div>
-                      )}
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono text-emerald-400 shrink-0">
-                    {activeEnvelope ? 'Available offline' : 'Saved information missing'}
-                  </span>
-                </div>
-
                 {/* Missing Vault Envelope Hard Lock Recovery State */}
                 {!activeEnvelope ? (
                   <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-3">
