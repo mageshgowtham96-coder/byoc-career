@@ -901,6 +901,22 @@ export const SourcingTab: React.FC = () => {
                   {job.jobDescriptionRaw}
                 </p>
 
+                <button type="button" onClick={()=>setExpandedJobId(expandedJobId===job.id?null:job.id)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
+                  <span>{expandedJobId===job.id?'Hide Details':'See Details'}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
+                </button>
+                {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
+                  <h4 className="text-sm font-bold text-ivory">Full Job Description</h4>
+                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||'No full job description was provided.'}</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">Matched in Experience</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.filter(k=>masterResume?.experiences.some(e=>e.bullets.some(b=>b.toLowerCase().includes(k.toLowerCase())))).map(k=><li key={k}>• {k}</li>)}</ul></div>
+                    <div><h5 className="text-xs font-semibold text-sky-300 mb-1.5">Matched in Skills</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.filter(k=>!masterResume?.experiences.some(e=>e.bullets.some(b=>b.toLowerCase().includes(k.toLowerCase())))).map(k=><li key={k}>• {k}</li>)}</ul></div>
+                  </div>
+                  {job.missingKeywords.length>0&&<div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">Missing Requirements</h5><ul className="flex flex-wrap gap-1.5">{job.missingKeywords.map(k=><li key={k} className="rounded-full border border-amber-500/25 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-200">{k}</li>)}</ul></div>}
+                  <div className="flex gap-2 pt-2 border-t border-slate-700/50">
+                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const app=applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-[#060812] font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">Mark as Applied</button>
+                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{setSelectedJobId(job.id);setActiveTab('customization')}} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">Tailor Resume</button>
+                  </div>
+                </div>}
                 {/* Action Buttons */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-700/50">
                   {isPreviouslyTracked ? (
