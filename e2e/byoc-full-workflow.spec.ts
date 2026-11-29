@@ -31,7 +31,7 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.locator('button:visible').filter({hasText:'Resume'}).first()).toBeVisible({timeout:30_000});
  await expect(page.locator('button:visible').filter({hasText:'Jobs'}).first()).toBeVisible();
  await expect(page.locator('button:visible').filter({hasText:'Applied'}).first()).toBeVisible();
- await page.getByRole('button',{name:'Resume'}).click();
+ await page.getByRole('button',{name:'Resume',exact:true}).click();
  await expect(page.getByRole('tab',{name:'Master Resume'})).toBeVisible();
  await expect(page.getByRole('tab',{name:'Tailored for Job'})).toBeVisible();
  const resumeUpload=page.locator('input[type="file"]').first();
@@ -59,13 +59,13 @@ test('first-run account creation, language selection, resume navigation, and log
  await page.getByPlaceholder('Enter your recovery code').fill(recoveryCode);
  await page.getByPlaceholder('Create a new password').fill('Recovered-password-123');
  await page.getByRole('button',{name:/Recover account and set a new password/}).click();
- await expect(page.getByRole('button',{name:'Jobs'})).toBeVisible({timeout:30_000});
+ await expect(page.getByRole('button',{name:'Jobs',exact:true})).toBeVisible({timeout:30_000});
  await page.getByRole('button',{name:'Log Out'}).click();
  await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
  await page.getByPlaceholder('Enter your password').fill('Recovered-password-123');
  await page.getByRole('button',{name:'Log In'}).last().click();
- await expect(page.getByRole('button',{name:'Jobs'})).toBeVisible({timeout:30_000});
- await page.getByRole('button',{name:'Jobs'}).click();
+ await expect(page.getByRole('button',{name:'Jobs',exact:true})).toBeVisible({timeout:30_000});
+ await page.getByRole('button',{name:'Jobs',exact:true}).click();
  const roleInput=page.getByPlaceholder('Enter job title');
  await roleInput.fill('Fr');
  await expect(page.getByText(/Fraud Risk Analyst/i).first()).toBeVisible({timeout:5_000});
