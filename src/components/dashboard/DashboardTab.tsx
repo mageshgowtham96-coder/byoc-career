@@ -1,6 +1,7 @@
 import React from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
-import { ChakraLogo } from '../ChakraLogo';\nimport { useIndianLanguage } from '../../i18n/indianLanguages';
+import { ChakraLogo } from '../ChakraLogo';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
   ArrowRight,
   Sparkles,
@@ -20,7 +21,8 @@ import { calculateHonestMatch } from '../../services/jobSearchService';
 import { getApplicationCheckInStage } from '../../utils/applicationLifecycle';
 import { hasActiveVaultKey, readStoredVaultEnvelope } from '../../utils/cryptoVault';
 
-export const DashboardTab: React.FC = () => {\n  const { t } = useIndianLanguage();
+export const DashboardTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     user,
     masterResume,
@@ -463,7 +465,9 @@ export const DashboardTab: React.FC = () => {\n  const { t } = useIndianLanguage
                     <button
                       type="button"
                       onClick={() => {
-                        void navigator.clipboard.writeText(`${emailContent.subject}\n\n${emailContent.body}`);
+                        void navigator.clipboard.writeText(`${emailContent.subject}
+
+${emailContent.body}`);
                         setCopiedFollowUp(true);
                         setTimeout(() => setCopiedFollowUp(false), 2000);
                         addToast({ type: 'success', message: 'Full follow-up email copied to clipboard!' });
