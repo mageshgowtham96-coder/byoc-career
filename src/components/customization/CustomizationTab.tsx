@@ -328,7 +328,7 @@ export const CustomizationTab: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <Wand2 className="w-6 h-6 text-sky-400" />
+            <Wand2 className="w-6 h-6 text-amber-400" />
             <span>AI Kit Customization & Sibling Variants</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
@@ -341,7 +341,7 @@ export const CustomizationTab: React.FC = () => {
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs self-start sm:self-auto">
             <span className="text-slate-400">Target:</span>
             <span className="font-bold text-white">{selectedJob.title}</span>
-            <span className="text-sky-400 font-mono">@{selectedJob.company}</span>
+            <span className="text-amber-400 font-mono">@{selectedJob.company}</span>
           </div>
         ) : null}
       </div>
@@ -385,21 +385,21 @@ export const CustomizationTab: React.FC = () => {
       )}
 
       {hasResume && !hasJob && (
-        <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
           <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <h4 className="text-xs font-bold text-sky-200">
+              <h4 className="text-xs font-bold text-amber-200">
                 Pick a target position in Sourcing to tailor your kit against
               </h4>
-              <p className="text-[11px] text-sky-300/80 mt-0.5">
+              <p className="text-[11px] text-amber-300/80 mt-0.5">
                 Tailoring synthesizes keywords and emphasis specific to a selected job description.
               </p>
             </div>
           </div>
           <button
             onClick={() => setActiveTab('sourcing')}
-            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
           >
             Select Job in Sourcing
           </button>
@@ -407,7 +407,7 @@ export const CustomizationTab: React.FC = () => {
       )}
 
       {/* Primary Action Hero Slab */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-slate-800/90 border border-slate-700 shadow-xl relative overflow-hidden">
+      <div className="p-5 sm:p-6 rounded-3xl bg-[#0B0F24]/80 border border-slate-700 shadow-xl relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -445,10 +445,10 @@ export const CustomizationTab: React.FC = () => {
               className={`flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-white font-bold text-sm shadow-xl transition active:scale-95 cursor-pointer ${
                 !hasResume || !hasJob
                   ? 'bg-slate-700/80 hover:bg-slate-700 text-slate-300 border border-amber-500/30 shadow-none'
-                  : 'bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 hover:from-indigo-500 hover:to-sky-400 shadow-indigo-600/30'
+                  : 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-amber-600/30'
               }`}
             >
-              <Sparkles className={`w-4 h-4 ${!hasResume || !hasJob ? 'text-amber-400' : 'text-sky-300'} ${isGenerating ? 'animate-spin' : ''}`} />
+              <Sparkles className={`w-4 h-4 ${!hasResume || !hasJob ? 'text-amber-400' : 'text-amber-300'} ${isGenerating ? 'animate-spin' : ''}`} />
               <span>{isGenerating ? 'Synthesizing 3 Variations...' : currentArtifact ? 'Create Again' : 'Create 3 Resume Versions'}</span>
             </button>
             {!hasResume && (
@@ -458,7 +458,7 @@ export const CustomizationTab: React.FC = () => {
               </span>
             )}
             {hasResume && !hasJob && (
-              <span className="text-[11px] text-sky-400 font-medium flex items-center gap-1">
+              <span className="text-[11px] text-amber-400 font-medium flex items-center gap-1">
                 <AlertCircle className="w-3 h-3" />
                 Pick a target position in Sourcing
               </span>
@@ -490,10 +490,10 @@ export const CustomizationTab: React.FC = () => {
 
       {/* Multi-Option Customizer: 3 Sibling Variations Comparison Slab */}
       {currentArtifact && currentArtifact.variants && currentArtifact.variants.length > 0 && (
-        <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700 space-y-3">
+        <div className="p-5 rounded-3xl bg-[#0B0F24]/80 border border-slate-700 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-[10px] font-mono uppercase font-bold text-indigo-400 block">
+              <span className="text-[10px] font-mono uppercase font-bold text-amber-400 block">
                 Multi-Option Customizer
               </span>
               <h4 className="text-sm font-bold text-white">
@@ -516,13 +516,13 @@ export const CustomizationTab: React.FC = () => {
                   onClick={() => selectTailoredVariant(selectedJob!.id, variant.id)}
                   className={`p-4 rounded-2xl border transition-all cursor-pointer text-left flex flex-col justify-between ${
                     isSelectedVariant
-                      ? 'border-indigo-500 bg-indigo-950/40 shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-500/60'
+                      ? 'border-amber-500 bg-amber-950/40 shadow-lg shadow-amber-950/50 ring-1 ring-amber-500/60'
                       : 'border-slate-700/80 bg-slate-900/60 hover:border-slate-600 hover:bg-slate-900'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-mono text-sky-300">
+                      <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-mono text-amber-300">
                         {variant.badge}
                       </span>
                       {isSelectedVariant && (
@@ -538,7 +538,7 @@ export const CustomizationTab: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-500">
+                  <div className="mt-3 pt-2.5 border-t border-amber-500/20 flex items-center justify-between text-[10px] text-slate-500">
                     <span>
                       {variantPartition.verified.length} Verified Tailored Bullet
                       {variantPartition.verified.length === 1 ? '' : 's'}
@@ -546,7 +546,7 @@ export const CustomizationTab: React.FC = () => {
                         ? ` · ${variantPartition.unmapped.length} Unmapped`
                         : ''}
                     </span>
-                    <span className={isSelectedVariant ? 'text-indigo-300 font-bold' : 'text-slate-400'}>
+                    <span className={isSelectedVariant ? 'text-amber-300 font-bold' : 'text-slate-400'}>
                       {isSelectedVariant ? 'Selected' : 'Tap to Choose'}
                     </span>
                   </div>
@@ -561,12 +561,12 @@ export const CustomizationTab: React.FC = () => {
       {currentArtifact ? (
         <div className="space-y-5">
           {/* Sub Navigation */}
-          <div className="flex items-center gap-2 p-1 bg-slate-800/90 rounded-2xl border border-slate-700">
+          <div className="flex items-center gap-2 p-1 bg-[#0B0F24]/80 rounded-2xl border border-slate-700">
             <button
               onClick={() => setActiveSubTab('resume')}
               className={`flex-1 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 activeSubTab === 'resume'
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -577,7 +577,7 @@ export const CustomizationTab: React.FC = () => {
               onClick={() => setActiveSubTab('coverLetter')}
               className={`flex-1 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 activeSubTab === 'coverLetter'
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -588,7 +588,7 @@ export const CustomizationTab: React.FC = () => {
               onClick={() => setActiveSubTab('interview')}
               className={`flex-1 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 activeSubTab === 'interview'
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -601,30 +601,30 @@ export const CustomizationTab: React.FC = () => {
           {activeSubTab === 'resume' && (
             <div className="space-y-4">
               {/* Summary */}
-              <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700">
+              <div className="p-5 rounded-3xl bg-[#0B0F24]/80 border border-slate-700">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] uppercase font-mono text-indigo-400 block">
+                  <span className="text-[10px] uppercase font-mono text-amber-400 block">
                     Targeted Executive Summary (Active Variation)
                   </span>
                   <span className="text-[10px] text-emerald-400 font-mono font-bold">
                     AI draft — review before use
                   </span>
                 </div>
-                <p className="text-xs text-slate-200 leading-relaxed bg-slate-900/60 p-3.5 rounded-xl border border-slate-800">
+                <p className="text-xs text-slate-200 leading-relaxed bg-slate-900/60 p-3.5 rounded-xl border border-amber-500/20">
                   {currentArtifact.tailoredSummary}
                 </p>
               </div>
 
               {/* Skills */}
-              <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700">
-                <span className="text-[10px] uppercase font-mono text-sky-400 block mb-2">
+              <div className="p-5 rounded-3xl bg-[#0B0F24]/80 border border-slate-700">
+                <span className="text-[10px] uppercase font-mono text-amber-400 block mb-2">
                   Skills Included in Your Resume
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {(resolvedPreview ? resolvedPreview.skills : currentArtifact.highlightedSkills).map((s, i) => (
                     <span
                       key={i}
-                      className="px-2.5 py-1 rounded-lg bg-slate-900 border border-indigo-500/30 text-indigo-300 text-xs font-mono font-medium"
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 border border-amber-500/30 text-amber-300 text-xs font-mono font-medium"
                     >
                       {s}
                     </span>
@@ -633,7 +633,7 @@ export const CustomizationTab: React.FC = () => {
               </div>
 
               {/* Verified Experience Bullet Replacements */}
-              <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700">
+              <div className="p-5 rounded-3xl bg-[#0B0F24]/80 border border-slate-700">
                 <span className="text-[10px] uppercase font-mono text-emerald-400 block mb-3">
                   Verified Bullet Replacements ({resolvedPreview ? resolvedPreview.verifiedReplacements.length : 0})
                 </span>
@@ -641,7 +641,7 @@ export const CustomizationTab: React.FC = () => {
                 {resolvedPreview && resolvedPreview.verifiedReplacements.length > 0 ? (
                   <div className="space-y-4">
                     {resolvedPreview.verifiedReplacements.map((bullet, i) => (
-                      <div key={i} className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-2">
+                      <div key={i} className="p-3.5 rounded-2xl bg-slate-900/70 border border-amber-500/20 space-y-2">
                         <div className="flex items-center justify-between text-[11px] text-slate-400">
                           <span className="font-bold text-white">{bullet.role} — {bullet.company}</span>
                           <span className="text-[10px] font-mono text-emerald-400">Verified Match</span>
@@ -657,7 +657,7 @@ export const CustomizationTab: React.FC = () => {
                         </div>
 
                         {bullet.matchRationale && (
-                          <div className="text-[10px] text-indigo-300/80 bg-indigo-500/10 px-2.5 py-1 rounded-lg">
+                          <div className="text-[10px] text-amber-300/80 bg-amber-500/10 px-2.5 py-1 rounded-lg">
                             <strong>Rationale:</strong> {bullet.matchRationale}
                           </div>
                         )}
@@ -708,9 +708,9 @@ export const CustomizationTab: React.FC = () => {
 
               {/* Complete Export-Parity Preview */}
               {resolvedPreview && (
-                <div className="p-5 rounded-3xl bg-slate-800/80 border border-slate-700 space-y-4">
+                <div className="p-5 rounded-3xl bg-[#0B0F24]/80 border border-slate-700 space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[10px] uppercase font-mono text-indigo-300 block">
+                    <span className="text-[10px] uppercase font-mono text-amber-300 block">
                       Review Your Resume Before Download
                     </span>
                     <span className="text-[10px] font-mono text-slate-400">
@@ -719,14 +719,14 @@ export const CustomizationTab: React.FC = () => {
                   </div>
 
                   {resolvedPreview.contactLinks.length > 0 && (
-                    <div className="text-[11px] text-sky-300 font-mono break-all bg-slate-900/60 px-3 py-2 rounded-xl border border-slate-800">
+                    <div className="text-[11px] text-amber-300 font-mono break-all bg-slate-900/60 px-3 py-2 rounded-xl border border-amber-500/20">
                       Links: {resolvedPreview.contactLinks.join('  |  ')}
                     </div>
                   )}
 
                   <div className="space-y-3">
                     {resolvedPreview.experiences.map(({ experience, bullets }, expIdx) => (
-                      <div key={experience.id || expIdx} className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2">
+                      <div key={experience.id || expIdx} className="p-3.5 rounded-2xl bg-slate-900/60 border border-amber-500/20 space-y-2">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <span className="text-xs font-bold text-white">
                             {experience.role} — {experience.company}
@@ -759,7 +759,7 @@ export const CustomizationTab: React.FC = () => {
                   </div>
 
                   {resolvedPreview.projects.length > 0 && (
-                    <div className="space-y-1.5 pt-2 border-t border-slate-800">
+                    <div className="space-y-1.5 pt-2 border-t border-amber-500/20">
                       <span className="text-[10px] uppercase font-mono text-slate-400 block">
                         Projects ({resolvedPreview.projects.length})
                       </span>
@@ -769,7 +769,7 @@ export const CustomizationTab: React.FC = () => {
                           {p.technologies?.length > 0 && (
                             <span className="text-slate-400"> ({p.technologies.join(', ')})</span>
                           )}
-                          {p.link && <span className="text-sky-400 font-mono text-[11px] ml-1.5">{p.link}</span>}
+                          {p.link && <span className="text-amber-400 font-mono text-[11px] ml-1.5">{p.link}</span>}
                           {p.description && <p className="text-[11px] text-slate-400 mt-0.5">{p.description}</p>}
                         </div>
                       ))}
@@ -777,7 +777,7 @@ export const CustomizationTab: React.FC = () => {
                   )}
 
                   {resolvedPreview.education.length > 0 && (
-                    <div className="space-y-1 pt-2 border-t border-slate-800">
+                    <div className="space-y-1 pt-2 border-t border-amber-500/20">
                       <span className="text-[10px] uppercase font-mono text-slate-400 block">
                         Education ({resolvedPreview.education.length})
                       </span>
@@ -792,7 +792,7 @@ export const CustomizationTab: React.FC = () => {
                   )}
 
                   {resolvedPreview.certifications.length > 0 && (
-                    <div className="space-y-1 pt-2 border-t border-slate-800">
+                    <div className="space-y-1 pt-2 border-t border-amber-500/20">
                       <span className="text-[10px] uppercase font-mono text-slate-400 block">
                         Certifications ({resolvedPreview.certifications.length})
                       </span>
@@ -813,32 +813,32 @@ export const CustomizationTab: React.FC = () => {
 
           {/* Sub Tab: Cover Letter */}
           {activeSubTab === 'coverLetter' && (
-            <div className="p-5 sm:p-6 rounded-3xl bg-slate-800/80 border border-slate-700 space-y-3">
+            <div className="p-5 sm:p-6 rounded-3xl bg-[#0B0F24]/80 border border-slate-700 space-y-3">
               {currentArtifact.variants.length > 0 && (
                 <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
                   AI-generated draft: verify every personal claim and detail against your Master Resume before copying or exporting.
                 </p>
               )}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] uppercase font-mono text-sky-400 block">
+                <span className="text-[10px] uppercase font-mono text-amber-400 block">
                   Tailored Cover Letter
                 </span>
                 <button
                   type="button"
                   disabled={!currentArtifact.coverLetter}
                   onClick={() => handleCopyChip('coverLetterTab', currentArtifact.coverLetter || '')}
-                  className="px-3 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1"
+                  className="px-3 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1"
                 >
                   {copiedField === 'coverLetterTab' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedField === 'coverLetterTab' ? 'Copied Cover Letter' : 'Copy Cover Letter'}</span>
                 </button>
               </div>
               {currentArtifact.coverLetter ? (
-                <div className="whitespace-pre-line text-xs text-slate-300 leading-relaxed bg-slate-900/70 p-4 rounded-2xl border border-slate-800 font-sans">
+                <div className="whitespace-pre-line text-xs text-slate-300 leading-relaxed bg-slate-900/70 p-4 rounded-2xl border border-amber-500/20 font-sans">
                   {currentArtifact.coverLetter}
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-xs text-slate-400">
+                <div className="p-4 rounded-2xl bg-slate-900/70 border border-amber-500/20 text-xs text-slate-400">
                   No cover letter is included in this basic version. Add your Gemini key and create three resume versions if you want a job-specific cover letter draft.
                 </div>
               )}
@@ -847,26 +847,26 @@ export const CustomizationTab: React.FC = () => {
 
           {/* Sub Tab: Interview Prep */}
           {activeSubTab === 'interview' && (
-            <div className="p-5 sm:p-6 rounded-3xl bg-slate-800/80 border border-slate-700 space-y-4">
+            <div className="p-5 sm:p-6 rounded-3xl bg-[#0B0F24]/80 border border-slate-700 space-y-4">
               {currentArtifact.variants.length > 0 && (
                 <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
                   AI-generated interview material: verify every personal claim and suggested talking point against your own experience.
                 </p>
               )}
-              <span className="text-[10px] uppercase font-mono text-indigo-400 block mb-1">
+              <span className="text-[10px] uppercase font-mono text-amber-400 block mb-1">
                 AI Interview Prep Drafts — Review Required
               </span>
 
               {currentArtifact.interviewPrepQuestions.map((q, i) => (
-                <div key={i} className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-2">
+                <div key={i} className="p-4 rounded-2xl bg-slate-900/70 border border-amber-500/20 space-y-2">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-mono font-bold">
+                    <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold">
                       {q.category}
                     </span>
                     <h4 className="text-xs font-bold text-white">{q.question}</h4>
                   </div>
 
-                  <div className="space-y-1.5 pl-3 border-l-2 border-indigo-500/40">
+                  <div className="space-y-1.5 pl-3 border-l-2 border-amber-500/40">
                     {q.suggestedTalkingPoints.map((point, pIdx) => (
                       <p key={pIdx} className="text-xs text-slate-300 leading-relaxed">
                         • {point}
@@ -883,11 +883,11 @@ export const CustomizationTab: React.FC = () => {
           )}
 
           {/* Exporter Engine & Assisted-Apply Kit */}
-          <div className="p-5 rounded-3xl bg-slate-800/90 border border-slate-700 shadow-lg space-y-5">
+          <div className="p-5 rounded-3xl bg-[#0B0F24]/80 border border-slate-700 shadow-lg space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-1 flex items-center gap-2">
-                  <Download className="w-4 h-4 text-sky-400" />
+                  <Download className="w-4 h-4 text-amber-400" />
                   <span>Step 1 — Download Your Resume and Cover Letter</span>
                 </h4>
                 <p className="text-[11px] text-slate-400">
@@ -912,7 +912,7 @@ export const CustomizationTab: React.FC = () => {
                   disabled={!humanReviewedConfirmed || isExporting !== null}
                   className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <FileText className="w-3.5 h-3.5 text-blue-400" />
+                  <FileText className="w-3.5 h-3.5 text-amber-400" />
                   <span>{isExporting === 'docx' ? 'Building...' : 'Download Tailored Word (.DOCX)'}</span>
                 </button>
 
@@ -929,9 +929,9 @@ export const CustomizationTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleCopyChip('coverLetterKit', currentArtifact.coverLetter)}
-                    className="px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 text-amber-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                   >
-                    {copiedField === 'coverLetterKit' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-sky-400" />}
+                    {copiedField === 'coverLetterKit' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-amber-400" />}
                     <span>{copiedField === 'coverLetterKit' ? 'Copied' : 'Copy Cover Letter'}</span>
                   </button>
                 )}
@@ -939,7 +939,7 @@ export const CustomizationTab: React.FC = () => {
             </div>
 
             {currentArtifact.exportedMaterials && currentArtifact.exportedMaterials.length > 0 && (
-              <div className="p-3 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-1.5">
+              <div className="p-3 rounded-2xl bg-slate-900/70 border border-amber-500/20 space-y-1.5">
                 <span className="text-[10px] font-mono uppercase font-bold text-emerald-400 block">
                   Recorded Material Exports ({currentArtifact.exportedMaterials.length}) — Carried Into Tracking Snapshot
                 </span>
@@ -949,7 +949,7 @@ export const CustomizationTab: React.FC = () => {
                       key={mat.id}
                       className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-mono text-slate-300 flex items-center gap-1.5"
                     >
-                      <span className="text-sky-400 font-bold">{mat.format}</span>
+                      <span className="text-amber-400 font-bold">{mat.format}</span>
                       <span className="truncate max-w-[200px]">{mat.fileName}</span>
                     </span>
                   ))}
@@ -973,7 +973,7 @@ export const CustomizationTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowQuestionnaireDrawer(!showQuestionnaireDrawer)}
-                  className="self-start sm:self-auto px-3 py-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shrink-0"
+                  className="self-start sm:self-auto px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shrink-0"
                 >
                   <FileCheck className="w-3.5 h-3.5" />
                   <span>{showQuestionnaireDrawer ? 'Hide Answer Tools' : 'Show Answer Tools'}</span>
@@ -982,10 +982,10 @@ export const CustomizationTab: React.FC = () => {
 
               {/* Verified Candidate Answer Chips */}
               {showQuestionnaireDrawer && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-indigo-500/30 space-y-3 animate-in fade-in slide-in-from-top-2">
+                <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-amber-500/30 space-y-3 animate-in fade-in slide-in-from-top-2">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <span className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
-                      <Copy className="w-3.5 h-3.5 text-sky-400" />
+                    <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                      <Copy className="w-3.5 h-3.5 text-amber-400" />
                       <span>Questionnaire Draft &amp; Verified Answer Chips</span>
                     </span>
                     <span className="text-[10px] text-slate-400 font-mono">
@@ -993,7 +993,7 @@ export const CustomizationTab: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="rounded-xl border border-sky-500/25 bg-slate-950/60 p-3 sm:p-4 space-y-3">
+                  <div className="rounded-xl border border-amber-500/25 bg-slate-950/60 p-3 sm:p-4 space-y-3">
                     <div>
                       <h5 className="text-xs font-bold text-white">Draft an answer to a portal question</h5>
                       <p className="mt-1 text-[11px] text-slate-400">
@@ -1007,7 +1007,7 @@ export const CustomizationTab: React.FC = () => {
                       rows={3}
                       placeholder="Paste one screening question here…"
                       aria-label="Screening question"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
                     />
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <span className="text-[10px] text-slate-500">{screeningQuestion.length}/2000 characters · Nothing is generated automatically</span>
@@ -1015,7 +1015,7 @@ export const CustomizationTab: React.FC = () => {
                         type="button"
                         onClick={() => void handleDraftScreeningAnswer()}
                         disabled={isDraftingAnswer || !screeningQuestion.trim() || !masterResume || !selectedJob || !geminiApiKey}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-45"
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-45"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         {isDraftingAnswer ? 'Drafting…' : 'Draft Answer'}
@@ -1024,7 +1024,7 @@ export const CustomizationTab: React.FC = () => {
                     {questionnaireError && <p role="alert" className="text-xs text-rose-300">{questionnaireError}</p>}
                     {screeningAnswer && screeningAnswer.jobId === selectedJob?.id && (
                       <div className="space-y-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
-                        <label className="block text-[10px] font-bold uppercase tracking-wide text-sky-300">AI draft — review before use</label>
+                        <label className="block text-[10px] font-bold uppercase tracking-wide text-amber-300">AI draft — review before use</label>
                         <textarea
                           readOnly
                           value={screeningAnswer.answer}
@@ -1045,7 +1045,7 @@ export const CustomizationTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleCopyChip('questionnaire-answer', screeningAnswer.answer)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/10"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
                         >
                           {copiedField === 'questionnaire-answer' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                           {copiedField === 'questionnaire-answer' ? 'Copied' : 'Copy draft'}
@@ -1056,7 +1056,7 @@ export const CustomizationTab: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     {/* Notice Period Chip */}
-                    <div className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2">
+                    <div className="p-2.5 rounded-xl bg-[#0B0F24]/80 border border-slate-700 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <span className="text-[10px] text-slate-400 block uppercase font-mono">Notice Period</span>
                         <span className="text-xs font-bold text-white truncate block">
@@ -1067,7 +1067,7 @@ export const CustomizationTab: React.FC = () => {
                         type="button"
                         disabled={!candidatePreferences.noticePeriod}
                         onClick={() => handleCopyChip('notice', candidatePreferences.noticePeriod || '')}
-                        className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                        className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
                       >
                         {copiedField === 'notice' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedField === 'notice' ? 'Copied' : 'Copy'}</span>
@@ -1075,7 +1075,7 @@ export const CustomizationTab: React.FC = () => {
                     </div>
 
                     {/* Total Experience Chip */}
-                    <div className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2">
+                    <div className="p-2.5 rounded-xl bg-[#0B0F24]/80 border border-slate-700 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <span className="text-[10px] text-slate-400 block uppercase font-mono">Total Relevant Experience</span>
                         <span className="text-xs font-bold text-white truncate block">
@@ -1088,7 +1088,7 @@ export const CustomizationTab: React.FC = () => {
                         type="button"
                         disabled={candidatePreferences.totalExperienceYears === null || candidatePreferences.totalExperienceYears === undefined}
                         onClick={() => handleCopyChip('exp', `${candidatePreferences.totalExperienceYears} Years`)}
-                        className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                        className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
                       >
                         {copiedField === 'exp' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedField === 'exp' ? 'Copied' : 'Copy'}</span>
@@ -1096,7 +1096,7 @@ export const CustomizationTab: React.FC = () => {
                     </div>
 
                     {/* Expected CTC Chip */}
-                    <div className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2">
+                    <div className="p-2.5 rounded-xl bg-[#0B0F24]/80 border border-slate-700 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <span className="text-[10px] text-slate-400 block uppercase font-mono">Expected Compensation</span>
                         <span className="text-xs font-bold text-emerald-400 truncate block">
@@ -1107,7 +1107,7 @@ export const CustomizationTab: React.FC = () => {
                         type="button"
                         disabled={!candidatePreferences.expectedCtc}
                         onClick={() => handleCopyChip('ctc', candidatePreferences.expectedCtc || '')}
-                        className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                        className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
                       >
                         {copiedField === 'ctc' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedField === 'ctc' ? 'Copied' : 'Copy'}</span>
@@ -1118,7 +1118,7 @@ export const CustomizationTab: React.FC = () => {
                     {(() => {
                       const verifiedLocation = masterResume?.contactInfo.location?.trim() || '';
                       return (
-                        <div className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2">
+                        <div className="p-2.5 rounded-xl bg-[#0B0F24]/80 border border-slate-700 flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <span className="text-[10px] text-slate-400 block uppercase font-mono">Candidate Location</span>
                             <span className="text-xs font-bold text-white truncate block">
@@ -1129,7 +1129,7 @@ export const CustomizationTab: React.FC = () => {
                             type="button"
                             disabled={!verifiedLocation}
                             onClick={() => handleCopyChip('location', verifiedLocation)}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                            className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
                           >
                             {copiedField === 'location' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                             <span>{copiedField === 'location' ? 'Copied' : 'Copy'}</span>
@@ -1144,7 +1144,7 @@ export const CustomizationTab: React.FC = () => {
                       const verifiedPhone = masterResume?.contactInfo.phone?.trim() || '';
                       return (
                         <>
-                          <div className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2">
+                          <div className="p-2.5 rounded-xl bg-[#0B0F24]/80 border border-slate-700 flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <span className="text-[10px] text-slate-400 block uppercase font-mono">Verified Contact Email</span>
                               <span className="text-xs font-bold text-white truncate block">
@@ -1155,14 +1155,14 @@ export const CustomizationTab: React.FC = () => {
                               type="button"
                               disabled={!verifiedEmail}
                               onClick={() => handleCopyChip('email', verifiedEmail)}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                              className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
                             >
                               {copiedField === 'email' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedField === 'email' ? 'Copied' : 'Copy'}</span>
                             </button>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2">
+                          <div className="p-2.5 rounded-xl bg-[#0B0F24]/80 border border-slate-700 flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <span className="text-[10px] text-slate-400 block uppercase font-mono">Verified Phone</span>
                               <span className="text-xs font-bold text-white truncate block">
@@ -1173,7 +1173,7 @@ export const CustomizationTab: React.FC = () => {
                               type="button"
                               disabled={!verifiedPhone}
                               onClick={() => handleCopyChip('phone', verifiedPhone)}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                              className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
                             >
                               {copiedField === 'phone' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedField === 'phone' ? 'Copied' : 'Copy'}</span>
@@ -1185,10 +1185,10 @@ export const CustomizationTab: React.FC = () => {
 
                     {/* LinkedIn / GitHub / Portfolio if present */}
                     {(masterResume?.contactInfo.linkedin || masterResume?.contactInfo.github || masterResume?.contactInfo.portfolio) && (
-                      <div className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2 sm:col-span-2">
+                      <div className="p-2.5 rounded-xl bg-[#0B0F24]/80 border border-slate-700 flex items-center justify-between gap-2 sm:col-span-2">
                         <div className="min-w-0">
                           <span className="text-[10px] text-slate-400 block uppercase font-mono">Verified Profile Link</span>
-                          <span className="text-xs font-bold text-sky-300 truncate block">
+                          <span className="text-xs font-bold text-amber-300 truncate block">
                             {masterResume.contactInfo.linkedin || masterResume.contactInfo.github || masterResume.contactInfo.portfolio}
                           </span>
                         </div>
@@ -1200,7 +1200,7 @@ export const CustomizationTab: React.FC = () => {
                               masterResume.contactInfo.linkedin || masterResume.contactInfo.github || masterResume.contactInfo.portfolio
                             )
                           }
-                          className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                          className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
                         >
                           {copiedField === 'profileLink' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                           <span>{copiedField === 'profileLink' ? 'Copied' : 'Copy'}</span>
@@ -1212,10 +1212,10 @@ export const CustomizationTab: React.FC = () => {
                     {(() => {
                       const verifiedSkills = currentArtifact.highlightedSkills.slice(0, 10).join(', ') || masterResume?.skills.technical.slice(0, 8).join(', ') || '';
                       return (
-                        <div className="p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-2 sm:col-span-2">
+                        <div className="p-2.5 rounded-xl bg-[#0B0F24]/80 border border-slate-700 flex items-center justify-between gap-2 sm:col-span-2">
                           <div className="min-w-0">
                             <span className="text-[10px] text-slate-400 block uppercase font-mono">Verified Highlighted Skills</span>
-                            <span className="text-xs font-bold text-sky-300 truncate block">
+                            <span className="text-xs font-bold text-amber-300 truncate block">
                               {verifiedSkills || 'No verified skills found in Master Resume'}
                             </span>
                           </div>
@@ -1223,7 +1223,7 @@ export const CustomizationTab: React.FC = () => {
                             type="button"
                             disabled={!verifiedSkills}
                             onClick={() => handleCopyChip('skills', verifiedSkills)}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
+                            className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 shrink-0"
                           >
                             {copiedField === 'skills' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                             <span>{copiedField === 'skills' ? 'Copied' : 'Copy'}</span>
@@ -1255,7 +1255,7 @@ export const CustomizationTab: React.FC = () => {
                         href={validListingUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow-sm"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>Verify on Original Site ↗</span>
@@ -1282,19 +1282,19 @@ export const CustomizationTab: React.FC = () => {
                         setShowEditUrlForm(false);
                       }
                     }}
-                    className="flex items-center gap-2 pt-2 border-t border-slate-800"
+                    className="flex items-center gap-2 pt-2 border-t border-amber-500/20"
                   >
                     <input
                       type="url"
                       value={draftListingUrl}
                       onChange={(e) => setDraftListingUrl(e.target.value)}
                       placeholder="https://www.glassdoor.com/job-listing/..."
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500"
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                       required
                     />
                     <button
                       type="submit"
-                      className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold cursor-pointer"
                     >
                       Save
                     </button>
@@ -1320,7 +1320,7 @@ export const CustomizationTab: React.FC = () => {
                     onClick={handleSaveSnapshotOnly}
                     className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs shadow-md transition cursor-pointer"
                   >
-                    <BookmarkCheck className="w-4 h-4 text-sky-400" />
+                    <BookmarkCheck className="w-4 h-4 text-amber-400" />
                     <span>Save Snapshot (Saved)</span>
                   </button>
                   <button
@@ -1343,7 +1343,7 @@ export const CustomizationTab: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="p-6 sm:p-8 rounded-3xl bg-slate-800/40 border border-slate-800 text-center space-y-3">
+        <div className="p-6 sm:p-8 rounded-3xl bg-[#0B0F24]/80 border border-amber-500/20 text-center space-y-3">
           <p className="text-xs text-slate-400 max-w-lg mx-auto leading-relaxed">
             No resume versions for this job yet. Create three versions using your Gemini key, or prepare a basic version using only your saved resume.
           </p>
@@ -1351,7 +1351,7 @@ export const CustomizationTab: React.FC = () => {
             <button
               type="button"
               onClick={handleCreateOfflineBaselineKit}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-bold transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-bold transition cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>Prepare Offline Baseline Kit (No AI)</span>
