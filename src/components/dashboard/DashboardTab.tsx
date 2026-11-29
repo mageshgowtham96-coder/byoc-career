@@ -228,7 +228,7 @@ export const DashboardTab: React.FC = () => {
               onClick={() => setActiveTab('tracking')}
               className="px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-semibold transition cursor-pointer"
             >
-              View Pipeline
+              My Applications
             </button>
           </div>
         </div>
