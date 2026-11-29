@@ -1169,7 +1169,7 @@ export const SourcingTab: React.FC = () => {
         </div>
       )}
 
-      {/* Modal: Add Custom Job Description */}
+      {/* Modal: Add a Job */}
       {showAddJobModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
           <div className="w-full max-w-xl bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl relative text-left my-8">
@@ -1190,7 +1190,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="Job title"
+                    placeholder="Enter job title"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1203,7 +1203,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customCompany}
                     onChange={(e) => setCustomCompany(e.target.value)}
-                    placeholder="Company name"
+                    placeholder="Enter company name"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1219,7 +1219,7 @@ export const SourcingTab: React.FC = () => {
                     type="url"
                     value={customUrl}
                     onChange={(e) => setCustomUrl(e.target.value)}
-                    placeholder="https://company.com/jobs/..."
+                    placeholder="Paste a job link (URL)"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -1306,7 +1306,7 @@ export const SourcingTab: React.FC = () => {
                   rows={6}
                   value={customRawJD}
                   onChange={(e) => setCustomRawJD(e.target.value)}
-                  placeholder="Paste the full JD text (About company, Responsibilities, Requirements, Benefits)..."
+                  placeholder="Paste Job Description Text"
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500 font-mono"
                   required
                 />
