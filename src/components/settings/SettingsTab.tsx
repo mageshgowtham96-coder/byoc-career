@@ -263,6 +263,7 @@ export const SettingsTab: React.FC = () => {
           <label htmlFor="settings-gemini-key" className="block text-xs font-semibold text-slate-300 mb-1.5">
             Gemini API Key (Saved securely on this device)
           </label>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="inline-block text-xs font-semibold text-amber-300 underline underline-offset-2 mb-2">Get your free Gemini API Key from Google AI Studio ↗</a>
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
               <input
