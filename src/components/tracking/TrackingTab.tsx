@@ -186,7 +186,7 @@ export const TrackingTab: React.FC = () => {
                   </button>
                   <button
                     onClick={() => approveUnsavedApplication(item.id)}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
                   >
                     <CheckCircle className="w-3.5 h-3.5" />
                     <span>Approve & Ingest</span>
@@ -279,7 +279,7 @@ export const TrackingTab: React.FC = () => {
                           <div className="font-bold mb-1">{getApplicationCheckInStage(app)===14?'14-Day Status Check-In':'7-Day Follow-Up Check-In'}</div>
                           <div className="flex flex-wrap gap-1">
                             <button type="button" onClick={e=>{e.stopPropagation();acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);setSelectedApp(app);setActiveModalTab('followup');}} className="px-2 py-1 rounded bg-amber-500 text-slate-950 font-bold">{t('Draft Follow-Up Email')}</button>
-                            <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Interview');acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded bg-amber-600 text-white">{t('Moved to Interview')}</button>
+                            <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Interview');acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]">{t('Moved to Interview')}</button>
                             <button type="button" onClick={e=>{e.stopPropagation();updateApplicationStatus(app.id,'Rejected',{reason:'Did not progress',notes:''});}} className="px-2 py-1 rounded border border-rose-500/40 text-rose-300">Not Selected</button>
                             <button type="button" onClick={e=>{e.stopPropagation();acknowledgeApplicationCheckIn(app.id,getApplicationCheckInStage(app) as 7|14);}} className="px-2 py-1 rounded border border-slate-600 text-slate-300">Snooze Check-In</button>
                           </div>
@@ -411,7 +411,7 @@ export const TrackingTab: React.FC = () => {
               <button
                 onClick={() => setActiveModalTab('followup')}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1 ${
-                  activeModalTab === 'followup' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+                  activeModalTab === 'followup' ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 <Mail className="w-3 h-3 text-amber-400" />
