@@ -388,10 +388,10 @@ export const SourcingTab: React.FC = () => {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <Briefcase className="w-6 h-6 text-sky-400" />
-            <span>Opportunity Sourcing & Role Upgrade Engine</span>
+            <span>Find Jobs</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Discover roles with autonomous tier upgrade highlighting and raw description caching.
+            Search jobs, save promising roles, and tailor your resume to them.
           </p>
         </div>
 
@@ -448,7 +448,7 @@ export const SourcingTab: React.FC = () => {
                 setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
                 setLocationSuggestionsOpen(true);
               }}
-              placeholder={t("Any city or Remote")}
+              placeholder={t("Enter preferred city")}
               autoComplete="off"
               className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
             />
@@ -459,42 +459,6 @@ export const SourcingTab: React.FC = () => {
           BYOC searches jobs saved here or jobs you add yourself. External portal shortcuts open their websites; job listings are not fetched from those sites.
         </p>
       </div>
-
-      {/* Stored Position Source Filter */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Globe className="w-3.5 h-3.5 text-sky-400" />
-            <span>Position Sources</span>
-          </span>
-          <span className="text-[10px] text-slate-500 font-mono tabular-nums">
-            {filteredJobs.length} role{filteredJobs.length === 1 ? '' : 's'} shown
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {(['All', 'User Import'] as JobSourcePortal[]).map((portal) => {
-            const isSelectedPortal = portalFilter === portal;
-            return (
-              <button
-                key={portal}
-                type="button"
-                onClick={() => setPortalFilter(portal)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
-                  isSelectedPortal
-                    ? 'bg-gradient-to-r from-indigo-600 to-sky-500 text-white shadow-md shadow-indigo-600/30 ring-1 ring-sky-400/40'
-                    : 'bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/70'
-                }`}
-              >
-                <span>{portal}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
-          <strong className="text-slate-200">Search Status:</strong> Search and matching operate only on locally stored and manually imported positions. Use an external portal shortcut below to find a listing, then paste its job description and link into BYOC.
-        </div>
 
       {/* External Portal Shortcuts (Shortcut Only — No Live API) */}
         <div className="p-3.5 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-2.5">
@@ -644,33 +608,8 @@ export const SourcingTab: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||searchQuery.trim().length<2} className="px-3 py-2 rounded-xl bg-indigo-600 text-white font-semibold text-xs disabled:opacity-50">{isDiscoveringJobs?'Discovering…':'Discover Jobs (All Fields)'}</button>
-          <div className="flex items-center gap-1.5 p-1 bg-slate-800/80 rounded-xl border border-slate-700/80">
-            {(['All', 'Remote', 'Hybrid', 'On-site'] as const).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setWorkplaceFilter(type)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                  workplaceFilter === type
-                    ? 'bg-indigo-600 text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
+          <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||searchQuery.trim().length<2} className="px-3 py-2 rounded-xl bg-indigo-600 text-white font-semibold text-xs disabled:opacity-50">{isDiscoveringJobs?'Discovering…':'Search Jobs'}</button>
 
-          <button
-            type="button"
-            onClick={() => void handleRunLiveSearch()}
-            disabled={isSearchingLive}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSearchingLive ? 'animate-spin' : ''}`} />
-            <span>{isSearchingLive ? 'Searching stored positions...' : 'Search Stored Positions'}</span>
-          </button>
         </div>
       </div>
 
@@ -682,8 +621,8 @@ export const SourcingTab: React.FC = () => {
 
       <div className="flex flex-col sm:flex-row gap-2 p-3 rounded-2xl border border-sky-500/30 bg-sky-950/20">
         <Link2 className="w-4 h-4 text-sky-400 mt-2 shrink-0" />
-        <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder="Paste job URL to auto-import the full description" className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-bold disabled:opacity-50">{isAutoImporting?'Reading…':'Paste Job URL to Auto-Import'}</button>
+        <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder="Paste a job link (https://…)" className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-bold disabled:opacity-50">{isAutoImporting?'Reading…':'Import Job'}</button>
       </div>
 
       {/* Local Position Search Feedback */}
