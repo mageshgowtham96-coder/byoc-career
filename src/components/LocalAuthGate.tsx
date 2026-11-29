@@ -833,7 +833,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       setApiKeyInput('');
                       setStep('details');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold cursor-pointer"
                   >
                     Continue Setup
                   </button>
