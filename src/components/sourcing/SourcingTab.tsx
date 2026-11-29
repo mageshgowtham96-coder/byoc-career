@@ -3,7 +3,6 @@ import { getMatchWarningMessage } from '../../utils/matchWarning';
 import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
-  jobSearchEngine,
   calculateHonestMatch,
   sanitizeExternalHttpUrl,
   mergePortalShortcuts,
@@ -73,7 +72,6 @@ export const SourcingTab: React.FC = () => {
     candidatePreferences?.preferredLocations?.[0] || ''
   );
   const [locationSuggestionsOpen, setLocationSuggestionsOpen] = useState(false);
-  const [isSearchingLive, setIsSearchingLive] = useState(false);
   const [liveSearchReport, setLiveSearchReport] = useState<JobSearchResult | null>(null);
   const [showAddJobModal, setShowAddJobModal] = useState(false);
   const [occupationSuggestionsOpen,setOccupationSuggestionsOpen]=useState(false);
@@ -185,47 +183,6 @@ export const SourcingTab: React.FC = () => {
       setShowAddJobModal(true);
     }
     finally{setIsAutoImporting(false);}
-  };
-
-  const handleRunLiveSearch = async () => {
-    setIsSearchingLive(true);
-    try {
-      const res = await jobSearchEngine.executeLiveSearch(
-        {
-          query: searchQuery.trim() || undefined,
-          location: optionalLocation.trim() || undefined,
-          workplaceType: workplaceFilter,
-          portal: portalFilter,
-          profession: candidatePreferences?.profession,
-          targetRole: candidatePreferences?.targetRole,
-          skills: masterResume?.skills.technical
-        },
-        masterResume,
-        jobs
-      );
-      setLiveSearchReport(res);
-
-      if (res.jobs.length > 0) {
-        addToast({
-          type: 'success',
-          title: 'Stored Positions Updated',
-          message: `Showing ${res.jobs.length} position(s). Queried: ${res.sourcesQueried.join(', ')}.`
-        });
-      } else {
-        addToast({
-          type: 'info',
-          title: 'No Matching Stored Positions',
-          message: 'No saved or imported positions match these filters. Add a job description or adjust your search.'
-        });
-      }
-    } catch (err: unknown) {
-      addToast({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Stored-position search failed.'
-      });
-    } finally {
-      setIsSearchingLive(false);
-    }
   };
 
   const filteredJobs = React.useMemo(() => {
@@ -637,19 +594,10 @@ export const SourcingTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowAddJobModal(true)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-bold text-xs shadow-lg shadow-indigo-600/30 transition cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] font-bold text-xs shadow-lg shadow-amber-500/20 transition cursor-pointer flex items-center justify-center gap-2"
                 >
                   <PlusCircle className="w-4 h-4" />
-                  <span>Paste Target Job Description</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleRunLiveSearch()}
-                  disabled={isSearchingLive}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
-                >
-                  <Search className="w-4 h-4 text-sky-400" />
-                  <span>{isSearchingLive ? 'Searching stored positions...' : 'Search Stored Positions'}</span>
+                  <span>Add a Job</span>
                 </button>
               </div>
             </div>
@@ -660,8 +608,6 @@ export const SourcingTab: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
-                  setPortalFilter('All');
-                  setWorkplaceFilter('All');
                   setOptionalLocation('');
                   setCandidatePreferences({ preferredLocations: [] });
                 }}
