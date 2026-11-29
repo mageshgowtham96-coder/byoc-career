@@ -112,7 +112,7 @@ export const DashboardTab: React.FC = () => {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 mb-2.5 flex-wrap">
-              <span className="text-sky-400 font-semibold uppercase tracking-wider">Local Encrypted Vault</span>
+              <span className="text-sky-400 font-semibold uppercase tracking-wider">Saved on this device</span>
               <span aria-hidden="true" className="text-slate-600">·</span>
               <span className={geminiApiKey ? 'text-emerald-400' : 'text-amber-400'}>
                 {geminiApiKey ? 'Gemini BYOK Ready' : 'Gemini BYOK Key Pending'}
@@ -132,7 +132,7 @@ export const DashboardTab: React.FC = () => {
               Build Your Own Career
             </p>
             <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
-              {user?.name ? `Welcome back, ${user.name}. ` : ''}Your workspace is decrypted in volatile memory. Ingest your Master Resume, source openings, audit fit gaps honestly, and generate grounded tailored kits.
+              {user?.name ? `Welcome back, ${user.name}. ` : ''}Your information is available on this device. Add your resume, find jobs, check how your experience fits, and prepare your application.
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -223,7 +223,7 @@ export const DashboardTab: React.FC = () => {
               Generate Follow-Up
             </button>
             <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Interview')} className="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Moved to Interview</button>
-            <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Rejected',{reason:'Did not progress',notes:''})} className="px-3 py-2 rounded-xl border border-rose-500/40 text-rose-300 text-xs font-semibold">Mark Rejected</button>
+            <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Rejected',{reason:'Did not progress',notes:''})} className="px-3 py-2 rounded-xl border border-rose-500/40 text-rose-300 text-xs font-semibold">Not Selected</button>
             <button
               type="button"
               onClick={() => setActiveTab('tracking')}
@@ -403,7 +403,7 @@ export const DashboardTab: React.FC = () => {
         </div>
       </section>
 
-      {/* Vault & Recovery Shortcut Card */}
+      {/* Backup & Recovery Shortcut Card */}
       <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
@@ -411,13 +411,13 @@ export const DashboardTab: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-bold text-white">Vault &amp; Recovery</h2>
+              <h2 className="text-sm font-bold text-white">Backup &amp; Recovery</h2>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] font-mono font-semibold">
-                {isVaultEncryptedActive ? 'AES-256-GCM Active' : 'AES-256-GCM Vault'}
+                {isVaultEncryptedActive ? 'Protected on this device' : 'Saved information'}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Encrypted at rest with AES-256-GCM. Emergency recovery phrases are sealed offline during setup and never shown here.
+              Your information is protected on this device. Keep your recovery code somewhere safe.
             </p>
           </div>
         </div>
