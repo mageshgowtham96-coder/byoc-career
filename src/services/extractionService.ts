@@ -495,6 +495,19 @@ export function parseRawResumeToStructured(
     }
   });
 
+  // Explicitly listed skills are evidence even when they are not in the built-in keyword catalog.
+  const skillsHeaderIndex = lines.findIndex(line => /^(technical skills|skills|core skills|key skills|competencies|core competencies)$/i.test(line.replace(/[:：]$/, '').trim()));
+  if (skillsHeaderIndex >= 0) {
+    const sectionStop = /^(experience|work experience|professional experience|employment history|career history|education|projects|certifications|awards|summary|professional summary|languages)$/i;
+    for (let i = skillsHeaderIndex + 1; i < lines.length && !sectionStop.test(lines[i].replace(/[:：]$/, '').trim()); i += 1) {
+      const line = lines[i].replace(/^[•*\-]+\s*/, '').trim();
+      if (!line || line.length > 120) continue;
+      for (const item of line.split(/[,;|•]/).map(value => value.trim()).filter(Boolean)) {
+        if (item.length > 1 && item.length <= 60 && !technicalSkills.some(existing => existing.toLowerCase() === item.toLowerCase())) technicalSkills.push(item);
+      }
+    }
+  }
+
   const commonTools = ['Figma', 'Jira', 'Postman', 'VS Code', 'GitHub Actions', 'Datadog', 'Jest', 'Playwright', 'Git', 'Vite', 'Webpack', 'Docker', 'Terraform'];
   commonTools.forEach((tool) => {
     if (new RegExp(`\\b${tool}\\b`, 'i').test(rawText) && !tools.includes(tool)) {
