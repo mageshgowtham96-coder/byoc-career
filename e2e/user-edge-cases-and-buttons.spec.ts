@@ -172,7 +172,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await register(page);
     const description = ('Responsibilities include testing applications, writing clear test cases, collaborating with engineers, documenting defects and improving release quality. ').repeat(3);
     await page.route('https://schema.example.test/jobs/qa', route => route.fulfill({
-      status: 200, contentType: 'text/html',
+      status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' },
       body: `<html><script type="application/ld+json">${JSON.stringify({'@context':'https://schema.org','@type':'JobPosting',title:'QA Engineer',hiringOrganization:{name:'Schema Company'},jobLocation:{address:{addressLocality:'Chennai',addressRegion:'Tamil Nadu',addressCountry:'IN'}},description:'<p>'+description+'</p><ul><li>Playwright testing</li></ul>'})}</script></html>`
     }));
     await page.getByRole('button', { name: 'Find Jobs' }).click();
@@ -192,7 +192,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
   test('truncated or login-walled job import opens manual paste with the original URL and honest message', async ({ page }) => {
     await register(page);
     const url = 'https://blocked.example.test/jobs/partial';
-    await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>No structured job data</body></html>' }));
+    await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No structured job data</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', body: '# Just a moment...\\nEnable JavaScript and cookies' }));
     await page.getByRole('button', { name: 'Find Jobs' }).click();
     await page.getByPlaceholder('Paste job URL to auto-import the full description').fill(url);
