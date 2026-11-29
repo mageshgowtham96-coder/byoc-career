@@ -378,10 +378,10 @@ export const SourcingTab: React.FC = () => {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <Briefcase className="w-6 h-6 text-sky-400" />
-            <span>Find Jobs</span>
+            <span>{t('Find Jobs')}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Search jobs, save promising roles, and tailor your resume to them.
+            {t('Search jobs, save promising roles, and tailor your resume to them.')}
           </p>
         </div>
 
@@ -390,7 +390,7 @@ export const SourcingTab: React.FC = () => {
           className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold shadow-md shadow-amber-500/20 transition cursor-pointer"
         >
           <PlusCircle className="w-4 h-4" />
-          <span>Add a Job</span>
+          <span>{t('Add a Job')}</span>
         </button>
       </div>
 
@@ -423,10 +423,10 @@ export const SourcingTab: React.FC = () => {
             <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
             <div>
               <h4 className="text-xs font-bold text-amber-200">
-                Fit scores are unavailable until your master resume and job skill criteria exist.
+                {t('Fit scores are unavailable until your master resume and job skill criteria exist.')}
               </h4>
               <p className="text-[11px] text-amber-300/80 mt-0.5">
-                Upload your resume in Intake (and ensure a posting lists required skills) to compute verified keyword matching and ATS gap metrics—never generic or invented scores.
+                {t('Upload your resume in Intake (and ensure a posting lists required skills) to compute verified keyword matching and ATS gap metrics—never generic or invented scores.')}
               </p>
             </div>
           </div>
@@ -434,7 +434,7 @@ export const SourcingTab: React.FC = () => {
             onClick={() => setActiveTab('intake')}
             className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
           >
-            Add Master Resume
+            {t('Add Master Resume')}
           </button>
         </div>
       )}
@@ -552,8 +552,8 @@ export const SourcingTab: React.FC = () => {
 
       <div className="flex flex-col sm:flex-row gap-2 p-3 rounded-2xl border border-sky-500/30 bg-sky-950/20">
         <Link2 className="w-4 h-4 text-sky-400 mt-2 shrink-0" />
-        <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder="Paste a job link (https://…)" className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[#060812] text-xs font-bold disabled:opacity-50">{isAutoImporting?'Reading…':'Import Job'}</button>
+        <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder={t("Paste a job link (URL)")} className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[#060812] text-xs font-bold disabled:opacity-50">{isAutoImporting?t('Reading…'):t('Import Job')}</button>
       </div>
 
       {/* Local Position Search Feedback */}
@@ -1018,7 +1018,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="Enter job title"
+                    placeholder={t('Enter job title')}
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1134,7 +1134,7 @@ export const SourcingTab: React.FC = () => {
                   rows={6}
                   value={customRawJD}
                   onChange={(e) => setCustomRawJD(e.target.value)}
-                  placeholder="Paste Job Description Text"
+                  placeholder={t('Or paste job description text')}
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-amber-500 font-mono"
                   required
                 />
