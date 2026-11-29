@@ -81,7 +81,8 @@ export const CustomizationTab: React.FC = () => {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showEditUrlForm, setShowEditUrlForm] = useState(false);
   const [draftListingUrl, setDraftListingUrl] = useState('');
-  const [humanReviewedConfirmed, setHumanReviewedConfirmed] = useState(false);\n  useEffect(() => { setHumanReviewedConfirmed(false); }, [selectedJobId, currentArtifact?.id, currentArtifact?.selectedVariantId]);
+  const [humanReviewedConfirmed, setHumanReviewedConfirmed] = useState(false);
+  useEffect(() => { setHumanReviewedConfirmed(false); }, [selectedJobId, currentArtifact?.id, currentArtifact?.selectedVariantId]);
 
   const handleCopyChip = (key: string, value: string) => {
     if (!value.trim()) return;
