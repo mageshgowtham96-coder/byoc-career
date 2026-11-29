@@ -167,6 +167,41 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     expect(geminiCalls).toBe(0);
   });
 
+
+  test('JSON-LD job URL imports with provenance and one-tap original verification', async ({ page }) => {
+    await register(page);
+    const description = ('Responsibilities include testing applications, writing clear test cases, collaborating with engineers, documenting defects and improving release quality. ').repeat(3);
+    await page.route('https://schema.example.test/jobs/qa', route => route.fulfill({
+      status: 200, contentType: 'text/html',
+      body: `<html><script type="application/ld+json">${JSON.stringify({'@context':'https://schema.org','@type':'JobPosting',title:'QA Engineer',hiringOrganization:{name:'Schema Company'},jobLocation:{address:{addressLocality:'Chennai',addressRegion:'Tamil Nadu',addressCountry:'IN'}},description:'<p>'+description+'</p><ul><li>Playwright testing</li></ul>'})}</script></html>`
+    }));
+    await page.getByRole('button', { name: 'Find Jobs' }).click();
+    await page.getByPlaceholder('Paste job URL to auto-import the full description').fill('https://schema.example.test/jobs/qa');
+    await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
+    const card = page.locator('article').filter({ has: page.getByRole('heading', { name: 'QA Engineer' }) }).first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await card.getByRole('button', { name: 'See Details' }).click();
+    await expect(card.getByText('Verified from Official Job Schema')).toBeVisible();
+    const verify = card.getByRole('link', { name: 'Verify on Original Site ↗' });
+    await expect(verify).toHaveAttribute('href', 'https://schema.example.test/jobs/qa');
+    await expect(verify).toHaveAttribute('target', '_blank');
+    await expect(verify).toHaveAttribute('rel', 'noreferrer');
+  });
+
+  test('truncated or login-walled job import opens manual paste with the original URL and honest message', async ({ page }) => {
+    await register(page);
+    const url = 'https://blocked.example.test/jobs/partial';
+    await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>No structured job data</body></html>' }));
+    await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', body: '# Just a moment...\\nEnable JavaScript and cookies' }));
+    await page.getByRole('button', { name: 'Find Jobs' }).click();
+    await page.getByPlaceholder('Paste job URL to auto-import the full description').fill(url);
+    await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
+    await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15000 });
+    const manualForm = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
+    await expect(manualForm).toBeVisible();
+    await expect(manualForm.getByPlaceholder('https://www.glassdoor.com/job-listing/...')).toHaveValue(url);
+  });
+
   test('blocked job URL shows a calm fallback and the manual job form preserves user-entered text', async ({ page }) => {
     await register(page);
     await page.route('**/r.jina.ai/**', route => route.fulfill({ status: 403, body: 'Access denied by source site' }));
