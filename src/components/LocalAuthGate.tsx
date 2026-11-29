@@ -569,7 +569,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       addToast({
         type: 'success',
         title: 'Backup restored',
-        message: 'Enter your password or recovery code to restore access.'
+        message: '{t('Enter your password')} or recovery code to restore access.'
       });
     } catch {
       setError('Unable to parse backup file. Ensure it is a valid BYOC encrypted envelope JSON.');
@@ -972,7 +972,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </>
                   ) : (
                     <>
-                      <span>{step === 'migrate' ? 'Restore saved information' : 'Create Account'}</span>
+                      <span>{t(step === 'migrate' ? 'Restore saved information' : 'Create Account')}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -1019,7 +1019,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       <p className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
                         <Fingerprint className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         <span>
-                          Screen lock is enabled. Enter your password when reopening BYOC.
+                          {t('Screen lock is enabled. Enter your password when reopening BYOC.')}
                         </span>
                       </p>
                     )}
@@ -1034,7 +1034,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                           onClick={() => { setShowRecoveryModal(true); setError(''); }}
                           className="text-[11px] text-amber-400 hover:text-amber-300 transition cursor-pointer"
                         >
-                          Forgot password?
+                          {t('Forgot password?')}
                         </button>
                       </div>
                       <div className="relative">
@@ -1072,7 +1072,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       ) : (
                         <>
                           <KeyRound className="w-4 h-4" />
-                          <span>Log In</span>
+                          <span>{t('Log In')}</span>
                         </>
                       )}
                     </button>
