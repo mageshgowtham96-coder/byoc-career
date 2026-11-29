@@ -178,9 +178,13 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByRole('button', { name: 'Find Jobs' }).click();
     await page.getByPlaceholder('Paste job URL to auto-import the full description').fill('https://schema.example.test/jobs/qa');
     await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
-    const heading = page.getByRole('heading', { name: 'QA Engineer' });
-    const card = heading.locator('xpath=../../..');
-    await expect(card).toBeVisible({ timeout: 15000 });
+    // The imported listing title is rendered as an h3 inside the card, so
+    // target the actual DOM heading rather than relying on role/name exposure.
+    await expect(page.getByText('Job Imported Automatically')).toBeVisible({ timeout: 15000 });
+    const title = page.locator('h3').filter({ hasText: /^QA Engineer$/ });
+    await expect(title).toBeVisible({ timeout: 15000 });
+    const card = title.locator('xpath=../../..');
+    await expect(card).toBeVisible();
     await card.getByRole('button', { name: 'See Details' }).click();
     await expect(card.getByText('Verified from Official Job Schema')).toBeVisible();
     const verify = card.getByRole('link', { name: 'Verify on Original Site ↗' });
