@@ -114,7 +114,7 @@ export const IntakeTab: React.FC = () => {
     addToast({
       type: 'success',
       title: 'Resume Cleared',
-      message: 'All resume profile arrays, extraction metadata, and cached drafting collections reset to baseline.',
+      message: 'Your saved resume details and draft documents were cleared from this device.',
       duration: 5000
     });
   };
@@ -150,7 +150,7 @@ export const IntakeTab: React.FC = () => {
         setScannedFallbackActive(true);
         addToast({
           type: 'warning',
-          title: result.isScannedImage ? 'Scanned Document Detected' : 'Document Ingestion Alert',
+          title: result.isScannedImage ? 'Scanned Document Detected' : 'Resume Upload Notice',
           message: result.error || 'No selectable text stream was found. Please paste your resume text below in the manual fallback.'
         });
       } else if (result.parsedProfile) {
@@ -390,7 +390,7 @@ export const IntakeTab: React.FC = () => {
             <span>My Resume</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Ingest PDF, DOCX, TXT, or MD files up to 10MB on this device.
+            Upload PDF, Word, Text, or Markdown files up to 10 MB.
           </p>
         </div>
 
@@ -406,7 +406,7 @@ export const IntakeTab: React.FC = () => {
             <button
               onClick={() => setShowClearConfirmModal(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-xs font-semibold transition cursor-pointer"
-              title="Purge master resume and drafting collections"
+              title="Clear saved resume and draft documents"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear Master Resume</span>
@@ -428,11 +428,11 @@ export const IntakeTab: React.FC = () => {
                   Half-Built Resume Detected ({completenessScore}% Complete)
                 </h4>
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  Missing Structural Evidence
+                  Your Resume Needs More Details
                 </span>
               </div>
               <p className="text-[11px] text-amber-300/80 mt-1">
-                Your profile is missing key sections (such as multiple experience milestones or core competencies). Use the interactive builder to fill missing structural components.
+                Your resume needs a few more details, such as work history or skills. Use the step-by-step builder to add them.
               </p>
             </div>
           </div>
@@ -455,7 +455,7 @@ export const IntakeTab: React.FC = () => {
           </div>
 
           <h3 className="text-lg font-bold text-white">
-            Review Ingested Evidence Slab
+            Review Extracted Resume Details
           </h3>
           <p className="text-xs text-slate-400 mt-0.5 mb-4">
             Verify parsed metrics and layout bounds before committing to your master store.
@@ -976,7 +976,7 @@ export const IntakeTab: React.FC = () => {
                   Clear your saved resume?
                 </h3>
                 <p className="text-xs text-rose-300/80 font-mono">
-                  Hard Structural Reset
+                  Clear Saved Resume
                 </p>
               </div>
             </div>
