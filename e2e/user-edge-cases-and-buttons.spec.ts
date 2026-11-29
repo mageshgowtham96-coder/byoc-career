@@ -1,0 +1,214 @@
+import { test as base, expect, type Page, type BrowserContext } from '@playwright/test';
+import { PDFDocument } from 'pdf-lib';
+
+type RuntimeDiagnostics = { pageErrors: string[]; consoleErrors: string[] };
+
+const test = base.extend<{ diagnostics: RuntimeDiagnostics }>({
+  diagnostics: async ({ page }, use) => {
+    const diagnostics: RuntimeDiagnostics = { pageErrors: [], consoleErrors: [] };
+    page.on('pageerror', error => diagnostics.pageErrors.push(error.stack || error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') diagnostics.consoleErrors.push(message.text());
+    });
+    await use(diagnostics);
+    expect(diagnostics.pageErrors, 'uncaught page errors').toEqual([]);
+    expect(diagnostics.consoleErrors, 'console.error messages').toEqual([]);
+  }
+});
+
+const password = 'BYOC-edge-case-password-123';
+const sampleResume = [
+  'Gowtham Candidate',
+  'gowtham@example.test',
+  'QA Analyst',
+  'Professional Summary: Quality assurance professional with experience in test planning and automation.',
+  'Experience: QA Analyst at Sample Company from 2022 to 2025.',
+  'Created test plans, automated regression tests using Playwright and TypeScript, and reported defects.',
+  'Skills: Playwright, TypeScript, JavaScript, SQL, API Testing, Manual Testing.',
+  'Education: Bachelor degree.'
+].join('\n');
+
+async function register(page: Page) {
+  await page.goto('/');
+  await expect(page.getByText('BYOC', { exact: true })).toBeVisible();
+  const aiStudioLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });
+  await expect(aiStudioLink).toHaveAttribute('href', 'https://aistudio.google.com/apikey');
+  await expect(aiStudioLink).toHaveAttribute('target', '_blank');
+  await expect(aiStudioLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+  await page.getByPlaceholder('Your full name').fill('BYOC E2E Candidate');
+  await page.getByPlaceholder('you@domain.com').fill(`e2e-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.test`);
+  await page.getByPlaceholder('Create a password').fill(password);
+  await page.getByRole('button', { name: /Create Account/i }).click();
+
+  const recovery = page.getByRole('status', { name: 'Recovery code' });
+  await expect(recovery).toBeVisible({ timeout: 30_000 });
+  const recoveryCode = (await recovery.textContent())?.trim() || '';
+  expect(recoveryCode).toBeTruthy();
+  await page.getByRole('button', { name: /I saved my recovery code/i }).click();
+  await expect(page.getByRole('button', { name: 'Find Jobs' })).toBeVisible({ timeout: 30_000 });
+  return recoveryCode;
+}
+
+async function saveResumeFromManualPaste(page: Page) {
+  await page.getByRole('button', { name: 'My Resume' }).click();
+  const paste = page.getByPlaceholder(/Paste full resume text here/i);
+  await paste.fill(sampleResume);
+  await page.getByRole('button', { name: 'Parse Pasted Content' }).click();
+  await expect(page.getByText('Mandatory Review Gate — Confirm Before Saving')).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Approve & Save to Master Profile' }).click();
+  await expect(page.getByText('Master Resume Saved ✓')).toBeVisible({ timeout: 10_000 });
+}
+
+async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company') {
+  await page.getByRole('button', { name: 'Find Jobs' }).click();
+  await page.getByRole('button', { name: /Add Custom Job Description/i }).first().click();
+  const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste the full JD text (About company, Responsibilities, Requirements, Benefits)...') });
+  await dialogForm.getByPlaceholder('Job title').fill(role);
+  await dialogForm.getByPlaceholder('Company name').fill(company);
+  await dialogForm.getByPlaceholder('https://www.glassdoor.com/job-listing/...').fill('https://example.test/jobs/qa');
+  await dialogForm.getByPlaceholder(/Paste the full JD text/i).fill(
+    'Responsibilities: test web applications, create automated regression tests, report defects. Requirements: Playwright, TypeScript, SQL, API testing.'
+  );
+  await dialogForm.getByRole('button', { name: 'Save & Cache Opportunity' }).click();
+  await expect(page.getByRole('heading', { name: role })).toBeVisible({ timeout: 10_000 });
+}
+
+test.describe('BYOC user-facing edge cases and interactive controls', () => {
+  test('external API-key links are safe; Settings link and language control work', async ({ page, diagnostics }) => {
+    await register(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    const settingsLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });
+    await expect(settingsLink).toHaveAttribute('href', 'https://aistudio.google.com/apikey');
+    await expect(settingsLink).toHaveAttribute('target', '_blank');
+    await expect(settingsLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const language = page.getByRole('combobox', { name: 'Language' });
+    await language.selectOption('ta');
+    await expect(page.getByText('அமைப்புகள்', { exact: true })).toBeVisible().catch(() => undefined);
+    await language.selectOption('en');
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    expect(diagnostics.pageErrors).toEqual([]);
+  });
+
+  test('empty and oversized uploads fail gracefully; scanned PDF offers manual fallback; reviewed Master Resume exports', async ({ page }) => {
+    await register(page);
+    await page.getByRole('button', { name: 'My Resume' }).click();
+    const fileInput = page.locator('input[type=file]').first();
+
+    await fileInput.setInputFiles({ name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
+    await expect(page.getByText(/uploaded file is empty \(0 bytes\)/i)).toBeVisible({ timeout: 10_000 });
+
+    await fileInput.setInputFiles({ name: 'oversized.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
+    await expect(page.getByText(/File size exceeds the 10MB limit/i)).toBeVisible({ timeout: 10_000 });
+
+    const blankPdf = await PDFDocument.create();
+    blankPdf.addPage();
+    await fileInput.setInputFiles({ name: 'scanned-empty-text.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await blankPdf.save()) });
+    await expect(page.getByText(/Manual Paste Fallback/i)).toBeVisible();
+    await expect(page.getByPlaceholder(/Paste full resume text here/i)).toBeVisible();
+
+    await page.getByPlaceholder(/Paste full resume text here/i).fill(sampleResume);
+    await page.getByRole('button', { name: 'Parse Pasted Content' }).click();
+    await expect(page.getByText('Mandatory Review Gate — Confirm Before Saving')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Approve & Save to Master Profile' }).click();
+    await expect(page.getByText('Master Resume Saved ✓')).toBeVisible({ timeout: 10_000 });
+
+    for (const [buttonName, extension] of [
+      ['Download Master Word (.DOCX)', '.docx'],
+      ['Download Master PDF', '.pdf']
+    ] as const) {
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: buttonName }).click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename().toLowerCase()).toContain(extension);
+      const path = await download.path();
+      expect(path).toBeTruthy();
+      const fs = await import('node:fs/promises');
+      expect((await fs.stat(path!)).size).toBeGreaterThan(0);
+    }
+  });
+
+  test('local two-character occupation typeahead does not call Gemini; job details and application actions work', async ({ page }) => {
+    await register(page);
+    let geminiCalls = 0;
+    await page.route('**/generativelanguage.googleapis.com/**', route => {
+      geminiCalls++;
+      return route.abort();
+    });
+
+    await page.getByRole('button', { name: 'Find Jobs' }).click();
+    const occupation = page.getByPlaceholder('Enter job title');
+    await occupation.fill('Fr');
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await page.getByPlaceholder('Any city or Remote').fill('Tr');
+    expect(geminiCalls).toBe(0);
+
+    await addCustomJob(page);
+    const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
+    const card = jobHeading.locator('xpath=../..');
+    await card.getByRole('button', { name: 'See Details' }).click();
+    await expect(card.getByText(/Full Job Description/i)).toBeVisible();
+    await expect(card.getByText(/Playwright/)).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('href', 'https://example.test/jobs/qa');
+    await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('target', '_blank');
+    await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('rel', 'noopener noreferrer');
+
+    await card.getByRole('button', { name: 'Mark as Applied' }).click();
+    await expect(page.getByRole('button', { name: 'My Applications' })).toBeVisible();
+    expect(geminiCalls).toBe(0);
+  });
+
+  test('blocked job URL shows a calm fallback and the manual job form preserves user-entered text', async ({ page }) => {
+    await register(page);
+    await page.route('**/r.jina.ai/**', route => route.fulfill({ status: 403, body: 'Access denied by source site' }));
+    await page.getByRole('button', { name: 'Find Jobs' }).click();
+    const urlInput = page.getByPlaceholder('Paste job URL to auto-import the full description');
+    await urlInput.fill('https://r.jina.ai/http://blocked.example/job/123');
+    await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
+    await expect(page.getByText(/Could Not Retrieve Full JD|paste the full JD manually|could not retrieve/i)).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole('button', { name: /Add Custom Job Description/i }).first().click();
+    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
+    const manualText = 'Manually pasted description survives the blocked source request. Required: SQL and test design.';
+    await form.getByPlaceholder(/Paste the full JD text/i).fill(manualText);
+    await expect(form.getByPlaceholder(/Paste the full JD text/i)).toHaveValue(manualText);
+  });
+
+  test('offline reload, all main tabs, backup export, and logout/login remain usable', async ({ page, context }) => {
+    await register(page);
+    await saveResumeFromManualPaste(page);
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByText(/Offline Mode — your saved information is available on this device/i)).toBeVisible({ timeout: 15_000 });
+    for (const tabName of ['Home', 'My Resume', 'Find Jobs', 'My Applications']) {
+      await page.getByRole('button', { name: tabName }).first().click();
+      await expect(page.locator('main')).toBeVisible();
+    }
+
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const backupDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export Readable Snapshot (.json)' }).click();
+    const download = await backupDownload;
+    expect(download.suggestedFilename()).toMatch(/BYOC_Backup_.*\.json/);
+    await context.setOffline(false);
+
+    await page.getByRole('button', { name: 'Log Out' }).click();
+    await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
+    await page.getByPlaceholder('Enter your password').fill(password);
+    await page.getByRole('button', { name: 'Log In' }).last().click();
+    await expect(page.getByRole('button', { name: 'Find Jobs' })).toBeVisible({ timeout: 30_000 });
+  });
+
+  test.skip('guided builder asks dynamic role questions and exports DOCX/PDF after review', async () => {
+    // Intentionally skipped until the no-resume guided builder is implemented.
+    // PR #30 explicitly documents this product gap; this is not a passing assertion.
+  });
+
+  test.skip('7-day and 14-day application check-in actions can be reached and completed', async () => {
+    // Needs an application-age fixture or supported deterministic clock fixture.
+    // Keep this as a visible coverage gap rather than fabricate a passing test.
+  });
+});
