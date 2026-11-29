@@ -157,12 +157,12 @@ export const SettingsTab: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `BYOC_Workspace_Snapshot_${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `BYOC_Backup_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
     addToast({
       type: 'success',
-      message: 'Unencrypted career snapshot exported (API keys & passkeys omitted).'
+      message: 'Readable backup exported. Your API key and screen-lock details are excluded.'
     });
   };
 
@@ -453,7 +453,7 @@ export const SettingsTab: React.FC = () => {
           </div>
 
           <div className="p-3.5 rounded-xl bg-[#070B14] border border-slate-800">
-            <span className="text-[11px] text-slate-400 font-mono block">Cipher &amp; Key Derivation</span>
+            <span className="text-[11px] text-slate-400 font-mono block">Protection status</span>
             <span className="font-bold text-emerald-400 mt-1 block">
               {user?.hasEncryptedVault ? 'Protected on this device' : 'Saved safely'}
             </span>
@@ -572,7 +572,7 @@ export const SettingsTab: React.FC = () => {
             <>
               <p className="font-semibold text-white">How your information is protected</p>
               <ul className="space-y-1.5 text-slate-400">
-                <li>• <strong className="text-slate-200">Encrypted At Rest:</strong> Your resume, drafts, saved jobs, applications, preferences, and API key are kept together in a protected file on this device. <span className="font-mono text-sky-400">byoc_secure_vault_envelope</span> </li>
+                <li>• <strong className="text-slate-200">Saved securely:</strong> Your resume, drafts, saved jobs, applications, preferences, and API key are kept together in a protected file on this device. <span className="font-mono text-sky-400"></span> </li>
                 <li>• <strong className="text-slate-200">Key Wrapping:</strong> Your password and recovery code (<span className="font-mono text-sky-400">BYOC-XXXX-...</span>) help restore access if you forget your password.</li>
                 <li>• <strong className="text-slate-200">Offline Recovery:</strong> If you forget your password, use your recovery code on the login screen to set a new one without losing your saved information.</li>
                 <li>• <strong className="text-slate-200">Portable Backups:</strong> Download a protected backup above and keep it somewhere safe. You can restore it on another browser or device.</li>
@@ -582,7 +582,7 @@ export const SettingsTab: React.FC = () => {
 
           {activeDocSection === 'formats' && (
             <>
-              <p className="font-semibold text-white">Supported Document Formats &amp; BYOK Behavior</p>
+              <p className="font-semibold text-white">Supported documents and AI use</p>
               <ul className="space-y-1.5 text-slate-400">
                 <li>• <strong className="text-slate-200">Supported Local Extraction:</strong> Processes <span className="font-mono text-slate-200">.txt</span>, <span className="font-mono text-slate-200">.md</span>, standard compressed XML <span className="font-mono text-slate-200">.docx</span>, and basic selectable-text <span className="font-mono text-slate-200">.pdf</span> files up to 10MB 100% locally on-device.</li>
                 <li>• <strong className="text-slate-200">Files BYOC cannot read:</strong> BYOC cannot read text from images, scanned PDFs, password-protected PDFs, or some unusual PDF fonts. If the text cannot be read, paste it into the text box instead.</li>
