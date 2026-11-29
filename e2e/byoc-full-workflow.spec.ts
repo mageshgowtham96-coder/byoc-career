@@ -28,7 +28,7 @@ test('first-run account creation, language selection, resume navigation, and log
  const recoveryCode=(await recoveryCodeLocator.textContent())?.trim() ?? '';
  expect(recoveryCode).toBeTruthy();
  await page.getByRole('button',{name:/I saved my recovery code/}).click();
- await expect(page.locator('button:visible').filter({hasText:'My Resume'}).first()).toBeVisible({timeout:30_000});
+ await expect(page.locator('button:visible').filter({hasText:'Resume'}).first()).toBeVisible({timeout:30_000});
  await expect(page.locator('button:visible').filter({hasText:'Find Jobs'}).first()).toBeVisible();
  await expect(page.locator('button:visible').filter({hasText:'My Applications'}).first()).toBeVisible();
  await page.getByRole('button',{name:'My Resume'}).click();
