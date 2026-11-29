@@ -65,7 +65,7 @@ export const IntakeTab: React.FC = () => {
   const [showReplaceMasterConfirm, setShowReplaceMasterConfirm] = useState(false);
   const [showUploadReplace, setShowUploadReplace] = useState(false);
 
-  // Half-Built Resume Builder State
+  // Add Work Experience State
   const [showBuilderModal, setShowBuilderModal] = useState(false);
   const [isExportingMaster, setIsExportingMaster] = useState(false);
   const [newRole, setNewRole] = useState('');
@@ -401,7 +401,7 @@ export const IntakeTab: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition cursor-pointer"
             >
               <Wrench className="w-3.5 h-3.5" />
-              <span>Half-Built Resume Builder</span>
+              <span>Add Work Experience</span>
             </button>
             <button
               onClick={() => setShowClearConfirmModal(true)}
@@ -844,7 +844,7 @@ export const IntakeTab: React.FC = () => {
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
               >
                 <PlusCircle className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Add Milestone</span>
+                <span>Add Experience</span>
               </button>
               <button type="button" onClick={()=>void handleMasterResumeExport('docx')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
                 <Download className="w-3.5 h-3.5"/><span>{isExportingMaster?'Preparing…':t('Download Master Word (.DOCX)')}</span>
@@ -1006,22 +1006,22 @@ export const IntakeTab: React.FC = () => {
         </div>
       )}
 
-      {/* Half-Built Resume Builder Modal */}
+      {/* Add Work Experience Modal */}
       {showBuilderModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
           <div className="w-full max-w-lg bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl relative text-left my-8">
             <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
               <Wrench className="w-5 h-5 text-indigo-400" />
-              <span>Half-Built Resume Builder Panel</span>
+              <span>Add Work Experience Panel</span>
             </h3>
             <p className="text-xs text-slate-400 mb-4">
-              Add verified career milestones directly into your master profile to eliminate gaps.
+              Add a role, company, dates, and achievements from your work history.
             </p>
 
             <form onSubmit={handleAddMilestone} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Role Title *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Job Title *</label>
                   <input
                     type="text"
                     value={newRole}
@@ -1032,7 +1032,7 @@ export const IntakeTab: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Company / Organization *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Company *</label>
                   <input
                     type="text"
                     value={newCompany}
@@ -1056,7 +1056,7 @@ export const IntakeTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Key Impact Bullet #1</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Achievement #1</label>
                 <textarea
                   rows={2}
                   value={newBullet1}
@@ -1067,7 +1067,7 @@ export const IntakeTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Key Impact Bullet #2</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Achievement #2</label>
                 <textarea
                   rows={2}
                   value={newBullet2}
@@ -1089,7 +1089,7 @@ export const IntakeTab: React.FC = () => {
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
                 >
-                  Commit Milestone to Master Profile
+                  Save Experience
                 </button>
               </div>
             </form>
