@@ -945,11 +945,12 @@ export const SourcingTab: React.FC = () => {
 
                   <button
                     onClick={() =>
-                    disabled={isPreviouslyTracked} {
+                    {
                       setSelectedJobId(job.id);
                       setActiveTab('vetting');
                     }}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition cursor-pointer"
+                    disabled={isPreviouslyTracked}
                   >
                     <span>Vetting Analysis</span>
                     <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
