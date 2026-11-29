@@ -38,7 +38,8 @@ import {
   X
 } from 'lucide-react';
 
-export const SourcingTab: React.FC = () => {\n  const { t } = useIndianLanguage();
+export const SourcingTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     jobs,
     applications,
