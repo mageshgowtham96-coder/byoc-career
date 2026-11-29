@@ -37,7 +37,7 @@ test('first-run account creation, language selection, resume navigation, and log
  for(let attempt=0;attempt<3;attempt++){
   await page.getByPlaceholder('Enter your password').fill('incorrect-password');
   await page.getByRole('button',{name:'Log In'}).click();
-  if(attempt<2) await expect(page.getByRole('alert')).toContainText(/Invalid vault passphrase/i);
+  if(attempt<2) await expect(page.getByRole('alert')).toContainText(/Incorrect password/i);
  }
  await expect(page.getByRole('button',{name:/Try again in/})).toBeDisabled();
  await expect(page.getByRole('alert')).toContainText(/Too many incorrect password attempts/i);
