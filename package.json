@@ -13,7 +13,8 @@
     "check": "bun run lint && bun run test && bun run build",
     "android:sync": "bun run build && bunx cap sync android",
     "android:debug": "bun run android:sync && cd android && gradlew.bat assembleDebug",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",

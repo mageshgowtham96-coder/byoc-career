@@ -774,7 +774,7 @@ export const IntakeTab: React.FC = () => {
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-white flex items-center gap-1.5">
                   <FileCode className="w-4 h-4 text-sky-400" />
-                  <span>Manual Paste Fallback</span>
+                  <span>Paste Resume Text</span>
                 </span>
                 {scannedFallbackActive && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">

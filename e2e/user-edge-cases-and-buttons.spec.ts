@@ -8,7 +8,12 @@ const test = base.extend<{ diagnostics: RuntimeDiagnostics }>({
     const diagnostics: RuntimeDiagnostics = { pageErrors: [], consoleErrors: [] };
     page.on('pageerror', error => diagnostics.pageErrors.push(error.stack || error.message));
     page.on('console', message => {
-      if (message.type() === 'error') diagnostics.consoleErrors.push(message.text());
+      if (message.type() !== 'error') return;
+      const text = message.text();
+      // Browser-generated resource failures are expected for the suite's deliberate
+      // 401/429/422 and offline simulations; application console.error stays fatal.
+      if (/^Failed to load resource:.*(?:status of (?:401|403|422|429)|ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED)/i.test(text)) return;
+      diagnostics.consoleErrors.push(text);
     });
     await use(diagnostics);
     expect(diagnostics.pageErrors, 'uncaught page errors').toEqual([]);
@@ -141,7 +146,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByRole('button', { name: 'Find Jobs' }).click();
     const occupation = page.getByPlaceholder('Enter job title');
     await occupation.fill('Fr');
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(page.locator('[role="listbox"] [role="option"]').first()).toBeVisible();
     await page.getByPlaceholder('Any city or Remote').fill('Tr');
     expect(geminiCalls).toBe(0);
 
@@ -167,10 +172,11 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const urlInput = page.getByPlaceholder('Paste job URL to auto-import the full description');
     await urlInput.fill('https://r.jina.ai/http://blocked.example/job/123');
     await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
-    await expect(page.getByText(/Could Not Retrieve Full JD|paste the full JD manually|could not retrieve/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Could not retrieve the full job description automatically. Paste the job details below to continue.')).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole('button', { name: /Add Custom Job Description/i }).first().click();
     const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
+    await expect(form).toBeVisible();
+    await expect(form.getByPlaceholder('https://www.glassdoor.com/job-listing/...')).toHaveValue('https://r.jina.ai/http://blocked.example/job/123');
     const manualText = 'Manually pasted description survives the blocked source request. Required: SQL and test design.';
     await form.getByPlaceholder(/Paste the full JD text/i).fill(manualText);
     await expect(form.getByPlaceholder(/Paste the full JD text/i)).toHaveValue(manualText);
@@ -183,6 +189,15 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByText(/Offline Mode — your saved information is available on this device/i)).toBeVisible({ timeout: 15_000 });
+
+    // Verify the offline notice is present on the actual unlock screen, not only in-app navigation.
+    await page.locator('header').getByRole('button', { name: 'Log Out' }).click();
+    await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
+    await expect(page.getByText('Offline Mode — your saved information is available on this device')).toBeVisible();
+    await page.getByPlaceholder('Enter your password').fill(password);
+    await page.getByRole('button', { name: 'Log In' }).last().click();
+    await expect(page.getByRole('button', { name: 'Find Jobs' })).toBeVisible({ timeout: 30_000 });
+
     for (const tabName of ['Home', 'My Resume', 'Find Jobs', 'My Applications']) {
       await page.getByRole('button', { name: tabName }).first().click();
       await expect(page.locator('main')).toBeVisible();

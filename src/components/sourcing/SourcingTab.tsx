@@ -146,7 +146,11 @@ export const SourcingTab: React.FC = () => {
       const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
       addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
-    }catch(err){addToast({type:'warning',title:'Automatic Import Failed',message:err instanceof Error?err.message:'Please paste the full job description manually.'});setShowAddJobModal(true);setCustomUrl(url);}
+    }catch{
+      addToast({type:'info',title:'Manual Description Needed',message:'Could not retrieve the full job description automatically. Paste the job details below to continue.'});
+      setCustomUrl(url);
+      setShowAddJobModal(true);
+    }
     finally{setIsAutoImporting(false);}
   };
 
