@@ -226,8 +226,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No structured job data</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\\nEnable JavaScript and cookies' }));
     await page.getByRole('button', { name: 'Find Jobs' }).click();
-    await page.getByPlaceholder('Paste job URL to auto-import the full description').fill(url);
-    await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
+    await page.getByPlaceholder('Paste a job link (https://…)').fill(url);
+    await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15000 });
     const manualForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste Job Description Text') });
     await expect(manualForm).toBeVisible();
@@ -240,9 +240,9 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.route(originalUrl, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No JobPosting schema</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: 'Access denied by source site' }));
     await page.getByRole('button', { name: 'Find Jobs' }).click();
-    const urlInput = page.getByPlaceholder('Paste job URL to auto-import the full description');
+    const urlInput = page.getByPlaceholder('Paste a job link (https://…)');
     await urlInput.fill(originalUrl);
-    await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
+    await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15_000 });
 
     const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
