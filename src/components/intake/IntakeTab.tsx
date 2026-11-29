@@ -847,7 +847,7 @@ export const IntakeTab: React.FC = () => {
                 <span>Add Milestone</span>
               </button>
               <button type="button" onClick={()=>void handleMasterResumeExport('docx')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
-                <Download className="w-3.5 h-3.5"/><span>{isExportingMaster?'Preparing…':'{t('Download Master Word (.DOCX)')}'}</span>
+                <Download className="w-3.5 h-3.5"/><span>{isExportingMaster?'Preparing…':t('Download Master Word (.DOCX)')}</span>
               </button>
               <button type="button" onClick={()=>void handleMasterResumeExport('pdf')} disabled={isExportingMaster} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-semibold disabled:opacity-50">
                 <Download className="w-3.5 h-3.5"/><span>{t('Download Master PDF')}</span>
