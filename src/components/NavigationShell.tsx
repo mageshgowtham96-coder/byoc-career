@@ -15,7 +15,7 @@ export const NavigationShell: React.FC = () => {
   {id:'sourcing',label:t('Find Jobs'),icon:Search},
   {id:'tracking',label:t('My Applications'),icon:BriefcaseBusiness}
  ];
- const isActive=(id:ActiveTab)=>activeTab===id||(id==='intake'&&(activeTab==='customization'||activeTab==='vetting'||activeTab==='prepzone'));
+ const isActive=(id:ActiveTab)=>activeTab===id||(id==='intake'&&activeTab==='customization')||(id==='sourcing'&&activeTab==='vetting')||(id==='dashboard'&&activeTab==='prepzone');
  return <>
   <aside aria-label="Main navigation" className="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:sticky md:top-[60px] md:h-[calc(100vh-60px)] md:overflow-y-auto bg-[#0B0F24]/90 border-r border-amber-500/15 p-4">
    <div className="text-[11px] uppercase tracking-[.16em] font-semibold text-amber-300/80 px-2 mb-3">BYOC · Career Journey</div>
