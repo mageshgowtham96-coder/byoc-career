@@ -398,6 +398,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         setCreatedRecoveryPhrase(generatedRecoveryPhrase);
       } else {
         useWizardStore.setState({ isAuthenticated: true, isBiometricLocked: false });
+      writeLoginLockState({ failures: 0, lockUntil: 0 });
+      setLoginLock({ failures: 0, lockUntil: 0 });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Encryption initialization failed';
@@ -520,6 +522,11 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         message: restoredUser.name ? `Welcome back, ${restoredUser.name}.` : 'Welcome back.'
       });
     } catch (err: unknown) {
+      const failures = loginLock.failures + 1;
+      const locked = failures >= MAX_LOGIN_FAILURES;
+      const nextLock: LoginLockState = { failures: locked ? 0 : failures, lockUntil: locked ? Date.now() + LOGIN_LOCK_DURATION_MS : 0 };
+      writeLoginLockState(nextLock);
+      setLoginLock(nextLock);
       setError('Incorrect password. Please try again or use your recovery code.');
     } finally {
       setIsProcessing(false);
@@ -610,6 +617,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       );
 
       writeStoredVaultEnvelope(newEnvelope);
+      writeLoginLockState({ failures: 0, lockUntil: 0 });
+      setLoginLock({ failures: 0, lockUntil: 0 });
 
       const restoredUser = sanitizeUserMetadata({
         id: user?.id || meta.id,
