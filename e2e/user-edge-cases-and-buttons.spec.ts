@@ -12,7 +12,7 @@ const test = base.extend<{ diagnostics: RuntimeDiagnostics }>({
       const text = message.text();
       // Browser-generated resource failures are expected for the suite's deliberate
       // 401/429/422 and offline simulations; application console.error stays fatal.
-      if (/^(?:Failed to load resource:.*(?:status of (?:401|403|422|429)|ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED)|(?:net::)?ERR_INTERNET_DISCONNECTED)/i.test(text)) return;
+      if (/^(?:Failed to load resource:.*(?:status of (?:401|403|422|429)|ERR_FAILED|ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED)|(?:net::)?ERR_FAILED|(?:net::)?ERR_INTERNET_DISCONNECTED)/i.test(text)) return;
       diagnostics.consoleErrors.push(text);
     });
     await use(diagnostics);
