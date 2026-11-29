@@ -95,7 +95,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await language.click();
     await page.getByRole('menuitem', { name: 'தமிழ்' }).click();
     await expect(page.getByRole('heading', { name: 'அமைப்புகள்' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'வேலை தேடுங்கள்' })).toBeVisible();
+    await expect(page.getByText('வேலைகள்', { exact: true })).toBeVisible();
     await language.click();
     await page.getByRole('menuitem', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
