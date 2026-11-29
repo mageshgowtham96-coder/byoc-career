@@ -95,6 +95,7 @@ export interface JobPosting {
   jobDescriptionRaw: string; // Mandatory Raw JD Caching
   url: string;
   source: string;
+  extractionSource?: 'structured-json-ld' | 'reader-markdown' | 'manual';
   skillsRequired: string[];
   fitScore: number | null; // 0 - 100, or null when profile/criteria data is insufficient
   fitStatusText?: string;
