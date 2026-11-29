@@ -40,7 +40,7 @@ export const IndianLanguageProvider: React.FC<{ children: React.ReactNode }> = (
  });
  const setLanguage = (next: IndianLanguage) => { setLanguageState(next); try { localStorage.setItem(STORAGE_KEY,next); } catch { /* storage unavailable */ } };
  const value = useMemo(() => ({ language, setLanguage, t: (label: string) => DICTIONARY[language][label] || EXTRA_DICTIONARY[language][label] || label }), [language]);
- return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+ return React.createElement(LanguageContext.Provider, { value }, children);
 };
 export const useIndianLanguage = (): LanguageContextValue => {
  const value = useContext(LanguageContext);
