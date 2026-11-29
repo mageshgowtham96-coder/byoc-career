@@ -3,6 +3,8 @@ import type { JobPosting, MasterResume } from '../types';
 import {
   GeminiApiError,
   callGeminiChat,
+  compactGeminiInput,
+  clearGeminiResponseCache,
   expandOccupationSearchTermsWithGemini,
   formatGeminiError,
   mergeGeminiResumeProfile,
@@ -73,6 +75,7 @@ const createJob = (): JobPosting => ({
 describe('Gemini service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearGeminiResponseCache();
     generateContent.mockResolvedValue({ text: '{"ok":true}' });
   });
 
@@ -122,6 +125,24 @@ describe('Gemini service', () => {
           responseMimeType: 'application/json'
         }
       });
+    });
+
+    it('compacts whitespace and truncates payloads at the 6,000-character guard', () => {
+      const compact = compactGeminiInput('  one   two\\n\\n\\n three  ');
+      expect(compact).toBe('one two\\n\\n three');
+      const capped = compactGeminiInput('x'.repeat(7000));
+      expect(capped.length).toBeLessThanOrEqual(6000);
+      expect(capped).toContain('Input shortened');
+    });
+
+    it('deduplicates concurrent and repeated identical prompts within the session', async () => {
+      generateContent.mockResolvedValueOnce({ text: '{"cached":true}' });
+      const first = callGeminiChat('system prompt', 'resume and job payload', 'test-key');
+      const concurrent = callGeminiChat('system prompt', 'resume and job payload', 'test-key');
+      await expect(first).resolves.toBe('{"cached":true}');
+      await expect(concurrent).resolves.toBe('{"cached":true}');
+      await expect(callGeminiChat('system prompt', 'resume and job payload', 'test-key')).resolves.toBe('{"cached":true}');
+      expect(generateContent).toHaveBeenCalledTimes(1);
     });
 
     it('rejects an empty Gemini response with a typed error', async () => {
