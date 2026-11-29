@@ -353,7 +353,7 @@ export const IntakeTab: React.FC = () => {
             <span>Master Resume Intake & Structural Builder</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Ingest PDF, DOCX, TXT, or MD files up to 10MB into your client-side vault.
+            Ingest PDF, DOCX, TXT, or MD files up to 10MB on this device.
           </p>
         </div>
 
@@ -777,7 +777,7 @@ export const IntakeTab: React.FC = () => {
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold text-white">{masterResume.contactInfo.name}</h3>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 text-[10px] font-mono font-bold">
-                  Vault Ingested
+                  Resume Saved
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-mono">
                   {completenessScore}% Complete
@@ -878,7 +878,7 @@ export const IntakeTab: React.FC = () => {
                 type="text"
                 value={newSkillInput}
                 onChange={(e) => setNewSkillInput(e.target.value)}
-                placeholder="Add skill (e.g. Docker, GraphQL, Kubernetes)"
+                placeholder="Add a skill"
                 className="flex-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
               />
               <button
@@ -978,7 +978,7 @@ export const IntakeTab: React.FC = () => {
                     type="text"
                     value={newRole}
                     onChange={(e) => setNewRole(e.target.value)}
-                    placeholder="e.g. Senior Frontend Engineer"
+                    placeholder="Job title"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -989,7 +989,7 @@ export const IntakeTab: React.FC = () => {
                     type="text"
                     value={newCompany}
                     onChange={(e) => setNewCompany(e.target.value)}
-                    placeholder="e.g. Cloud Matrix Labs"
+                    placeholder="Company name"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1002,7 +1002,7 @@ export const IntakeTab: React.FC = () => {
                   type="text"
                   value={newDates}
                   onChange={(e) => setNewDates(e.target.value)}
-                  placeholder="e.g. 2021 - Present"
+                  placeholder="Start and end dates"
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -1013,7 +1013,7 @@ export const IntakeTab: React.FC = () => {
                   rows={2}
                   value={newBullet1}
                   onChange={(e) => setNewBullet1(e.target.value)}
-                  placeholder="e.g. Spearheaded micro-frontend migration cutting bundle payload by 35%..."
+                  placeholder="Describe what you did and the result"
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -1024,7 +1024,7 @@ export const IntakeTab: React.FC = () => {
                   rows={2}
                   value={newBullet2}
                   onChange={(e) => setNewBullet2(e.target.value)}
-                  placeholder="e.g. Mentored 4 engineers on automated testing and zero-downtime releases..."
+                  placeholder="Describe another achievement"
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500"
                 />
               </div>
