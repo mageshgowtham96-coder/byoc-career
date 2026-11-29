@@ -557,7 +557,7 @@ export const SettingsTab: React.FC = () => {
         <div className="p-4 rounded-xl bg-[#070B14] border border-slate-800 text-xs text-slate-300 space-y-2.5 leading-relaxed">
           {activeDocSection === 'quickstart' && (
             <>
-              <p className="font-semibold text-white">5-Stage Career Execution Pipeline</p>
+              <p className="font-semibold text-white">Your Job Journey</p>
               <ol className="list-decimal list-inside space-y-1.5 text-slate-400">
                 <li><strong className="text-slate-200">Intake:</strong> Upload your master resume or paste raw text, verify extracted milestones in the Review Gate, and save it on this device.</li>
                 <li><strong className="text-slate-200">Sourcing:</strong> Search saved positions and paste job descriptions from any external board. Portal shortcuts open external websites; BYOC does not fetch job listings from them.</li>
@@ -611,7 +611,7 @@ export const SettingsTab: React.FC = () => {
                   <h3 id="wipe-modal-title" className="text-base font-bold text-white">
                     Wipe Entire BYOC account?
                   </h3>
-                  <p className="text-xs text-rose-300 font-mono">Permanent On-Device Purge</p>
+                  <p className="text-xs text-rose-300 font-mono">Clear Saved Data</p>
                 </div>
               </div>
               <button
