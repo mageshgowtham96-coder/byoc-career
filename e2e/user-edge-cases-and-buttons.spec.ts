@@ -69,12 +69,12 @@ async function saveResumeFromManualPaste(page: Page) {
 
 async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company') {
   await page.getByRole('button', { name: 'Find Jobs' }).click();
-  await page.getByRole('button', { name: /Add Custom Job Description/i }).first().click();
-  const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste the full JD text (About company, Responsibilities, Requirements, Benefits)...') });
-  await dialogForm.getByPlaceholder('Job title').fill(role);
-  await dialogForm.getByPlaceholder('Company name').fill(company);
-  await dialogForm.getByPlaceholder('https://www.glassdoor.com/job-listing/...').fill('https://example.test/jobs/qa');
-  await dialogForm.getByPlaceholder(/Paste the full JD text/i).fill(
+  await page.getByRole('button', { name: 'Add a Job', exact: true }).first().click();
+  const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste Job Description Text') });
+  await dialogForm.getByPlaceholder('Enter job title').fill(role);
+  await dialogForm.getByPlaceholder('Enter company name').fill(company);
+  await dialogForm.getByPlaceholder('Paste a job link (URL)').fill('https://example.test/jobs/qa');
+  await dialogForm.getByPlaceholder('Paste Job Description Text').fill(
     'Responsibilities: test web applications, create automated regression tests, report defects. Requirements: Playwright, TypeScript, SQL, API testing.'
   );
   await dialogForm.getByRole('button', { name: 'Save & Cache Opportunity' }).click();
@@ -91,10 +91,13 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(settingsLink).toHaveAttribute('target', '_blank');
     await expect(settingsLink).toHaveAttribute('rel', /noreferrer/);
 
-    const language = page.getByRole('combobox', { name: 'Language' });
-    await language.selectOption('ta');
-    await expect(language).toHaveValue('ta');
-    await language.selectOption('en');
+    const language = page.getByRole('button', { name: 'Language' });
+    await language.click();
+    await page.getByRole('menuitem', { name: 'தமிழ்' }).click();
+    await expect(page.getByRole('heading', { name: 'அமைப்புகள்' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'வேலை தேடுங்கள்' })).toBeVisible();
+    await language.click();
+    await page.getByRole('menuitem', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     expect(diagnostics.pageErrors).toEqual([]);
   });
@@ -149,10 +152,10 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const occupation = page.getByPlaceholder('Enter job title');
     await occupation.fill('Fr');
     await expect(page.locator('[role="listbox"] [role="option"]').first()).toBeVisible();
-    await page.getByPlaceholder('Any city or Remote').fill('Tr');
+    await page.getByPlaceholder('Enter preferred city').fill('Tr');
     expect(geminiCalls).toBe(0);
     await occupation.fill('');
-    await page.getByPlaceholder('Any city or Remote').fill('');
+    await page.getByPlaceholder('Enter preferred city').fill('');
 
     await addCustomJob(page);
     const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
@@ -201,8 +204,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       };
     }, { expectedUrl: importUrl, html: structuredHtml });
     await page.getByRole('button', { name: 'Find Jobs' }).click();
-    await page.getByPlaceholder('Paste job URL to auto-import the full description').fill(importUrl);
-    await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
+    await page.getByPlaceholder('Paste a job link (https://…)').fill(importUrl);
+    await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as Window & { __byocStructuredResponseServed?: boolean }).__byocStructuredResponseServed === true)).toBe(true);
     await expect(page.getByText('Job Imported Automatically')).toBeVisible({ timeout: 15000 });
     const title = page.locator('h3').filter({ hasText: /^QA Engineer$/ });
@@ -223,12 +226,12 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No structured job data</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\\nEnable JavaScript and cookies' }));
     await page.getByRole('button', { name: 'Find Jobs' }).click();
-    await page.getByPlaceholder('Paste job URL to auto-import the full description').fill(url);
-    await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
+    await page.getByPlaceholder('Paste a job link (https://…)').fill(url);
+    await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15000 });
-    const manualForm = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
+    const manualForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste Job Description Text') });
     await expect(manualForm).toBeVisible();
-    await expect(manualForm.getByPlaceholder('https://www.glassdoor.com/job-listing/...')).toHaveValue(url);
+    await expect(manualForm.getByPlaceholder('Paste a job link (URL)')).toHaveValue(url);
   });
 
   test('blocked job URL shows a calm fallback and the manual job form preserves user-entered text', async ({ page }) => {
@@ -237,17 +240,17 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.route(originalUrl, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No JobPosting schema</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: 'Access denied by source site' }));
     await page.getByRole('button', { name: 'Find Jobs' }).click();
-    const urlInput = page.getByPlaceholder('Paste job URL to auto-import the full description');
+    const urlInput = page.getByPlaceholder('Paste a job link (https://…)');
     await urlInput.fill(originalUrl);
-    await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
+    await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15_000 });
 
-    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste the full JD text/i) });
+    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste Job Description Text/i) });
     await expect(form).toBeVisible();
-    await expect(form.getByPlaceholder('https://www.glassdoor.com/job-listing/...')).toHaveValue(originalUrl);
+    await expect(form.getByPlaceholder('Paste a job link (URL)')).toHaveValue(originalUrl);
     const manualText = 'Manually pasted description survives the blocked source request. Required: SQL and test design.';
-    await form.getByPlaceholder(/Paste the full JD text/i).fill(manualText);
-    await expect(form.getByPlaceholder(/Paste the full JD text/i)).toHaveValue(manualText);
+    await form.getByPlaceholder(/Paste Job Description Text/i).fill(manualText);
+    await expect(form.getByPlaceholder(/Paste Job Description Text/i)).toHaveValue(manualText);
   });
 
   test('offline mode keeps login, main tabs, and backup export usable without reloading', async ({ page, context }) => {

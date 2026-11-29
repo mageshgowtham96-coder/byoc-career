@@ -173,8 +173,13 @@ jobs:
           sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
           def render(svg_text, size):
-              raw = cairosvg.svg2png(bytestring=svg_text.encode("utf-8"), output_width=size, output_height=size)
-              return Image.open(BytesIO(raw)).convert("RGBA")
+              # Render at 512px first, then use a high-quality downsample for each density.
+              source_size = max(512, size)
+              raw = cairosvg.svg2png(bytestring=svg_text.encode("utf-8"), output_width=source_size, output_height=source_size)
+              image = Image.open(BytesIO(raw)).convert("RGBA")
+              if size != source_size:
+                  image = image.resize((size, size), Image.Resampling.LANCZOS)
+              return image
 
           for density, size in sizes.items():
               folder = Path("android/app/src/main/res") / f"mipmap-{density}"

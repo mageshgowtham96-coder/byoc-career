@@ -14,6 +14,8 @@ import {
 } from '../../services/jobSearchService';
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
+
+const citySuggestionCache = new Map<string, string[]>
 import { expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
 import {
   Search,
@@ -106,14 +108,43 @@ export const SourcingTab: React.FC = () => {
   );
 
   const resumeIngested = hasMasterResume();
-  const cityAliases: Record<string,string> = {trichy:'Tiruchirappalli',tiruchirappalli:'Trichy',bangalore:'Bengaluru',bengaluru:'Bangalore',madras:'Chennai',chennai:'Madras',bombay:'Mumbai',mumbai:'Bombay',cochin:'Kochi',kochi:'Cochin'};
-  const normalizeCity = (value:string) => cityAliases[value.trim().toLowerCase()] || value.trim();
   const locationCandidates = React.useMemo(()=>Array.from(new Set([
     ...jobs.map(j=>j.location.split(/[·,]/)[0].trim()),
     masterResume?.contactInfo.location || '',
     ...candidatePreferences.preferredLocations
-  ].filter(Boolean).flatMap(value=>[value,normalizeCity(value)]))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
-  const locationSuggestions = optionalLocation.trim().length>=2 ? locationCandidates.filter(value=>value.toLowerCase().includes(optionalLocation.trim().toLowerCase())||normalizeCity(value).toLowerCase().includes(optionalLocation.trim().toLowerCase())).slice(0,6) : [];
+  ].filter(Boolean))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
+  const [geocodedCitySuggestions, setGeocodedCitySuggestions] = useState<string[]>([]);
+  const locationSuggestions = optionalLocation.trim().length>=2 ? Array.from(new Set([
+    ...locationCandidates.filter(value=>value.toLowerCase().includes(optionalLocation.trim().toLowerCase())),
+    ...geocodedCitySuggestions
+  ])).slice(0,6) : [];
+  React.useEffect(() => {
+    const query = optionalLocation.trim();
+    if (query.length < 2) { setGeocodedCitySuggestions([]); return; }
+    const cacheKey = query.toLowerCase();
+    const cached = citySuggestionCache.get(cacheKey);
+    if (cached) { setGeocodedCitySuggestions(cached); return; }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const url = new URL('https://nominatim.openstreetmap.org/search');
+        url.searchParams.set('format', 'jsonv2');
+        url.searchParams.set('countrycodes', 'in');
+        url.searchParams.set('limit', '6');
+        url.searchParams.set('addressdetails', '1');
+        url.searchParams.set('q', query);
+        const response = await fetch(url.toString(), { signal: controller.signal, headers: { Accept: 'application/json' } });
+        if (!response.ok) return;
+        const data = await response.json() as Array<{ display_name?: string; address?: Record<string, string> }>;
+        const suggestions = Array.from(new Set(data.map(item => item.address?.city || item.address?.town || item.address?.village || item.address?.municipality || item.address?.county || item.display_name?.split(',')[0] || '')));
+        citySuggestionCache.set(cacheKey, suggestions);
+        setGeocodedCitySuggestions(suggestions);
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError')) setGeocodedCitySuggestions([]);
+      }
+    }, 1000);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [optionalLocation]);
 
 
   const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.rawText||'',jobs.map(j=>j.title)),[searchQuery,masterResume?.rawText,jobs]);
@@ -388,10 +419,10 @@ export const SourcingTab: React.FC = () => {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <Briefcase className="w-6 h-6 text-sky-400" />
-            <span>Opportunity Sourcing & Role Upgrade Engine</span>
+            <span>Find Jobs</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Discover roles with autonomous tier upgrade highlighting and raw description caching.
+            Search jobs, save promising roles, and tailor your resume to them.
           </p>
         </div>
 
@@ -400,7 +431,7 @@ export const SourcingTab: React.FC = () => {
           className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer"
         >
           <PlusCircle className="w-4 h-4" />
-          <span>Add Custom Job Description</span>
+          <span>Add a Job</span>
         </button>
       </div>
 
@@ -448,11 +479,11 @@ export const SourcingTab: React.FC = () => {
                 setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
                 setLocationSuggestionsOpen(true);
               }}
-              placeholder={t("Any city or Remote")}
+              placeholder={t("Enter preferred city")}
               autoComplete="off"
               className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
             />
-            {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}</div>}
+            {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
           </div>
         </div>
         <p className="text-[11px] text-slate-400 leading-relaxed">
@@ -618,7 +649,7 @@ export const SourcingTab: React.FC = () => {
         </div>
       </div>
 
-      {/* Search & Workplace Filter Toolbar */}
+      {/* Job Search */}
       <div className="flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -644,7 +675,7 @@ export const SourcingTab: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||searchQuery.trim().length<2} className="px-3 py-2 rounded-xl bg-indigo-600 text-white font-semibold text-xs disabled:opacity-50">{isDiscoveringJobs?'Discovering…':'Discover Jobs (All Fields)'}</button>
+          <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||searchQuery.trim().length<2} className="px-3 py-2 rounded-xl bg-indigo-600 text-white font-semibold text-xs disabled:opacity-50">{isDiscoveringJobs?'Discovering…':'Search Jobs'}</button>
           <div className="flex items-center gap-1.5 p-1 bg-slate-800/80 rounded-xl border border-slate-700/80">
             {(['All', 'Remote', 'Hybrid', 'On-site'] as const).map((type) => (
               <button
@@ -682,8 +713,8 @@ export const SourcingTab: React.FC = () => {
 
       <div className="flex flex-col sm:flex-row gap-2 p-3 rounded-2xl border border-sky-500/30 bg-sky-950/20">
         <Link2 className="w-4 h-4 text-sky-400 mt-2 shrink-0" />
-        <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder="Paste job URL to auto-import the full description" className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-bold disabled:opacity-50">{isAutoImporting?'Reading…':'Paste Job URL to Auto-Import'}</button>
+        <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder="Paste a job link (https://…)" className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-bold disabled:opacity-50">{isAutoImporting?'Reading…':'Import Job'}</button>
       </div>
 
       {/* Local Position Search Feedback */}
@@ -1138,7 +1169,7 @@ export const SourcingTab: React.FC = () => {
         </div>
       )}
 
-      {/* Modal: Add Custom Job Description */}
+      {/* Modal: Add a Job */}
       {showAddJobModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
           <div className="w-full max-w-xl bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl relative text-left my-8">
@@ -1159,7 +1190,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="Job title"
+                    placeholder="Enter job title"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1172,7 +1203,7 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customCompany}
                     onChange={(e) => setCustomCompany(e.target.value)}
-                    placeholder="Company name"
+                    placeholder="Enter company name"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                     required
                   />
@@ -1188,7 +1219,7 @@ export const SourcingTab: React.FC = () => {
                     type="url"
                     value={customUrl}
                     onChange={(e) => setCustomUrl(e.target.value)}
-                    placeholder="https://www.glassdoor.com/job-listing/..."
+                    placeholder="Paste a job link (URL)"
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -1275,7 +1306,7 @@ export const SourcingTab: React.FC = () => {
                   rows={6}
                   value={customRawJD}
                   onChange={(e) => setCustomRawJD(e.target.value)}
-                  placeholder="Paste the full JD text (About company, Responsibilities, Requirements, Benefits)..."
+                  placeholder="Paste Job Description Text"
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500 font-mono"
                   required
                 />

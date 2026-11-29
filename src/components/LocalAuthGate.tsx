@@ -11,8 +11,9 @@ import {
   buildVaultMetaFromUser,
   sanitizeUserMetadata
 } from '../store/useWizardStore';
-import { ChakraLogo } from './ChakraLogo';
-import { useIndianLanguage, INDIAN_LANGUAGES } from '../i18n/indianLanguages';
+import { SudarshanaLogo } from './common/SudarshanaLogo';
+import { LanguageSwitcher } from './common/LanguageSwitcher';
+import { useIndianLanguage } from '../i18n/indianLanguages';
 import {
   KeyRound,
   ShieldCheck,
@@ -78,7 +79,7 @@ function writeLoginLockState(state: LoginLockState): void {
 }
 
 export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { language, setLanguage, t } = useIndianLanguage();
+  const { t } = useIndianLanguage();
   const {
     user,
     isAuthenticated,
@@ -725,9 +726,9 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-gradient-to-br from-amber-500/12 to-orange-500/8 rounded-full blur-3xl pointer-events-none" />
 
       <div className="w-full max-w-md byoc-glass rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 text-center">
-        <div className="flex justify-end mb-3"><label className="sr-only" htmlFor="auth-language">Language</label><select id="auth-language" value={language} onChange={e=>setLanguage(e.target.value as typeof language)} className="bg-[#0F1630] text-slate-200 border border-amber-500/25 rounded-lg px-2 py-1.5 text-xs">{INDIAN_LANGUAGES.map(l=><option key={l.code} value={l.code}>{l.nativeName}</option>)}</select></div>
+        <div className="flex justify-end mb-3"><LanguageSwitcher /></div>
         <div className="flex justify-center mb-4">
-          <ChakraLogo size={64} spin={false} glow={true} />
+          <SudarshanaLogo size={76} />
         </div>
 
         <div className="mb-6">

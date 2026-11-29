@@ -8,11 +8,13 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.getByRole('button',{name:'Log In',exact:true}).first()).toBeVisible();
  await expect(page.getByRole('button',{name:'Create Account',exact:true}).first()).toBeVisible();
 
- const language=page.locator('#auth-language');
+ const language=page.getByRole('button',{name:'Language'});
  await expect(language).toBeVisible();
- await language.selectOption('ta');
+ await language.click();
+ await page.getByRole('menuitem',{name:'தமிழ்'}).click();
  await expect(page.getByText('உங்கள் தொழிலை நீங்களே உருவாக்குங்கள்')).toBeVisible();
- await language.selectOption('en');
+ await language.click();
+ await page.getByRole('menuitem',{name:'English'}).click();
 
  await page.getByPlaceholder('Your full name').fill('E2E Candidate');
  await page.getByPlaceholder('you@domain.com').fill('e2e@example.test');
