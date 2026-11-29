@@ -604,6 +604,9 @@ export function parseRawResumeToStructured(
         flush();
         const parsed = parseHeader(line);
         current = { role: parsed.role, company: parsed.company };
+      } else if (current && !current.company && !isBullet && line.length <= 80 && !/[.!?]$/.test(line) && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
+        // Some resumes place company and title on separate lines.
+        current.company = line;
       } else if (isBullet && current) {
         const text = line.replace(/^[•*\-]+\s*|^\d+[.)]\s*/, '').trim();
         if (text) bullets.push(text);
@@ -616,6 +619,8 @@ export function parseRawResumeToStructured(
     }
     flush();
   }
+
+  if (!detectedHeadline && experiences.length > 0 && experiences[0].role) detectedHeadline = experiences[0].role;
 
   // 5. Education Extraction (strictly parsed, zero fabrication)
   const education: EducationItem[] = [];
@@ -707,6 +712,18 @@ export function parseRawResumeToStructured(
       charCount: charCount || rawText.length,
       lastParsedDate: new Date().toISOString(),
       sourceFileName: fileName
+    }
+  };
+}
+
+/** Fill missing contact details from the signed-in local account without overwriting resume data. */
+export function applyResumeAccountFallback(profile: MasterResume, accountName?: string, accountEmail?: string): MasterResume {
+  return {
+    ...profile,
+    contactInfo: {
+      ...profile.contactInfo,
+      name: profile.contactInfo.name || accountName || '',
+      email: profile.contactInfo.email || accountEmail || ''
     }
   };
 }
