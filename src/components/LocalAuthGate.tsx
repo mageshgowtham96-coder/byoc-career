@@ -520,8 +520,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         message: restoredUser.name ? `Welcome back, ${restoredUser.name}.` : 'Welcome back.'
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Decryption failed';
-      setError(msg);
+      setError('Incorrect password. Please try again or use your recovery code.');
     } finally {
       setIsProcessing(false);
     }
