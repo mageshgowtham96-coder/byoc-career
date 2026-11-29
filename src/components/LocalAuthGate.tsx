@@ -771,7 +771,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
           <>
             {/* Mode Switcher */}
             {!hasExistingBYOC && !needsLegacyEncryptionMigration && (
-              <div className="flex p-1 bg-slate-950 rounded-xl mb-5 border border-slate-800">
+              <div className="flex p-1 bg-slate-950 rounded-xl mb-5 border border-amber-500/20">
                 <button
                   type="button"
                   onClick={() => {
@@ -879,7 +879,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t(step === 'migrate' ? 'Optional — your name' : 'Your full name')}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm focus:outline-none focus:border-amber-400"
                     required={step === 'details'}
                   />
                 </div>
@@ -893,7 +893,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={t(step === 'migrate' ? 'Optional — you@domain.com' : 'you@domain.com')}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm focus:outline-none focus:border-amber-400"
                     required={step === 'details'}
                   />
                 </div>
@@ -908,7 +908,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={passphrase}
                       onChange={(e) => setPassphrase(e.target.value)}
                       placeholder={t("Create a password")}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
                       required
                     />
                     <button
@@ -945,7 +945,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={apiKeyInput}
                       onChange={(e) => setApiKeyInput(e.target.value)}
                       placeholder="AIza... (Can be added later in Settings)"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm font-mono focus:outline-none focus:border-amber-400 pr-10"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm font-mono focus:outline-none focus:border-amber-400 pr-10"
                     />
                     <button
                       type="button"
@@ -1017,7 +1017,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 ) : (
                   <>
                     {user?.biometricEnabled && (
-                      <p className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
+                      <p className="text-[11px] text-slate-400 bg-slate-950/70 border border-amber-500/20 rounded-xl px-3 py-2 flex items-center gap-2">
                         <Fingerprint className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         <span>
                           {t('Screen lock is enabled. Enter your password when reopening BYOC.')}
@@ -1044,7 +1044,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                           value={passphrase}
                           onChange={(e) => setPassphrase(e.target.value)}
                           placeholder={t("Enter your password")}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
                           autoFocus
                           required
                         />
@@ -1095,8 +1095,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         {/* Emergency Recovery Modal */}
         {showRecoveryModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-            <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative text-left">
-              <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
+            <div className="w-full max-w-sm bg-slate-900 border border-amber-500/20 rounded-3xl p-6 shadow-2xl relative text-left">
+              <div className="flex items-center justify-between mb-4 pb-2 border-b border-amber-500/20">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-amber-400" />
                   <h3 className="text-sm font-bold text-white">Account Recovery</h3>
@@ -1120,7 +1120,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     value={recoveryInput}
                     onChange={(e) => setRecoveryInput(e.target.value)}
                     placeholder="Enter your recovery code"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
                     required
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
@@ -1138,7 +1138,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={newPassphraseInput}
                       onChange={(e) => setNewPassphraseInput(e.target.value)}
                       placeholder="Create a new password"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-amber-400 pr-9"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-xs focus:outline-none focus:border-amber-400 pr-9"
                       required
                     />
                     <button
