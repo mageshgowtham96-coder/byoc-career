@@ -1,0 +1,33 @@
+import { test, expect } from '@playwright/test';
+
+test('first-run account creation, language selection, resume navigation, and logout', async ({ page }) => {
+ let geminiCalls=0;
+ await page.route('**/generativelanguage.googleapis.com/**',route=>{geminiCalls++;return route.abort();});
+ await page.goto('/');
+ await expect(page.getByText('BYOC',{exact:true})).toBeVisible();
+
+ const language=page.locator('#auth-language');
+ await expect(language).toBeVisible();
+ await language.selectOption('ta');
+ await expect(page.getByText('உங்கள் தொழிலை நீங்களே உருவாக்குங்கள்')).toBeVisible();
+
+ await page.getByPlaceholder('Your full name').fill('E2E Candidate');
+ await page.getByPlaceholder('you@domain.com').fill('e2e@example.test');
+ await page.getByPlaceholder('Create a password').fill('E2E-test-password-123');
+ await page.getByPlaceholder('Type your password again').fill('E2E-test-password-123');
+ await expect(page.getByRole('link',{name:/Get your free Gemini API Key from Google AI Studio/})).toHaveAttribute('href','https://aistudio.google.com/apikey');
+ await page.getByRole('button',{name:/Create Account/}).click();
+
+ await expect(page.getByText(/Recovery code created|Emergency Recovery Phrase Generated/)).toBeVisible({timeout:30_000});
+ await page.getByRole('button',{name:/I saved my recovery code/}).click();
+ await expect(page.getByRole('navigation',{name:'Mobile navigation'})).toBeVisible({timeout:30_000});
+ await page.getByRole('button',{name:'My Resume'}).click();
+ await expect(page.getByRole('tab',{name:'Master Resume'})).toBeVisible();
+ await expect(page.getByRole('tab',{name:'Tailored for Job'})).toBeVisible();
+ await page.getByRole('button',{name:'Log Out'}).click();
+ await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
+ await page.getByPlaceholder('Enter your password').fill('E2E-test-password-123');
+ await page.getByRole('button',{name:'Log In'}).click();
+ await expect(page.getByRole('button',{name:'Find Jobs'})).toBeVisible({timeout:30_000});
+ expect(geminiCalls).toBe(0);
+});
