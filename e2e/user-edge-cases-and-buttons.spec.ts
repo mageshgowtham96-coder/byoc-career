@@ -74,7 +74,7 @@ async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Cas
   await dialogForm.getByPlaceholder('Enter job title').fill(role);
   await dialogForm.getByPlaceholder('Enter company name').fill(company);
   await dialogForm.getByPlaceholder('Paste a job link (URL)').fill('https://example.test/jobs/qa');
-  await dialogForm.getByPlaceholder('Paste Job Description Text').fill(
+  await dialogForm.getByPlaceholder('Or paste job description text').fill(
     'Responsibilities: test web applications, create automated regression tests, report defects. Requirements: Playwright, TypeScript, SQL, API testing.'
   );
   await dialogForm.getByRole('button', { name: 'Save & Cache Opportunity' }).click();
@@ -229,7 +229,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByPlaceholder('Paste a job link (https://…)').fill(url);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15000 });
-    const manualForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste Job Description Text') });
+    const manualForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
     await expect(manualForm).toBeVisible();
     await expect(manualForm.getByPlaceholder('Paste a job link (URL)')).toHaveValue(url);
   });
@@ -245,12 +245,12 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15_000 });
 
-    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste Job Description Text/i) });
+    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Or paste job description text/i) });
     await expect(form).toBeVisible();
     await expect(form.getByPlaceholder('Paste a job link (URL)')).toHaveValue(originalUrl);
     const manualText = 'Manually pasted description survives the blocked source request. Required: SQL and test design.';
-    await form.getByPlaceholder(/Paste Job Description Text/i).fill(manualText);
-    await expect(form.getByPlaceholder(/Paste Job Description Text/i)).toHaveValue(manualText);
+    await form.getByPlaceholder(/Or paste job description text/i).fill(manualText);
+    await expect(form.getByPlaceholder(/Or paste job description text/i)).toHaveValue(manualText);
   });
 
   test('offline mode keeps login, main tabs, and backup export usable without reloading', async ({ page, context }) => {
