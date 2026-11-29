@@ -4,6 +4,7 @@ import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
   extractResumeFile,
   parseRawResumeToStructured,
+  applyResumeAccountFallback,
   validateExtractedSchema
 } from '../../services/extractionService';
 import { formatGeminiError, parseResumeWithGemini } from '../../services/geminiService';
@@ -133,14 +134,7 @@ export const IntakeTab: React.FC = () => {
   };
 
   const hasSavedResume = hasMasterResume();
-  const withAccountFallback = (profile: MasterResume): MasterResume => ({
-    ...profile,
-    contactInfo: {
-      ...profile.contactInfo,
-      name: profile.contactInfo.name || user?.name || '',
-      email: profile.contactInfo.email || user?.email || ''
-    }
-  });
+
 
   const handleFileDrop = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -161,7 +155,7 @@ export const IntakeTab: React.FC = () => {
           message: result.error || 'No selectable text stream was found. Please paste your resume text below in the manual fallback.'
         });
       } else if (result.parsedProfile) {
-        const profileWithAccount = withAccountFallback(result.parsedProfile);
+        const profileWithAccount = applyResumeAccountFallback(result.parsedProfile, user?.name, user?.email);
         setStagedParsedResume(profileWithAccount);
         setLocalStagedProfile(profileWithAccount);
         setShowReplaceMasterConfirm(false);
@@ -216,7 +210,7 @@ export const IntakeTab: React.FC = () => {
           manualPasteText.length
         );
 
-        const profileWithAccount = withAccountFallback(parsed);
+        const profileWithAccount = applyResumeAccountFallback(parsed, user?.name, user?.email);
         setStagedParsedResume(profileWithAccount);
         setLocalStagedProfile(profileWithAccount);
         setShowReplaceMasterConfirm(false);
