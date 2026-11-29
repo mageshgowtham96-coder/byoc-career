@@ -610,17 +610,11 @@ export const SourcingTab: React.FC = () => {
                   setOptionalLocation('');
                   setCandidatePreferences({ preferredLocations: [] });
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold mr-2 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#0B0F24] border border-amber-500/20 hover:bg-amber-500/10 text-amber-200 text-xs font-semibold mr-2 cursor-pointer"
               >
                 Reset Filters
               </button>
-              <button
-                type="button"
-                onClick={() => setShowAddJobModal(true)}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
-              >
-                Paste Another Job Description
-              </button>
+
             </div>
           )
         ) : (
