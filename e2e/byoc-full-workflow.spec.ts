@@ -19,7 +19,10 @@ test('first-run account creation, language selection, resume navigation, and log
  await page.getByRole('button',{name:/Create Account/}).click();
 
  await expect(page.getByText(/Recovery code created|Emergency Recovery Phrase Generated/)).toBeVisible({timeout:30_000});
- const recoveryCode=await page.getByTestId('recovery-code').innerText();
+ const recoveryCodeLocator=page.getByRole('status',{name:'Recovery code'});
+ await expect(recoveryCodeLocator).toBeVisible({timeout:30_000});
+ const recoveryCode=(await recoveryCodeLocator.textContent())?.trim() ?? '';
+ expect(recoveryCode).toBeTruthy();
  await page.getByRole('button',{name:/I saved my recovery code/}).click();
  await expect(page.locator('button:visible').filter({hasText:'My Resume'}).first()).toBeVisible({timeout:30_000});
  await expect(page.locator('button:visible').filter({hasText:'Find Jobs'}).first()).toBeVisible();
