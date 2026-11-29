@@ -59,7 +59,8 @@ export const IntakeTab: React.FC = () => {
 
   // Clear Master Resume Confirmation State
   const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
-  const [showReplaceMasterConfirm, setShowReplaceMasterConfirm] = useState(false);\n  const [showUploadReplace, setShowUploadReplace] = useState(false);
+  const [showReplaceMasterConfirm, setShowReplaceMasterConfirm] = useState(false);
+  const [showUploadReplace, setShowUploadReplace] = useState(false);
 
   // Half-Built Resume Builder State
   const [showBuilderModal, setShowBuilderModal] = useState(false);
@@ -126,7 +127,8 @@ export const IntakeTab: React.FC = () => {
     return Math.min(100, score);
   };
 
-  const hasSavedResume = hasMasterResume();\n  const completenessScore = calculateCompleteness(masterResume);
+  const hasSavedResume = hasMasterResume();
+  const completenessScore = calculateCompleteness(masterResume);
   const isHalfBuilt = masterResume && completenessScore < 85;
 
   const handleFileDrop = async (files: FileList | null) => {
