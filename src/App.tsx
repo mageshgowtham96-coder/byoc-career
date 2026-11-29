@@ -10,10 +10,10 @@ import { HeaderBar } from './components/HeaderBar';
 import { NavigationShell } from './components/NavigationShell';
 import { ToastContainer } from './components/ToastContainer';
 import { DashboardTab } from './components/dashboard/DashboardTab';
-import { IntakeTab } from './components/intake/IntakeTab';
+import { ResumeHub } from './components/resume/ResumeHub';
 import { SourcingTab } from './components/sourcing/SourcingTab';
 import { VettingTab } from './components/vetting/VettingTab';
-import { CustomizationTab } from './components/customization/CustomizationTab';
+
 import { TrackingTab } from './components/tracking/TrackingTab';
 import { PrepZone } from './pages/PrepZone';
 import { SettingsTab } from './components/settings/SettingsTab';
