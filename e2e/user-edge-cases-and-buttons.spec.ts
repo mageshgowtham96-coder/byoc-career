@@ -69,7 +69,7 @@ async function saveResumeFromManualPaste(page: Page) {
 
 async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company') {
   await page.getByRole('button', { name: 'Find Jobs' }).click();
-  await page.getByRole('button', { name: /Add Custom Job Description/i }).first().click();
+  await page.getByRole('button', { name: /Add a Job/i }).first().click();
   const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste the full JD text (About company, Responsibilities, Requirements, Benefits)...') });
   await dialogForm.getByPlaceholder('Job title').fill(role);
   await dialogForm.getByPlaceholder('Company name').fill(company);
@@ -91,10 +91,12 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(settingsLink).toHaveAttribute('target', '_blank');
     await expect(settingsLink).toHaveAttribute('rel', /noreferrer/);
 
-    const language = page.getByRole('combobox', { name: 'Language' });
-    await language.selectOption('ta');
-    await expect(language).toHaveValue('ta');
-    await language.selectOption('en');
+    const language = page.getByRole('button', { name: 'Language' });
+    await language.click();
+    await page.getByRole('menuitem', { name: 'தமிழ்' }).click();
+    await expect(page.getByText('அமைப்புகள்')).toBeVisible();
+    await language.click();
+    await page.getByRole('menuitem', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     expect(diagnostics.pageErrors).toEqual([]);
   });
