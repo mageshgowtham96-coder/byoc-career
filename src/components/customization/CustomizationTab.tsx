@@ -258,7 +258,7 @@ export const CustomizationTab: React.FC = () => {
         addToast({
           type: 'success',
           title: 'Export Dispatched',
-          message: `Saved ${fileName} and recorded export in your Assisted-Apply kit.`
+          message: `Saved ${fileName} and added it to your application files.`
         });
       }
     } catch (err: unknown) {
@@ -309,7 +309,7 @@ export const CustomizationTab: React.FC = () => {
     // Freeze snapshot and save into applications pipeline
     const app = applyForJob(
       selectedJob.id,
-      `Submitted manually on ${selectedJob.source || 'external portal'} via BYOC Assisted-Apply.`
+      `Recorded your application submitted through ${selectedJob.source || 'the company website'}.`
     );
     if (app) {
       updateApplicationStatus(app.id, 'Applied');
@@ -440,7 +440,7 @@ export const CustomizationTab: React.FC = () => {
                   ? 'Add your master resume in the Intake tab to unlock AI tailoring'
                   : !hasJob
                   ? 'Pick a target position in Sourcing to tailor your kit against'
-                  : 'Generate 3 Sibling Variants'
+                  : 'Create 3 Resume Versions'
               }
               className={`flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-white font-bold text-sm shadow-xl transition active:scale-95 cursor-pointer ${
                 !hasResume || !hasJob
@@ -888,7 +888,7 @@ export const CustomizationTab: React.FC = () => {
               <div>
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-1 flex items-center gap-2">
                   <Download className="w-4 h-4 text-sky-400" />
-                  <span>Step 1 — Prepared Resume Exports &amp; Cover Letter</span>
+                  <span>Step 1 — Download Your Resume and Cover Letter</span>
                 </h4>
                 <p className="text-[11px] text-slate-400">
                   Generates local .PDF, .DOCX, or .TXT files (with mobile Web Share support) for portal upload.
@@ -963,7 +963,7 @@ export const CustomizationTab: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                     <Shield className="w-4 h-4 text-emerald-400" />
-                    <span>Step 2 &amp; 3 — Assisted-Apply Review &amp; Manual Portal Submission</span>
+                    <span>Step 2 &amp; 3 — Review Your Documents and Apply on the Company Website</span>
                   </h4>
                   <p className="text-[11px] text-slate-400 mt-0.5">
                     Open the verified job link yourself, copy your authentic answers, review screening fields, and submit directly on the employer site. BYOC never runs automated logins or submits on your behalf.
@@ -1345,7 +1345,7 @@ export const CustomizationTab: React.FC = () => {
       ) : (
         <div className="p-6 sm:p-8 rounded-3xl bg-slate-800/40 border border-slate-800 text-center space-y-3">
           <p className="text-xs text-slate-400 max-w-lg mx-auto leading-relaxed">
-            No tailored artifact synthesized yet. Click &quot;Generate 3 Sibling Variants&quot; above (with a Gemini key), or prepare an offline baseline kit using only your authentic Master Profile to export documents and launch Assisted-Apply without AI.
+            No resume versions for this job yet. Create three versions using your Gemini key, or prepare a basic version using only your saved resume.
           </p>
           {hasResume && hasJob && (
             <button
