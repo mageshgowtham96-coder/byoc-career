@@ -217,11 +217,11 @@ export const DashboardTab: React.FC = () => {
             <button
               type="button"
               onClick={() => { acknowledgeApplicationCheckIn(followUpApps[0].id,getApplicationCheckInStage(followUpApps[0]) as 7|14); setActiveFollowUpApp(followUpApps[0]); }}
-              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer"
             >
               Generate Follow-Up
             </button>
-            <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Interview')} className="px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Moved to Interview</button>
+            <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Interview')} className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold">Moved to Interview</button>
             <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Rejected',{reason:'Did not progress',notes:''})} className="px-3 py-2 rounded-xl border border-rose-500/40 text-rose-300 text-xs font-semibold">Not Selected</button>
             <button
               type="button"
@@ -253,7 +253,7 @@ export const DashboardTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('sourcing')}
-            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer shrink-0"
           >
             View Roles
           </button>
