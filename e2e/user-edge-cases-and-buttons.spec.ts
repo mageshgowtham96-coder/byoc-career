@@ -1,4 +1,4 @@
-import { test as base, expect, type Page, type BrowserContext } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 
 type RuntimeDiagnostics = { pageErrors: string[]; consoleErrors: string[] };
