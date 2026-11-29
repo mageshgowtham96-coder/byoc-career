@@ -157,7 +157,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const card = jobHeading.locator('xpath=../../..');
     await card.getByRole('button', { name: 'See Details' }).click();
     await expect(card.getByText(/Full Job Description/i)).toBeVisible();
-    await expect(card.getByText(/Playwright/)).toBeVisible();
+    await expect(card.getByText(/Playwright/).first()).toBeVisible();
     await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('href', 'https://example.test/jobs/qa');
     await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('target', '_blank');
     await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('rel', /noreferrer/);
