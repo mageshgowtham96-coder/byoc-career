@@ -24,7 +24,6 @@ import {
   MapPin,
   DollarSign,
   Mail,
-  RefreshCw,
   Inbox,
   AlertTriangle,
   History,
