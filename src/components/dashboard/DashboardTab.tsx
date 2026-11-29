@@ -60,7 +60,7 @@ export const DashboardTab: React.FC = () => {\n  const { t } = useIndianLanguage
         type: searchRes.jobs.length > 0 ? 'success' : 'info',
         title: searchRes.jobs.length > 0 ? 'Stored Positions Checked' : 'No Stored Positions Found',
         message: searchRes.jobs.length > 0
-          ? `${searchRes.jobs.length} saved or imported position(s) match your current workspace filters.`
+          ? `${searchRes.jobs.length} saved or imported position(s) match your preferences.`
           : 'Add a job description in Sourcing to build your local position list.'
       });
     } catch (err: unknown) {
@@ -328,7 +328,7 @@ export const DashboardTab: React.FC = () => {\n  const { t } = useIndianLanguage
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
           >
             <FileKey2 className="w-3.5 h-3.5" />
-            <span>Encrypted Backup</span>
+            <span>Download Backup</span>
           </button>
           <button
             type="button"
