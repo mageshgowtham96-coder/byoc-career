@@ -1258,7 +1258,7 @@ export const CustomizationTab: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition shadow-sm"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Open Original Listing</span>
+                        <span>Verify on Original Site ↗</span>
                       </a>
                     )}
                     <button
