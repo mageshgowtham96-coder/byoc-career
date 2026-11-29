@@ -385,13 +385,7 @@ export const SourcingTab: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setShowAddJobModal(true)}
-          className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold shadow-md shadow-amber-500/20 transition cursor-pointer"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>{t('Add a Job')}</span>
-        </button>
+
       </div>
 
       {/* Unified title + city search at the top */}
@@ -550,11 +544,16 @@ export const SourcingTab: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-2 p-3 rounded-2xl border border-sky-500/30 bg-sky-950/20">
-        <Link2 className="w-4 h-4 text-sky-400 mt-2 shrink-0" />
-        <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder={t("Paste a job link (URL)")} className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[#060812] text-xs font-bold disabled:opacity-50">{isAutoImporting?t('Reading…'):t('Import Job')}</button>
-      </div>
+      <section className="p-3.5 rounded-2xl border border-amber-500/20 bg-[#0F172A] space-y-3">
+        <h3 className="text-sm font-bold text-white">{t('Add a Job')}</h3>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Link2 className="w-4 h-4 text-amber-400 mt-2 shrink-0" />
+          <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder={t('Paste a job link (URL)')} className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+          <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[#060812] text-xs font-bold disabled:opacity-50">{isAutoImporting?t('Reading…'):t('Import Job')}</button>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] text-slate-500"><span className="h-px flex-1 bg-slate-800"/><span>{t('Or paste job description text')}</span><span className="h-px flex-1 bg-slate-800"/></div>
+        <button type="button" onClick={()=>setShowAddJobModal(true)} className="w-full px-3 py-2 rounded-lg border border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10 text-amber-200 text-xs font-semibold">{t('Or paste job description text')}</button>
+      </section>
 
       {/* Local Position Search Feedback */}
       {liveSearchReport && (
