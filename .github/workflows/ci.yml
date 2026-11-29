@@ -98,6 +98,12 @@ jobs:
           test -d dist/standard_fonts
           test -n "$(find dist/assets -maxdepth 1 -name 'pdf.worker*.mjs' -print -quit)"
 
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Browser and mobile E2E tests
+        run: bun run test:e2e
+
   android-apk:
     if: github.event_name != 'pull_request'
     name: Build Android debug APK
