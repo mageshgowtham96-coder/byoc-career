@@ -212,7 +212,7 @@ export const SettingsTab: React.FC = () => {
       setIsWiping(false);
       addToast({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to purge local storage.'
+        message: err instanceof Error ? err.message : 'Could not clear saved information from this device.'
       });
     }
   };
