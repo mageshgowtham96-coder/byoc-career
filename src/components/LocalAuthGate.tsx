@@ -381,7 +381,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   /**
-   * Offline Local Vault Unlock (Strictly AES-256-GCM decryption)
+   * Log in to your account
    */
   const handleUnlockExisting = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -395,7 +395,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     const envelope = readStoredVaultEnvelope();
     if (!envelope) {
       setError(
-        'Encrypted vault envelope is missing on this device. Import an encrypted backup or initialize a new workspace.'
+        'Your saved information is missing. Restore a backup or create a new account.'
       );
       return;
     }
@@ -489,7 +489,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       setPassphrase('');
       addToast({
         type: 'success',
-        title: 'Vault Unlocked (AES-256-GCM)',
+        title: 'Logged In',
         message: restoredUser.name ? `Welcome back, ${restoredUser.name}.` : 'Welcome back.'
       });
     } catch (err: unknown) {
@@ -546,7 +546,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   /**
-   * Account Recovery Flow (Passphrase reset via Recovery Phrase)
+   * Account recovery
    */
   const handleExecuteRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -679,10 +679,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         </div>
 
         <div className="mb-6">
-          <p className="text-[11px] font-mono text-sky-400 tracking-wider uppercase mb-1.5 flex items-center justify-center gap-1.5">
-            <Shield className="w-3.5 h-3.5" />
-            <span>Your information stays on this device</span>
-          </p>
+          
           <h1 className="text-2xl font-bold text-white tracking-tight">
             BYOC
           </h1>
@@ -701,7 +698,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               </h3>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Store this recovery phrase safely. Because BYOC uses zero-server encryption, it is the <strong>only way</strong> to recover your workspace if you forget your Password.
+              Save this recovery code somewhere safe. It is the only way to restore your information if you forget your password.
             </p>
             <div className="p-3 rounded-xl bg-slate-950 border border-indigo-500/30 font-mono text-sm text-center text-sky-300 select-all font-bold tracking-wider">
               {createdRecoveryPhrase}
@@ -878,7 +875,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     <button
                       type="button"
                       onClick={() => setShowPassphrase(!showPassphrase)}
-                      aria-label={showPassphrase ? 'Hide passphrase' : 'Show passphrase'}
+                      aria-label={showPassphrase ? 'Hide password' : 'Show password'}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
                     >
                       {showPassphrase ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1014,7 +1011,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       <p className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
                         <Fingerprint className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                         <span>
-                          Session biometrics enabled. Cold start requires Password to unwrap AES-256-GCM key.
+                          Screen lock is enabled. Enter your password when reopening BYOC.
                         </span>
                       </p>
                     )}
@@ -1045,7 +1042,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                         <button
                           type="button"
                           onClick={() => setShowPassphrase(!showPassphrase)}
-                          aria-label={showPassphrase ? 'Hide passphrase' : 'Show passphrase'}
+                          aria-label={showPassphrase ? 'Hide password' : 'Show password'}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
                         >
                           {showPassphrase ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1132,7 +1129,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     <button
                       type="button"
                       onClick={() => setShowNewPassphrase(!showNewPassphrase)}
-                      aria-label={showNewPassphrase ? 'Hide new passphrase' : 'Show new passphrase'}
+                      aria-label={showNewPassphrase ? 'Hide new password' : 'Show new password'}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
                     >
                       {showNewPassphrase ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
