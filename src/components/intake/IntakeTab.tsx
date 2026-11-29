@@ -782,9 +782,6 @@ export const IntakeTab: React.FC = () => {
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 text-[10px] font-mono font-bold">
                   Resume Saved
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-mono">
-                  {completenessScore}% Complete
-                </span>
               </div>
               <p className="text-xs text-sky-400 font-medium mt-0.5">{masterResume.headline}</p>
               <div className="text-xs text-slate-400 mt-1 flex flex-wrap gap-x-3 gap-y-1">
