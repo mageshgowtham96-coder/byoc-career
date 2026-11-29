@@ -42,8 +42,6 @@ export const TrackingTab: React.FC = () => {
     updateApplicationNotes,
     deleteApplication,
     addInterviewStage,
-    runEmailSync,
-    isEmailSyncing,
     lastEmailSyncDate,
     generateFollowUpEmailContent,
     acknowledgeApplicationCheckIn,
