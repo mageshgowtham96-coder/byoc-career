@@ -170,6 +170,10 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { if (loginLock.lockUntil && loginLock.lockUntil <= clockNow) { const cleared = { failures: 0, lockUntil: 0 }; writeLoginLockState(cleared); setLoginLock(cleared); } }, [loginLock.lockUntil, clockNow]);
 
+  useEffect(() => {
+    if (!isAuthenticated && readStoredVaultEnvelope()) setStep('unlock');
+  }, [isAuthenticated, envelopeVersion]);
+
   const backupImportRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
