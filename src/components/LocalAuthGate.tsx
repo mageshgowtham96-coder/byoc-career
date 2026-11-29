@@ -799,7 +799,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       : 'text-slate-400 hover:text-amber-300'
                   }`}
                 >
-                  Create Account
+                  {t('Create Account')}
                 </button>
               </div>
             )}
