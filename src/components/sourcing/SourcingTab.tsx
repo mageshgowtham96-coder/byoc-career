@@ -40,6 +40,9 @@ import {
 export const SourcingTab: React.FC = () => {
   const {
     jobs,
+    applications,
+    applyForJob,
+    updateApplicationStatus,
     setJobs,
     selectedJobId,
     setSelectedJobId,
@@ -78,6 +81,7 @@ export const SourcingTab: React.FC = () => {
   const [shortcutUrl, setShortcutUrl] = useState('');
   const [editingUrlJobId, setEditingUrlJobId] = useState<string | null>(null);
   const [inlineUrlDraft, setInlineUrlDraft] = useState('');
+  const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
 
   // Rejection collision alert modal state
   const [collisionRecord, setCollisionRecord] = useState<{ job: JobPosting; pastApp: ApplicationRecord } | null>(null);
@@ -742,6 +746,9 @@ export const SourcingTab: React.FC = () => {
             const isSelected = selectedJobId === job.id;
             const isUpgrade = Boolean(job.isRoleUpgrade);
             const isPreviouslyTracked = isJobPreviouslyTracked(job.company, job.title);
+            const trackedRecord = applications.find(app => app.company.trim().toLowerCase() === job.company.trim().toLowerCase() && app.role.trim().toLowerCase() === job.title.trim().toLowerCase());
+            const isNotSelected = trackedRecord?.status === 'Rejected';
+            const historyBadge = trackedRecord ? (isNotSelected ? 'Not Selected · Applied ' + new Date(trackedRecord.appliedDate).toLocaleDateString() : 'Previously Applied · ' + new Date(trackedRecord.appliedDate).toLocaleDateString()) : 'Previously Applied';
             const matchWarning = getMatchWarningMessage(job);
 
             return (
@@ -749,7 +756,7 @@ export const SourcingTab: React.FC = () => {
                 key={job.id}
                 className={`p-5 rounded-3xl border transition-all relative overflow-hidden ${
                   isPreviouslyTracked
-                    ? 'border-purple-500/40 bg-slate-800/50 opacity-90'
+                    ? 'border-slate-700/50 bg-slate-900/40 opacity-55 grayscale-[.15]'
                     : isUpgrade
                     ? 'border-indigo-500/80 bg-gradient-to-br from-slate-800 via-slate-800/90 to-indigo-950/30 shadow-xl shadow-indigo-950/40'
                     : isSelected
@@ -781,7 +788,7 @@ export const SourcingTab: React.FC = () => {
                       {isPreviouslyTracked && (
                         <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
                           <BookmarkCheck className="w-3 h-3 text-purple-400" />
-                          <span>Previously Tracked</span>
+                          <span>{historyBadge}</span>
                         </span>
                       )}
 
@@ -820,37 +827,22 @@ export const SourcingTab: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Honest Fit Score Badge */}
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1">
-                    {resumeIngested && job.fitScore !== null ? (
-                      <>
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-black text-white font-mono">{job.fitScore}%</span>
-                          <span className="text-[10px] uppercase font-bold text-emerald-400">Match</span>
-                        </div>
-                        <div className="w-24 h-1.5 rounded-full bg-slate-700 overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-sky-400 to-indigo-500"
-                            style={{ width: `${job.fitScore}%` }}
-                          />
-                        </div>
-                        <span className="text-[9px] text-slate-400 font-mono">
-                          {job.matchedKeywords.length}/{job.skillsRequired.length} Verified
-                        </span>
-                      </>
-                    ) : (
-                      <div className="text-right">
-                        <span className="px-2 py-1 rounded-lg bg-slate-700/60 border border-slate-600/50 text-[10px] font-mono text-amber-300 block">
-                          {job.fitStatusText || 'Insufficient profile data'}
-                        </span>
-                        <span className="text-[9px] text-slate-500 mt-0.5 block">
-                          {!resumeIngested ? 'Upload resume in Intake' : 'No job skill criteria specified'}
-                        </span>
-                      </div>
-                    )}
+                  {/* Prototype percentage ring */}
+                  <div className="flex shrink-0 items-center justify-center">
+                    {resumeIngested && job.fitScore !== null ? (() => {
+                      const score=job.fitScore;
+                      const color=score>=70?'#10B981':'#F59E0B';
+                      const circumference=144.51;
+                      return <div className="relative w-[58px] h-[58px]">
+                        <svg viewBox="0 0 58 58" className="w-full h-full -rotate-90">
+                          <circle cx="29" cy="29" r="23" fill="none" stroke="rgba(203,213,225,.15)" strokeWidth="5"/>
+                          <circle cx="29" cy="29" r="23" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference*(1-score/100)}/>
+                        </svg>
+                        <span className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums" style={{color}}>{score}%</span>
+                      </div>;
+                    })() : <div className="text-right text-xs text-amber-300 max-w-28">{job.fitStatusText || 'Score not available yet'}</div>}
                   </div>
                 </div>
-
                 {matchWarning && (
                   <div
                     role="status"
