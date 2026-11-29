@@ -13,10 +13,9 @@ import {
   type JobSearchResult
 } from '../../services/jobSearchService';
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
-import { getOccupationSuggestions } from '../../services/roleSuggestions';
+import { getOccupationSuggestions, expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
 
-const citySuggestionCache = new Map<string, string[]>
-import { expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
+const citySuggestionCache = new Map<string, string[]>();
 import {
   Search,
   MapPin,
@@ -65,7 +64,7 @@ export const SourcingTab: React.FC = () => {
   } = useWizardStore();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [workplaceFilter, setWorkplaceFilter] = useState<'All' | 'Remote' | 'Hybrid' | 'On-site'>('All');
+  const workplaceFilter: 'All' | 'Remote' | 'Hybrid' | 'On-site' = 'All';
   const [portalFilter, setPortalFilter] = useState<JobSourcePortal>('All');
   const [optionalLocation, setOptionalLocation] = useState(
     candidatePreferences?.preferredLocations?.[0] || ''
@@ -621,17 +620,6 @@ export const SourcingTab: React.FC = () => {
                     )}
                     <ExternalLink className="w-3 h-3 text-sky-400" />
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomSource(shortcut.name);
-                      setShowAddJobModal(true);
-                    }}
-                    title={`Paste job listing from ${shortcut.name}`}
-                    className="ml-1 px-1.5 py-0.5 rounded-md bg-slate-900 hover:bg-indigo-600/30 text-[10px] text-indigo-300 font-mono transition cursor-pointer"
-                  >
-                    +Paste
-                  </button>
                   {!shortcut.isBuiltIn && (
                     <button
                       type="button"
@@ -675,46 +663,13 @@ export const SourcingTab: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||searchQuery.trim().length<2} className="px-3 py-2 rounded-xl bg-indigo-600 text-white font-semibold text-xs disabled:opacity-50">{isDiscoveringJobs?'Discovering…':'Search Jobs'}</button>
-          <div className="flex items-center gap-1.5 p-1 bg-slate-800/80 rounded-xl border border-slate-700/80">
-            {(['All', 'Remote', 'Hybrid', 'On-site'] as const).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setWorkplaceFilter(type)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                  workplaceFilter === type
-                    ? 'bg-indigo-600 text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void handleRunLiveSearch()}
-            disabled={isSearchingLive}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSearchingLive ? 'animate-spin' : ''}`} />
-            <span>{isSearchingLive ? 'Searching stored positions...' : 'Search Stored Positions'}</span>
-          </button>
         </div>
       </div>
-
-      <p className="-mt-1 text-[11px] text-slate-400">
-        {workplaceFilter === 'All'
-          ? 'All shows saved and imported roles of any workplace type.'
-          : `${workplaceFilter} filters saved and imported positions only.`}
-      </p>
 
       <div className="flex flex-col sm:flex-row gap-2 p-3 rounded-2xl border border-sky-500/30 bg-sky-950/20">
         <Link2 className="w-4 h-4 text-sky-400 mt-2 shrink-0" />
         <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder="Paste a job link (https://…)" className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-bold disabled:opacity-50">{isAutoImporting?'Reading…':'Import Job'}</button>
+        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[#060812] text-xs font-bold disabled:opacity-50">{isAutoImporting?'Reading…':'Import Job'}</button>
       </div>
 
       {/* Local Position Search Feedback */}
@@ -1307,7 +1262,7 @@ export const SourcingTab: React.FC = () => {
                   value={customRawJD}
                   onChange={(e) => setCustomRawJD(e.target.value)}
                   placeholder="Paste Job Description Text"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500 font-mono"
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-amber-500 font-mono"
                   required
                 />
               </div>
@@ -1322,7 +1277,7 @@ export const SourcingTab: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold shadow-md shadow-amber-500/20"
                 >
                   Save & Cache Opportunity
                 </button>
