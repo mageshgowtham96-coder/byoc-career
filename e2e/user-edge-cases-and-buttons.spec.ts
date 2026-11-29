@@ -172,29 +172,37 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await register(page);
     const description = ('Responsibilities include testing applications, writing clear test cases, collaborating with engineers, documenting defects and improving release quality. ').repeat(5);
     expect(description.length).toBeGreaterThan(220);
+    const importUrl = 'https://schema.example.test/jobs/qa';
+    const structuredHtml = `<html><script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'JobPosting',
+      title: 'QA Engineer',
+      hiringOrganization: { name: 'Schema Company' },
+      jobLocation: { address: { addressLocality: 'Chennai', addressRegion: 'Tamil Nadu', addressCountry: 'IN' } },
+      description: '<p>' + description + '</p><ul><li>Playwright testing</li></ul>'
+    })}</script></html>`;
     let structuredResponseServed = false;
-    // Match the request by path so URL normalization/query-string changes do
-    // not silently bypass the fixture and fall through to the live reader.
-    await page.route('**/jobs/qa', async route => {
-      structuredResponseServed = true;
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/html; charset=utf-8',
-        headers: { 'access-control-allow-origin': '*' },
-        body: `<html><script type="application/ld+json">${JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'JobPosting',
-          title: 'QA Engineer',
-          hiringOrganization: { name: 'Schema Company' },
-          jobLocation: { address: { addressLocality: 'Chennai', addressRegion: 'Tamil Nadu', addressCountry: 'IN' } },
-          description: '<p>' + description + '</p><ul><li>Playwright testing</li></ul>'
-        })}</script></html>`
-      });
-    });
+    // importJobFromUrl calls window.fetch(importUrl) directly. Stub that exact
+    // browser fetch so this test exercises JSON-LD parsing without depending
+    // on DNS, browser CORS policy, or Playwright's network interception layer.
+    await page.addInitScript(({ expectedUrl, html }) => {
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+        const requestedUrl = input instanceof Request ? input.url : String(input);
+        if (requestedUrl === expectedUrl) {
+          (window as Window & { __byocStructuredResponseServed?: boolean }).__byocStructuredResponseServed = true;
+          return new Response(html, {
+            status: 200,
+            headers: { 'content-type': 'text/html; charset=utf-8', 'access-control-allow-origin': '*' }
+          });
+        }
+        return nativeFetch(input, init);
+      };
+    }, { expectedUrl: importUrl, html: structuredHtml });
     await page.getByRole('button', { name: 'Find Jobs' }).click();
-    await page.getByPlaceholder('Paste job URL to auto-import the full description').fill('https://schema.example.test/jobs/qa');
+    await page.getByPlaceholder('Paste job URL to auto-import the full description').fill(importUrl);
     await page.getByRole('button', { name: 'Paste Job URL to Auto-Import' }).click();
-    await expect.poll(() => structuredResponseServed).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as Window & { __byocStructuredResponseServed?: boolean }).__byocStructuredResponseServed === true)).toBe(true);
     await expect(page.getByText('Job Imported Automatically')).toBeVisible({ timeout: 15000 });
     const title = page.locator('h3').filter({ hasText: /^QA Engineer$/ });
     await expect(title).toBeVisible({ timeout: 15000 });
