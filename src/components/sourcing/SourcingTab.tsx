@@ -14,6 +14,8 @@ import {
 } from '../../services/jobSearchService';
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
+
+const citySuggestionCache = new Map<string, string[]>();
 import { expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
 import {
   Search,
@@ -106,14 +108,43 @@ export const SourcingTab: React.FC = () => {
   );
 
   const resumeIngested = hasMasterResume();
-  const cityAliases: Record<string,string> = {trichy:'Tiruchirappalli',tiruchirappalli:'Trichy',bangalore:'Bengaluru',bengaluru:'Bangalore',madras:'Chennai',chennai:'Madras',bombay:'Mumbai',mumbai:'Bombay',cochin:'Kochi',kochi:'Cochin'};
-  const normalizeCity = (value:string) => cityAliases[value.trim().toLowerCase()] || value.trim();
   const locationCandidates = React.useMemo(()=>Array.from(new Set([
     ...jobs.map(j=>j.location.split(/[·,]/)[0].trim()),
     masterResume?.contactInfo.location || '',
     ...candidatePreferences.preferredLocations
-  ].filter(Boolean).flatMap(value=>[value,normalizeCity(value)]))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
-  const locationSuggestions = optionalLocation.trim().length>=2 ? locationCandidates.filter(value=>value.toLowerCase().includes(optionalLocation.trim().toLowerCase())||normalizeCity(value).toLowerCase().includes(optionalLocation.trim().toLowerCase())).slice(0,6) : [];
+  ].filter(Boolean))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
+  const [geocodedCitySuggestions, setGeocodedCitySuggestions] = useState<string[]>([]);
+  const locationSuggestions = optionalLocation.trim().length>=2 ? Array.from(new Set([
+    ...locationCandidates.filter(value=>value.toLowerCase().includes(optionalLocation.trim().toLowerCase())),
+    ...geocodedCitySuggestions
+  ])).slice(0,6) : [];
+  React.useEffect(() => {
+    const query = optionalLocation.trim();
+    if (query.length < 2) { setGeocodedCitySuggestions([]); return; }
+    const cacheKey = query.toLowerCase();
+    const cached = citySuggestionCache.get(cacheKey);
+    if (cached) { setGeocodedCitySuggestions(cached); return; }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const url = new URL('https://nominatim.openstreetmap.org/search');
+        url.searchParams.set('format', 'jsonv2');
+        url.searchParams.set('countrycodes', 'in');
+        url.searchParams.set('limit', '6');
+        url.searchParams.set('addressdetails', '1');
+        url.searchParams.set('q', query);
+        const response = await fetch(url.toString(), { signal: controller.signal, headers: { Accept: 'application/json' } });
+        if (!response.ok) return;
+        const data = await response.json() as Array<{ display_name?: string; address?: Record<string, string> }>;
+        const suggestions = Array.from(new Set(data.map(item => item.address?.city || item.address?.town || item.address?.village || item.address?.municipality || item.address?.county || item.display_name?.split(',')[0] || '').filter(Boolean)));
+        citySuggestionCache.set(cacheKey, suggestions);
+        setGeocodedCitySuggestions(suggestions);
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError')) setGeocodedCitySuggestions([]);
+      }
+    }, 1000);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [optionalLocation]);
 
 
   const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.rawText||'',jobs.map(j=>j.title)),[searchQuery,masterResume?.rawText,jobs]);
