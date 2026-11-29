@@ -491,7 +491,7 @@ export const SourcingTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowAddShortcutForm(!showAddShortcutForm)}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shrink-0"
+              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>{showAddShortcutForm ? 'Close' : 'Add Portal Shortcut'}</span>
@@ -944,7 +944,8 @@ export const SourcingTab: React.FC = () => {
                   )}
 
                   <button
-                    onClick={() => {
+                    onClick={() =>
+                    disabled={isPreviouslyTracked} {
                       setSelectedJobId(job.id);
                       setActiveTab('vetting');
                     }}
