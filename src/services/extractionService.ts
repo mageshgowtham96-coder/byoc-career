@@ -518,7 +518,29 @@ export function parseRawResumeToStructured(
     'Research', 'Healthcare', 'Education', 'Administration', 'Technical Support'
   ];
   commonDomains.forEach((domain) => {
-    if (new RegExp(domain.replace(/[.+]/g, '\\  commonSoft.forEach((soft) => {'), 'i').test(rawText) && !domains.includes(domain)) {
+    if (rawText.toLowerCase().includes(domain.toLowerCase()) && !domains.includes(domain)) {
+      domains.push(domain);
+    }
+  });
+
+  // Pull explicit skills lists from common resume section heading variants.
+  const skillHeading = /^(skills|core competencies|key competencies|areas of expertise|domain expertise|functional skills|technical skills|tools & technologies|tools and technologies|competencies)$/i;
+  const sectionEnd = /^(experience|work experience|employment|education|projects|certifications|summary|professional summary|profile|awards|publications)$/i;
+  const skillHeadingIndex = lines.findIndex((line) => skillHeading.test(line.replace(/[:：]$/, '').trim()));
+  if (skillHeadingIndex >= 0) {
+    for (let index = skillHeadingIndex + 1; index < Math.min(lines.length, skillHeadingIndex + 12); index += 1) {
+      const line = lines[index];
+      if (sectionEnd.test(line.replace(/[:：]$/, '').trim())) break;
+      const tokens = line.replace(/^[•*\-]+\s*/, '').split(/[|,;•]/).map((token) => token.trim()).filter((token) => token.length >= 2 && token.length <= 60);
+      for (const token of tokens) {
+        if (!technicalSkills.includes(token) && !tools.includes(token) && !softSkills.includes(token) && !domains.includes(token)) {
+          technicalSkills.push(token);
+        }
+      }
+    }
+  }
+
+  commonSoft.forEach((soft) => {'), 'i').test(rawText) && !domains.includes(domain)) {
       domains.push(domain);
     }
   });
