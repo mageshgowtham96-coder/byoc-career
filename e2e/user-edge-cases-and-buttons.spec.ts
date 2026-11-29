@@ -195,7 +195,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     expect(download.suggestedFilename()).toMatch(/BYOC_Backup_.*\.json/);
     await context.setOffline(false);
 
-    await page.getByRole('button', { name: 'Log Out' }).click();
+    await page.locator('header').getByRole('button', { name: 'Log Out' }).click();
     await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
     await page.getByPlaceholder('Enter your password').fill(password);
     await page.getByRole('button', { name: 'Log In' }).last().click();
