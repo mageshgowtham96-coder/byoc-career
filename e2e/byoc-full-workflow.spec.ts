@@ -19,6 +19,7 @@ test('first-run account creation, language selection, resume navigation, and log
  await page.getByRole('button',{name:/Create Account/}).click();
 
  await expect(page.getByText(/Recovery code created|Emergency Recovery Phrase Generated/)).toBeVisible({timeout:30_000});
+ const recoveryCode=await page.getByTestId('recovery-code').innerText();
  await page.getByRole('button',{name:/I saved my recovery code/}).click();
  await expect(page.locator('button:visible').filter({hasText:'My Resume'}).first()).toBeVisible({timeout:30_000});
  await expect(page.locator('button:visible').filter({hasText:'Find Jobs'}).first()).toBeVisible();
@@ -31,7 +32,6 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.getByText(/uploaded file is empty \(0 bytes\)/i)).toBeVisible({timeout:10_000});
  await resumeUpload.setInputFiles({name:'oversized.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(10*1024*1024+1)});
  await expect(page.getByText(/File size exceeds the 10MB limit/i)).toBeVisible({timeout:10_000});
- const recoveryCode=await page.getByTestId('recovery-code').innerText();
  await page.getByRole('button',{name:'Log Out'}).click();
  await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
  for(let attempt=0;attempt<3;attempt++){
