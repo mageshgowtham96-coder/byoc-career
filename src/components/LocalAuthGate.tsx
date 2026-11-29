@@ -522,12 +522,17 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         message: restoredUser.name ? `Welcome back, ${restoredUser.name}.` : 'Welcome back.'
       });
     } catch (err: unknown) {
-      const failures = loginLock.failures + 1;
-      const locked = failures >= MAX_LOGIN_FAILURES;
-      const nextLock: LoginLockState = { failures: locked ? 0 : failures, lockUntil: locked ? Date.now() + LOGIN_LOCK_DURATION_MS : 0 };
-      writeLoginLockState(nextLock);
-      setLoginLock(nextLock);
-      setError('Incorrect password. Please try again or use your recovery code.');
+      const msg = err instanceof Error ? err.message : '';
+      if (/invalid vault passphrase/i.test(msg)) {
+        const failures = loginLock.failures + 1;
+        const locked = failures >= MAX_LOGIN_FAILURES;
+        const nextLock: LoginLockState = { failures: locked ? 0 : failures, lockUntil: locked ? Date.now() + LOGIN_LOCK_DURATION_MS : 0 };
+        writeLoginLockState(nextLock);
+        setLoginLock(nextLock);
+        setError(locked ? 'Too many incorrect password attempts. Wait 60 seconds or use your recovery code.' : 'Incorrect password. Please try again.');
+      } else {
+        setError('Could not restore your saved information. Please try again or restore a backup.');
+      }
     } finally {
       setIsProcessing(false);
     }
