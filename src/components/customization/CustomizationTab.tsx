@@ -377,7 +377,7 @@ export const CustomizationTab: React.FC = () => {
           </div>
           <button
             onClick={() => setActiveTab('intake')}
-            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer shrink-0"
           >
             Go to Intake
           </button>
@@ -399,7 +399,7 @@ export const CustomizationTab: React.FC = () => {
           </div>
           <button
             onClick={() => setActiveTab('sourcing')}
-            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer shrink-0"
           >
             Select Job in Sourcing
           </button>
@@ -1255,7 +1255,7 @@ export const CustomizationTab: React.FC = () => {
                         href={validListingUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition shadow-sm"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>Verify on Original Site ↗</span>
