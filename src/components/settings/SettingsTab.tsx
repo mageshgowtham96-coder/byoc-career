@@ -23,7 +23,6 @@ import {
   Eye,
   EyeOff,
   Cpu,
-  Fingerprint,
   Mail,
   RefreshCw,
   Database,
@@ -39,7 +38,6 @@ export const SettingsTab: React.FC = () => {
     setGeminiApiKey,
     setIsLiveApiMode,
     user,
-    toggleBiometricEnrollment,
     emailInteractions,
     runEmailSync,
     isEmailSyncing,
@@ -327,75 +325,6 @@ export const SettingsTab: React.FC = () => {
             Gemini helps organize your resume, review jobs, tailor your resume, and prepare for interviews. Requests go directly from this device to Google. Your key is protected on this device.
           </span>
           <span className="text-emerald-400 font-mono text-[11px] shrink-0">Direct connection</span>
-        </div>
-      </section>
-
-      {/* Hardware Biometric Security Shield */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
-              <Fingerprint className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-white">In-Session Hardware Screen Shield</h3>
-              <p className="text-xs text-slate-400">
-                WebAuthn / Touch ID / Biometrics protect active unlocked sessions
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`text-xs font-mono font-semibold ${
-              user?.biometricEnabled ? 'text-emerald-400' : 'text-slate-400'
-            }`}
-          >
-            {user?.biometricEnabled ? 'Shield Enrolled' : 'Disabled'}
-          </span>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-800">
-          <div>
-            <span className="text-xs font-bold text-white block">Session Hardware Lock</span>
-            <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-              Adds a quick screen lock while BYOC is open. When you return, enter your password to access your saved information.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={async () => {
-              if (!user?.biometricEnabled) {
-                try {
-                  const { registerWebAuthnCredential } = await import('../../utils/webauthn');
-                  const reg = await registerWebAuthnCredential(user?.name || 'BYOC User', user?.email || 'user@byoc.app');
-                  if (reg.success && reg.credentialId) {
-                    toggleBiometricEnrollment(true, reg.credentialId);
-                  } else {
-                    addToast({
-                      type: 'warning',
-                      title: 'Biometric Enrollment Unsuccessful',
-                      message: reg.error || 'Hardware authentication cancelled or unsupported on this platform.'
-                    });
-                  }
-                } catch (e: unknown) {
-                  addToast({
-                    type: 'error',
-                    message: e instanceof Error ? e.message : 'Biometric registration failed'
-                  });
-                }
-              } else {
-                toggleBiometricEnrollment(false);
-              }
-            }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto ${
-              user?.biometricEnabled
-                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                : 'bg-indigo-600 hover:bg-indigo-500 text-white'
-            }`}
-          >
-            {user?.biometricEnabled ? 'Disable Shield' : 'Enroll Biometrics'}
-          </button>
         </div>
       </section>
 
