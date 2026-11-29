@@ -113,7 +113,7 @@ export const IntakeTab: React.FC = () => {
     // 4. Dynamically trigger prominent real-time visual success toast
     addToast({
       type: 'success',
-      title: 'Master Resume State Cleanly Purged',
+      title: 'Resume Cleared',
       message: 'All resume profile arrays, extraction metadata, and cached drafting collections reset to baseline.',
       duration: 5000
     });
@@ -387,7 +387,7 @@ export const IntakeTab: React.FC = () => {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <FileText className="w-6 h-6 text-sky-400" />
-            <span>Master Resume Intake & Structural Builder</span>
+            <span>My Resume</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
             Ingest PDF, DOCX, TXT, or MD files up to 10MB on this device.
@@ -944,7 +944,7 @@ export const IntakeTab: React.FC = () => {
             <FileText className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-white">Master Resume Baseline Purged / Unassigned</h4>
+            <h4 className="text-sm font-bold text-white">No Saved Resume</h4>
             <p className="text-xs text-slate-400 max-w-md mx-auto mt-1 leading-relaxed">
               Your candidate profile is currently cleared. Drop your resume file in the upload zone above, or paste raw text in the manual fallback slab to begin.
             </p>
@@ -973,7 +973,7 @@ export const IntakeTab: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Purge Master Resume State?
+                  Clear your saved resume?
                 </h3>
                 <p className="text-xs text-rose-300/80 font-mono">
                   Hard Structural Reset
@@ -982,7 +982,7 @@ export const IntakeTab: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-300 mb-5 leading-relaxed">
-              This action executes a complete structural purge of your active Master Resume, wiping all parsed skills, milestones, extraction provenance trackers, and active drafting kits from local memory and device storage. Previously submitted application snapshots in Tracking remain safely preserved.
+              This removes your saved resume and the details used to prepare applications. Your previously recorded applications will stay saved.
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-700/80">
@@ -999,7 +999,7 @@ export const IntakeTab: React.FC = () => {
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/30 transition cursor-pointer flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Purge Master Resume</span>
+                <span>Clear Resume</span>
               </button>
             </div>
           </div>
