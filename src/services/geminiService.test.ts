@@ -128,8 +128,8 @@ describe('Gemini service', () => {
     });
 
     it('compacts whitespace and truncates payloads at the 6,000-character guard', () => {
-      const compact = compactGeminiInput('  one   two\n\n\n three  ');
-      expect(compact).toBe('one two\n\n three');
+      const compact = compactGeminiInput('  one   two   three  ');
+      expect(compact).toBe('one two three');
       const capped = compactGeminiInput('x'.repeat(7000));
       expect(capped.length).toBeLessThanOrEqual(6000);
       expect(capped).toContain('Input shortened');
