@@ -95,12 +95,12 @@ export const DashboardTab: React.FC = () => {
     ? 'customization'
     : 'tracking';
   const nextActionLabel = !hasResume
-    ? 'Ingest Master Resume'
+    ? 'Add Resume'
     : !hasJob
-    ? 'Source Target Role'
+    ? 'Find Jobs'
     : !hasTailored
-    ? 'Build Tailored Kit'
-    : 'Review Pipeline';
+    ? 'Tailor Resume'
+    : 'Track Applications';
 
   return (
     <div className="space-y-6 pb-8">
