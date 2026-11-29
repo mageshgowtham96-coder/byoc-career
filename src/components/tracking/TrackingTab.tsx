@@ -31,7 +31,8 @@ import {
   ShieldAlert
 } from 'lucide-react';
 
-export const TrackingTab: React.FC = () => {\n  const { t } = useIndianLanguage();
+export const TrackingTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     applications,
     unsavedQueue,
