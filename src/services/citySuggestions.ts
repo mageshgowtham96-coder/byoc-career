@@ -16,7 +16,7 @@ export interface NominatimCityResult {
   population?: number | string;
   extratags?: { population?: string };
 }
-type RankedCity = { label: string; name: string; state: string; population: number; importance: number; isStateName: boolean; isPrimary: boolean };
+type RankedCity = { label: string; name: string; state: string; population: number; importance: number; isStateName: boolean; isPrimary: boolean; isSaved: boolean };
 const normalize = (value: string) => value.trim().toLocaleLowerCase();
 const cleanCountrySuffix = (value: string): string => /^(india|in|remote|worldwide)$/i.test(value.trim()) ? '' : value.trim();
 const formatCity = (name: string, state: string): string => {
@@ -35,7 +35,7 @@ function savedCity(value: string): RankedCity | null {
   if (/^(remote|worldwide|india|in)$/i.test(name)) return null;
   const state = cleanCountrySuffix(parts[1] || '');
   const label = formatCity(name, state);
-  return name && label ? { label, name, state, population: 0, importance: 0, isStateName: false, isPrimary: true } : null;
+  return name && label ? { label, name, state, population: 0, importance: 0, isStateName: false, isPrimary: true, isSaved: true } : null;
 }
 function geocodedCity(item: NominatimCityResult): RankedCity | null {
   const address = item.address || {};
@@ -43,7 +43,7 @@ function geocodedCity(item: NominatimCityResult): RankedCity | null {
   const state = cleanCountrySuffix(address.state || address.state_district || address.region || '');
   const label = formatCity(name, state);
   if (!name || !label) return null;
-  return { label, name, state, population: parsePopulation(item.population ?? item.extratags?.population), importance: Number(item.importance) || 0, isStateName: normalize(name) === normalize(state), isPrimary: !/[()]/.test(name) && name.length <= 35 };
+  return { label, name, state, population: parsePopulation(item.population ?? item.extratags?.population), importance: Number(item.importance) || 0, isStateName: normalize(name) === normalize(state), isPrimary: !/[()]/.test(name) && name.length <= 35, isSaved: false };
 }
 function localCities(): RankedCity[] {
   const indianStates = State.getStatesOfCountry('IN');
@@ -55,7 +55,7 @@ function localCities(): RankedCity[] {
   return records.map(city => {
     const state = statesByCode.get(city.stateCode) || '';
     const name = city.name;
-    return { label: formatCity(name, state), name, state, population: 0, importance: 0, isStateName: stateNames.has(normalize(name)), isPrimary: !/[()]/.test(name) && name.length <= 35 };
+    return { label: formatCity(name, state), name, state, population: 0, importance: 0, isStateName: stateNames.has(normalize(name)), isPrimary: !/[()]/.test(name) && name.length <= 35, isSaved: false };
   }).filter(city => city.label && city.name);
 }
 const offlineCityIndex = localCities();
@@ -64,7 +64,7 @@ const allStatesByCode = new Map(allStates.map(state => [`${state.countryCode}:${
 const allStateNames = new Set(allStates.map(state => normalize(state.name)));
 const globalCityIndex = City.getAllCities().map(city => {
   const state = allStatesByCode.get(`${city.countryCode}:${city.stateCode}`) || city.stateCode;
-  return { label: formatCity(city.name, state), name: city.name, state, population: 0, importance: 0, isStateName: allStateNames.has(normalize(city.name)), isPrimary: !/[()]/.test(city.name) && city.name.length <= 35 };
+  return { label: formatCity(city.name, state), name: city.name, state, population: 0, importance: 0, isStateName: allStateNames.has(normalize(city.name)), isPrimary: !/[()]/.test(city.name) && city.name.length <= 35, isSaved: false };
 });
 export function getCitySuggestions(query: string, savedLocations: string[] = [], geocodedResults: NominatimCityResult[] = []): string[] {
   const q = normalize(query);
