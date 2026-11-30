@@ -178,11 +178,11 @@ export async function importJobFromUrl(url: string): Promise<JobPosting> {
 
 /** Deterministic extraction from user-provided clipboard/share text; never invokes an AI provider. */
 export function parsePastedJobDescription(text: string): { title: string; company: string; location: string; skills: string[] } {
-  const lines = text.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
-  const labeled = (pattern: RegExp) => lines.find(line => pattern.test(line))?.replace(/^[^:–—]+[:–—]\\s*/, '').trim() || '';
-  const title = labeled(/^(job title|position|role)\\s*[:–—]/i) || lines.find(line => line.length < 120 && !/^(company|location|job type|employment type|salary|skills)\\s*[:–—]/i.test(line))?.replace(/^#+\\s*/, '').trim() || '';
-  const company = labeled(/^(company|employer|organization|hiring company)\\s*[:–—]/i);
-  const location = labeled(/^(location|job location|work location|based in)\\s*[:–—]/i);
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const labeled = (pattern: RegExp) => lines.find(line => pattern.test(line))?.replace(/^[^:–—]+[:–—]\s*/, '').trim() || '';
+  const title = labeled(/^(job title|position|role)\s*[:–—]/i) || lines.find(line => line.length < 120 && !/^(company|location|job type|employment type|salary|skills)\s*[:–—]/i.test(line))?.replace(/^#+\s*/, '').trim() || '';
+  const company = labeled(/^(company|employer|organization|hiring company)\s*[:–—]/i);
+  const location = labeled(/^(location|job location|work location|based in)\s*[:–—]/i);
   const normalized = text.toLocaleLowerCase();
   const skills = SKILLS.filter(skill => normalized.includes(skill.toLocaleLowerCase()));
   return { title, company, location, skills };
