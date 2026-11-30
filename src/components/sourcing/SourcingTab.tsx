@@ -13,6 +13,7 @@ import {
 } from '../../services/jobSearchService';
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions, expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
+import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
 
 import {
   Search,
@@ -38,7 +39,7 @@ import {
 } from 'lucide-react';
 
 
-const citySuggestionCache = new Map<string, string[]>();
+const citySuggestionCache = new Map<string, NominatimCityResult[]>();
 
 
 export const SourcingTab: React.FC = () => {
@@ -109,15 +110,12 @@ export const SourcingTab: React.FC = () => {
 
   const resumeIngested = hasMasterResume();
   const locationCandidates = React.useMemo(()=>Array.from(new Set([
-    ...jobs.map(j=>j.location.split(/[·,]/)[0].trim()),
+    ...jobs.map(j=>j.location.trim()),
     masterResume?.contactInfo.location || '',
     ...candidatePreferences.preferredLocations
   ].filter(Boolean))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
   const [geocodedCitySuggestions, setGeocodedCitySuggestions] = useState<string[]>([]);
-  const locationSuggestions = optionalLocation.trim().length>=2 ? Array.from(new Set([
-    ...locationCandidates.filter(value=>value.toLowerCase().includes(optionalLocation.trim().toLowerCase())),
-    ...geocodedCitySuggestions
-  ])).slice(0,6) : [];
+  const locationSuggestions = getCitySuggestions(optionalLocation, locationCandidates, geocodedCitySuggestions);
   React.useEffect(() => {
     const query = optionalLocation.trim();
     if (query.length < 2) { setGeocodedCitySuggestions([]); return; }
@@ -130,15 +128,16 @@ export const SourcingTab: React.FC = () => {
         const url = new URL('https://nominatim.openstreetmap.org/search');
         url.searchParams.set('format', 'jsonv2');
         url.searchParams.set('countrycodes', 'in');
-        url.searchParams.set('limit', '6');
+        url.searchParams.set('limit', '12');
         url.searchParams.set('addressdetails', '1');
+        url.searchParams.set('featuretype', 'city');
+        url.searchParams.set('extratags', '1');
         url.searchParams.set('q', query);
         const response = await fetch(url.toString(), { signal: controller.signal, headers: { Accept: 'application/json' } });
         if (!response.ok) return;
-        const data = await response.json() as Array<{ display_name?: string; address?: Record<string, string> }>;
-        const suggestions = Array.from(new Set(data.map(item => item.address?.city || item.address?.town || item.address?.village || item.address?.municipality || item.address?.county || item.display_name?.split(',')[0] || '')));
-        citySuggestionCache.set(cacheKey, suggestions);
-        setGeocodedCitySuggestions(suggestions);
+        const data = await response.json() as NominatimCityResult[];
+        citySuggestionCache.set(cacheKey, data);
+        setGeocodedCitySuggestions(data);
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError')) setGeocodedCitySuggestions([]);
       }
@@ -147,7 +146,7 @@ export const SourcingTab: React.FC = () => {
   }, [optionalLocation]);
 
 
-  const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.rawText||'',jobs.map(j=>j.title)),[searchQuery,masterResume?.rawText,jobs]);
+  const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.experiences?.map(experience=>experience.role)||[],jobs.map(j=>j.title)),[searchQuery,masterResume?.experiences,jobs]);
   const handleDiscoverJobs=async(title=searchQuery)=>{
     setIsDiscoveringJobs(true);
     try{
