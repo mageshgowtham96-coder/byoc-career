@@ -67,12 +67,13 @@ async function saveResumeFromManualPaste(page: Page, resumeText = sampleResume) 
   await expect(page.getByText('Master Resume Saved ✓')).toBeVisible({ timeout: 10_000 });
 }
 
-async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company') {
+async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company', location = '') {
   await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
   await page.getByRole('button', { name: 'Or paste job description text', exact: true }).click();
   const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
   await dialogForm.getByPlaceholder('Enter job title').fill(role);
   await dialogForm.getByPlaceholder('Enter company name').fill(company);
+  await dialogForm.getByPlaceholder('Any city or Remote').fill(location);
   await dialogForm.getByPlaceholder('Paste a job link (URL)').fill('https://example.test/jobs/qa');
   await dialogForm.getByPlaceholder('Or paste job description text').fill(
     'Responsibilities: test web applications, create automated regression tests, report defects. Requirements: Playwright, TypeScript, SQL, API testing.'
@@ -141,23 +142,6 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
   });
 
   test('occupation and city autocomplete return clean prefix-ranked suggestions without Gemini', async ({ page }) => {
-    let nominatimQueries: string[] = [];
-    await page.route('**/*', route => {
-      const requestUrl = new URL(route.request().url());
-      if (requestUrl.hostname !== 'nominatim.openstreetmap.org' || requestUrl.pathname !== '/search') return route.continue();
-      nominatimQueries.push(requestUrl.searchParams.get('q') || '');
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' },
-        body: JSON.stringify([
-          {display_name:'Chennai, Tamil Nadu, India',address:{city:'Chennai',state:'Tamil Nadu'},importance:0.65,extratags:{population:'7000000'}},
-          {display_name:'Amadalavalasa, Andhra Pradesh, India',address:{city:'Amadalavalasa',state:'Andhra Pradesh'},importance:0.7,extratags:{population:'50000'}},
-          {display_name:'Ranni, Kerala, India',address:{town:'Ranni',state:'Kerala'},importance:0.9,extratags:{population:'20000'}},
-          {display_name:'Che, Andhra Pradesh, India',address:{city:'Che',state:'Andhra Pradesh'},importance:0.3,extratags:{population:'1000'}}
-        ])
-      });
-    });
     await register(page);
     const autocompleteResume = [
       'BYOC Candidate',
@@ -166,7 +150,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       'Experience: Finance Analyst at Example Company from 2022 to 2025.',
       'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
       'Skills: Excel, SQL, reconciliation.'
-    ].join('\n');
+    ].join('\\n');
     await saveResumeFromManualPaste(page, autocompleteResume);
     let geminiCalls = 0;
     await page.route('**/generativelanguage.googleapis.com/**', route => {
@@ -183,16 +167,16 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(roleOptions.filter({hasText:'Financial Performance & Retention'})).toHaveCount(0);
     await expect(roleOptions.filter({hasText:'Maintained exceptional due-collection'})).toHaveCount(0);
 
+    // Saved/imported city candidates are filtered locally before geocoding.
+    await addCustomJob(page, 'City Fixture', 'City Fixture Co', 'Chennai, Tamil Nadu');
     const city = page.getByPlaceholder('Enter preferred city');
-    await city.fill('');
-    await city.fill('Chenn');
-    await expect(city).toHaveValue('Chenn');
-    await expect.poll(()=>nominatimQueries.includes('Chenn'),{timeout:10000}).toBe(true);
+    await city.fill('Che');
+    await expect(city).toHaveValue('Che');
     const cityOptions = page.getByRole('listbox', { name: 'City suggestions' }).getByRole('option');
-    await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu', {timeout:10000});
+    await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu');
     await expect(cityOptions.filter({hasText:'Amadalavalasa'})).toHaveCount(0);
     await expect(cityOptions.filter({hasText:'Ranni'})).toHaveCount(0);
-    await expect(cityOptions.filter({hasText:/^Chenn$/})).toHaveCount(0);
+    await expect(cityOptions.filter({hasText:/^Che$/})).toHaveCount(0);
     expect(geminiCalls).toBe(0);
 
     await occupation.fill('');
