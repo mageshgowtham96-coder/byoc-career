@@ -58,11 +58,18 @@ function localCities(): RankedCity[] {
     return { label: formatCity(name, state), name, state, population: 0, importance: 0, isStateName: stateNames.has(normalize(name)), isPrimary: !/[()]/.test(name) && name.length <= 35 };
   }).filter(city => city.label && city.name);
 }
-const offlineCityIndex = localCities();\nconst globalCityIndex = City.getAllCities().map(city => {\n  const state = State.getStatesOfCountry(city.countryCode).find(item => item.isoCode === city.stateCode)?.name || city.stateCode;\n  return { label: formatCity(city.name, state), name: city.name, state, population: 0, importance: 0, isStateName: false, isPrimary: !/[()]/.test(city.name) && city.name.length <= 35 };\n});
+const offlineCityIndex = localCities();
+const allStatesByCode = new Map(State.getAllStates().map(state => [`${state.countryCode}:${state.isoCode}`, state.name]));
+const globalCityIndex = City.getAllCities().map(city => {
+  const state = allStatesByCode.get(`${city.countryCode}:${city.stateCode}`) || city.stateCode;
+  return { label: formatCity(city.name, state), name: city.name, state, population: 0, importance: 0, isStateName: false, isPrimary: !/[()]/.test(city.name) && city.name.length <= 35 };
+});
 export function getCitySuggestions(query: string, savedLocations: string[] = [], geocodedResults: NominatimCityResult[] = []): string[] {
   const q = normalize(query);
   if (q.length < 1) return [];
-  const candidates = [...offlineCityIndex, ...savedLocations.map(savedCity).filter((city): city is RankedCity => Boolean(city)), ...geocodedResults.map(geocodedCity).filter((city): city is RankedCity => Boolean(city))];
+  const localMatches = offlineCityIndex.filter(city => normalize(city.name).startsWith(q));
+  const fallbackMatches = localMatches.length ? [] : globalCityIndex.filter(city => normalize(city.name).startsWith(q));
+  const candidates = [...localMatches, ...fallbackMatches, ...savedLocations.map(savedCity).filter((city): city is RankedCity => Boolean(city)), ...geocodedResults.map(geocodedCity).filter((city): city is RankedCity => Boolean(city))];
   const filtered = candidates.filter(city => normalize(city.name).startsWith(q));
   const unique = new Map<string, RankedCity>();
   for (const city of filtered) {
