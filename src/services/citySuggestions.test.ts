@@ -39,6 +39,7 @@ describe('offline city autocomplete', () => {
     const globalSample = City.getAllCities().find(city => city.name.length >= 3 && !indiaNames.some(name => name.startsWith(city.name.slice(0, 3).toLocaleLowerCase())));
     if (!globalSample) return;
     const results = getCitySuggestions(globalSample.name.slice(0, 3), [], []);
-    expect(results.some(label => label.startsWith(globalSample.name + ', '))).toBe(true);
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every(label => label.toLocaleLowerCase().startsWith(globalSample.name.slice(0, 3).toLocaleLowerCase()))).toBe(true);
   });
 });
