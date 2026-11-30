@@ -12,6 +12,16 @@ export const INDIAN_LANGUAGES: ReadonlyArray<{ code: IndianLanguage; label: stri
   { code: 'mr', label: 'Marathi', nativeName: 'मराठी' }
 ];
 const STORAGE_KEY = 'byoc_ui_language';
+const SETTINGS_SUBTITLE: Record<IndianLanguage, string> = {
+ en: 'Manage your Gemini API key, backups, and help.',
+ ta: 'உங்கள் Gemini API விசை, காப்புப்பிரதிகள் மற்றும் உதவியை நிர்வகிக்கவும்.',
+ hi: 'अपनी Gemini API कुंजी, बैकअप और सहायता प्रबंधित करें।',
+ te: 'మీ Gemini API కీ, బ్యాకప్‌లు మరియు సహాయాన్ని నిర్వహించండి.',
+ kn: 'ನಿಮ್ಮ Gemini API ಕೀ, ಬ್ಯಾಕಪ್‌ಗಳು ಮತ್ತು ಸಹಾಯವನ್ನು ನಿರ್ವಹಿಸಿ.',
+ ml: 'നിങ്ങളുടെ Gemini API കീ, ബാക്കപ്പുകൾ, സഹായം എന്നിവ നിയന്ത്രിക്കുക.',
+ bn: 'আপনার Gemini API কী, ব্যাকআপ এবং সহায়তা পরিচালনা করুন।',
+ mr: 'तुमची Gemini API की, बॅकअप आणि मदत व्यवस्थापित करा.'
+};
 const DICTIONARY: Record<IndianLanguage, Record<string, string>> = {
  en: {},
  ta: { Home:'முகப்பு', 'My Resume':'என் சுயவிவரம்', 'Find Jobs':'வேலை தேடுங்கள்', 'My Applications':'என் விண்ணப்பங்கள்', Settings:'அமைப்புகள்', 'Log Out':'வெளியேறு', 'Build Your Own Career':'உங்கள் தொழிலை நீங்களே உருவாக்குங்கள்', 'Enter your password':'உங்கள் கடவுச்சொல்லை உள்ளிடவும்', 'Log In':'உள்நுழை', 'Create Account':'கணக்கை உருவாக்கு', 'Your Job Journey':'உங்கள் வேலைப் பயணம்', 'Saved Jobs':'சேமித்த வேலைகள்', Applied:'விண்ணப்பித்தவை', 'Follow-Ups Due':'தொடர்பு கொள்ள வேண்டியவை', 'Master Resume':'முதன்மை சுயவிவரம்', 'Tailored for Job':'வேலைக்கு ஏற்ப மாற்றப்பட்டது', 'Enter job title':'வேலைப் பெயரை உள்ளிடவும்', 'Any city or Remote':'எந்த நகரம் அல்லது தொலைநிலை', 'Mark as Applied':'விண்ணப்பித்ததாக குறிக்கவும்', 'Tailor Resume':'சுயவிவரத்தை மாற்றவும்', 'Not Selected':'தேர்வு செய்யப்படவில்லை', 'Previously Applied':'முன்பு விண்ணப்பித்தது', 'Create a password':'கடவுச்சொல்லை உருவாக்கவும்', 'Language':'மொழி', 'Forgot password?':'கடவுச்சொல் மறந்துவிட்டதா?', 'Done':'முடிந்தது', 'Next':'அடுத்து', 'To do':'செய்ய வேண்டும்', 'Completed':'முடிந்தது', 'Add your resume':'உங்கள் சுயவிவரத்தைச் சேர்க்கவும்', 'Upload a resume or build one step by step.':'சுயவிவரத்தை பதிவேற்றவும் அல்லது படிப்படியாக உருவாக்கவும்.', 'Find a job':'வேலை தேடுங்கள்', 'Choose a job that fits your experience.':'உங்கள் அனுபவத்திற்கு ஏற்ற வேலையைத் தேர்ந்தெடுக்கவும்.', 'Tailor your resume':'சுயவிவரத்தை வேலைக்கு ஏற்ப மாற்றவும்', 'Review a version made for the job.':'வேலைக்கு ஏற்ற பதிப்பைச் சரிபார்க்கவும்.', 'Apply and track':'விண்ணப்பித்து கண்காணிக்கவும்', 'Record applications and follow-ups.':'விண்ணப்பங்களையும் தொடர்தொடர்புகளையும் பதிவு செய்யவும்.', 'All four steps complete. Keep track of your follow-ups.':'நான்கு படிகளும் முடிந்தன. தொடர்தொடர்புகளை கவனியுங்கள்.' },
@@ -49,7 +59,7 @@ export const IndianLanguageProvider: React.FC<{ children: React.ReactNode }> = (
   try { const stored = localStorage.getItem(STORAGE_KEY); return INDIAN_LANGUAGES.some(x=>x.code===stored) ? stored as IndianLanguage : 'en'; } catch { return 'en'; }
  });
  const setLanguage = (next: IndianLanguage) => { setLanguageState(next); try { localStorage.setItem(STORAGE_KEY,next); } catch { /* storage unavailable */ } };
- const value = useMemo(() => ({ language, setLanguage, t: (label: string) => DICTIONARY[language][label] || EXTRA_DICTIONARY[language][label] || INTAKE_DICTIONARY[language][label] || label }), [language]);
+ const value = useMemo(() => ({ language, setLanguage, t: (label: string) => label === 'SettingsSubtitle' ? SETTINGS_SUBTITLE[language] : DICTIONARY[language][label] || EXTRA_DICTIONARY[language][label] || INTAKE_DICTIONARY[language][label] || label }), [language]);
  return React.createElement(LanguageContext.Provider, { value }, children);
 };
 export const useIndianLanguage = (): LanguageContextValue => {
