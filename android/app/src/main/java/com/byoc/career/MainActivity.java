@@ -27,7 +27,6 @@ public class MainActivity extends BridgeActivity {
         android.webkit.WebView webView = getBridge().getWebView();
         Runnable dispatch = new Runnable() {
             private int attempts = 0;
-            private int attempts = 0;
             @Override
             public void run() {
                 if (webView.getProgress() < 100 && attempts++ < 100) {
