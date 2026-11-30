@@ -142,8 +142,10 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
   test('occupation and city autocomplete return clean prefix-ranked suggestions without Gemini', async ({ page }) => {
     let nominatimQueries: string[] = [];
-    await page.route(/nominatim\.openstreetmap\.org\/search/, route => {
-      nominatimQueries.push(new URL(route.request().url()).searchParams.get('q') || '');
+    await page.route('**/*', route => {
+      const requestUrl = new URL(route.request().url());
+      if (requestUrl.hostname !== 'nominatim.openstreetmap.org' || requestUrl.pathname !== '/search') return route.continue();
+      nominatimQueries.push(requestUrl.searchParams.get('q') || '');
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
