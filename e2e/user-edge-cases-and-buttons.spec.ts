@@ -178,7 +178,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
     const city = page.getByPlaceholder('Enter preferred city');
     await city.fill('Che');
-    const cityOptions = page.locator('div').filter({has:page.getByText('City results via OpenStreetMap')}).locator('button');
+    const cityOptions = page.getByRole('listbox', { name: 'City suggestions' }).getByRole('option');
     await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu', {timeout:10000});
     await expect(cityOptions.filter({hasText:'Amadalavalasa'})).toHaveCount(0);
     await expect(cityOptions.filter({hasText:'Ranni'})).toHaveCount(0);
