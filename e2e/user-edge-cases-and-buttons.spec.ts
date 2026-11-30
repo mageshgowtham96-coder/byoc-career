@@ -57,10 +57,10 @@ async function register(page: Page) {
   return recoveryCode;
 }
 
-async function saveResumeFromManualPaste(page: Page) {
+async function saveResumeFromManualPaste(page: Page, resumeText = sampleResume) {
   await page.getByRole('button', { name: 'My Resume', exact: true }).click();
   const paste = page.getByPlaceholder(/Paste full resume text here/i);
-  await paste.fill(sampleResume);
+  await paste.fill(resumeText);
   await page.getByRole('button', { name: 'Parse Pasted Content' }).click();
   await expect(page.getByText('Mandatory Review Gate — Confirm Before Saving')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Approve & Save to Master Profile' }).click();
@@ -140,23 +140,53 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     }
   });
 
-  test('local two-character occupation typeahead does not call Gemini; job details and application actions work', async ({ page }) => {
+  test('occupation and city autocomplete return clean prefix-ranked suggestions without Gemini', async ({ page }) => {
     await register(page);
+    const autocompleteResume = [
+      'BYOC Candidate',
+      'Finance Analyst',
+      'Summary: Financial operations analyst with collections and reconciliation experience.',
+      'Experience: Finance Analyst at Example Company from 2022 to 2025.',
+      'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
+      'Skills: Excel, SQL, reconciliation.'
+    ].join('\\n');
+    await saveResumeFromManualPaste(page, autocompleteResume);
     let geminiCalls = 0;
     await page.route('**/generativelanguage.googleapis.com/**', route => {
       geminiCalls++;
       return route.abort();
     });
+    await page.route('https://nominatim.openstreetmap.org/**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {display_name:'Chennai, Tamil Nadu, India',address:{city:'Chennai',state:'Tamil Nadu'},importance:0.65,extratags:{population:'7000000'}},
+        {display_name:'Amadalavalasa, Andhra Pradesh, India',address:{city:'Amadalavalasa',state:'Andhra Pradesh'},importance:0.7,extratags:{population:'50000'}},
+        {display_name:'Ranni, Kerala, India',address:{town:'Ranni',state:'Kerala'},importance:0.9,extratags:{population:'20000'}},
+        {display_name:'Che, Andhra Pradesh, India',address:{city:'Che',state:'Andhra Pradesh'},importance:0.3,extratags:{population:'1000'}}
+      ])
+    }));
 
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
     const occupation = page.getByPlaceholder('Enter job title');
-    await occupation.fill('Fr');
-    await expect(page.locator('[role="listbox"] [role="option"]').first()).toBeVisible();
-    await page.getByPlaceholder('Enter preferred city').fill('Tr');
-    expect(geminiCalls).toBe(0);
-    await occupation.fill('');
-    await page.getByPlaceholder('Enter preferred city').fill('');
+    await occupation.fill('Fi');
+    const roleOptions = page.locator('[role="listbox"] [role="option"]');
+    await expect(roleOptions.first()).toBeVisible();
+    await expect(roleOptions.filter({hasText:'Financial Analyst'})).toBeVisible();
+    await expect(roleOptions.filter({hasText:'Financial Performance & Retention'})).toHaveCount(0);
+    await expect(roleOptions.filter({hasText:'Maintained exceptional due-collection'})).toHaveCount(0);
 
+    const city = page.getByPlaceholder('Enter preferred city');
+    await city.fill('Che');
+    const cityOptions = page.locator('div').filter({has:page.getByText('City results via OpenStreetMap')}).locator('button');
+    await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu', {timeout:10000});
+    await expect(cityOptions.filter({hasText:'Amadalavalasa'})).toHaveCount(0);
+    await expect(cityOptions.filter({hasText:'Ranni'})).toHaveCount(0);
+    await expect(cityOptions.filter({hasText:/^Che$/})).toHaveCount(0);
+    expect(geminiCalls).toBe(0);
+
+    await occupation.fill('');
+    await city.fill('');
     await addCustomJob(page);
     const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
     const card = jobHeading.locator('xpath=../../..');
