@@ -156,7 +156,10 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       geminiCalls++;
       return route.abort();
     });
-    await page.route('https://nominatim.openstreetmap.org/**', route => route.fulfill({
+    let nominatimRequests = 0;
+    await page.route(/nominatim\\.openstreetmap\\.org\\/search/, route => {
+      nominatimRequests++;
+      return route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify([
@@ -165,7 +168,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
         {display_name:'Ranni, Kerala, India',address:{town:'Ranni',state:'Kerala'},importance:0.9,extratags:{population:'20000'}},
         {display_name:'Che, Andhra Pradesh, India',address:{city:'Che',state:'Andhra Pradesh'},importance:0.3,extratags:{population:'1000'}}
       ])
-    }));
+      });
+    });
 
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
     const occupation = page.getByPlaceholder('Enter job title');
@@ -178,6 +182,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
     const city = page.getByPlaceholder('Enter preferred city');
     await city.fill('Che');
+    await expect.poll(()=>nominatimRequests,{timeout:10000}).toBeGreaterThan(0);
     const cityOptions = page.getByRole('listbox', { name: 'City suggestions' }).getByRole('option');
     await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu', {timeout:10000});
     await expect(cityOptions.filter({hasText:'Amadalavalasa'})).toHaveCount(0);
