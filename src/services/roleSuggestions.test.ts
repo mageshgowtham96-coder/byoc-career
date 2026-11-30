@@ -30,7 +30,7 @@ describe('occupation suggestions',()=>{
   expect(suggestions.every(title=>!/[. :;!?\\n\\r]/.test(title))).toBe(true);
  });
  it('covers major sectors beyond software roles',()=>{
-  for(const query of ['Nurs','Bank','Mechan','Legal','Educ','Hospit','Supply','Mark','Recruit','Account']) {
+  for(const query of ['Nurs','Bank','Mechan','Legal','Educ','Hotel','Supply','Mark','Recruit','Account']) {
    expect(getOccupationSuggestions(query).length, query).toBeGreaterThan(0);
   }
  });
