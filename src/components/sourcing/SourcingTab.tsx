@@ -764,18 +764,19 @@ export const SourcingTab: React.FC = () => {
                     <h4 className="text-sm font-bold text-ivory">Full Job Description</h4>
                     <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
                   </div>
-                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">Verify on Original Site ↗</a>}
-                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||'No full job description was provided.'}</p>
+                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">{t('Verify on Original Site')} ↗</a>}
+                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||t('No full job description was provided.')}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">Matched Qualifications (Found in your resume)</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
-                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">Missing Qualifications (Not found in your resume)</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
+                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
+                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
                   </div>
                   <div className="flex gap-2 pt-2 border-t border-slate-700/50">
                     <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const app=applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-[#060812] font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
                     <button type="button" disabled={isPreviouslyTracked} onClick={()=>{setSelectedJobId(job.id);setActiveTab('customization')}} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Tailor Resume')}</button>
                   </div>
                 </div>}
-                {/* Action Buttons */}
+                {expandedJobId !== job.id && (<>
+                {/* Collapsed-card actions; expanded details provide their own actions. */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-700/50">
                   {isPreviouslyTracked ? (
                     <div
@@ -797,7 +798,7 @@ export const SourcingTab: React.FC = () => {
                       }`}
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
-                      <span>{isSelected ? 'Active Target Position' : 'Set as Target'}</span>
+                      <span>{isSelected ? t('Active Target Position') : t('Set as Target')}</span>
                     </button>
                   )}
 
@@ -810,7 +811,7 @@ export const SourcingTab: React.FC = () => {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition cursor-pointer"
                     disabled={isPreviouslyTracked}
                   >
-                    <span>Vetting Analysis</span>
+                    <span>{t('Vetting Analysis')}</span>
                     <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                   </button>
 
@@ -825,7 +826,7 @@ export const SourcingTab: React.FC = () => {
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Open Listing</span>
+                          <span>{t('Open Listing')}</span>
                         </a>
                       );
                     }
@@ -864,9 +865,10 @@ export const SourcingTab: React.FC = () => {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition cursor-pointer ml-auto"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Tailor Resume</span>
+                    <span>{t('Tailor Resume')}</span>
                   </button>
                 </div>
+                </>)}
 
                 {editingUrlJobId === job.id && (
                   <form
