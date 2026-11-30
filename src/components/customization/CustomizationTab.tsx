@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getMatchWarningMessage } from '../../utils/matchWarning';
 import { useWizardStore } from '../../store/useWizardStore';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { tailorResumeWithGemini, draftQuestionnaireAnswer, formatGeminiError } from '../../services/geminiService';
 import { sanitizeExternalHttpUrl } from '../../services/jobSearchService';
 import {
@@ -37,6 +38,7 @@ import {
 } from 'lucide-react';
 
 export const CustomizationTab: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     masterResume,
     selectedJobId,
@@ -329,7 +331,7 @@ export const CustomizationTab: React.FC = () => {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <Wand2 className="w-6 h-6 text-amber-400" />
-            <span>AI Kit Customization & Sibling Variants</span>
+            <span>{t('AI Kit Customization & Sibling Variants')}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
             ATS alignment, 3 sibling variations, and source-mapped bullet replacements. Review all AI-written prose before use.
@@ -413,7 +415,7 @@ export const CustomizationTab: React.FC = () => {
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono font-bold flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Source Evidence Checks Active
+                {t('Source Evidence Checks Active')}
               </span>
               <span className="text-xs text-slate-400 hidden xs:inline">
                 AI drafts require your review
@@ -424,7 +426,7 @@ export const CustomizationTab: React.FC = () => {
                 ? currentArtifact.variants && currentArtifact.variants.length > 0
                   ? '3 Sibling Tailoring Variations Ready'
                   : 'Basic Resume Ready'
-                : 'Create 3 Resume Versions'}
+                : t(t('Create 3 Resume Versions'))}
             </h3>
             <p className="text-xs text-slate-400 max-w-xl mt-1 leading-relaxed">
               Generates 3 framing angles. Replacement bullets and listed skills are checked against your Master Resume; AI-written summaries, cover letters, and talking points still require your review before use.
@@ -440,7 +442,7 @@ export const CustomizationTab: React.FC = () => {
                   ? 'Add your master resume in the Intake tab to unlock AI tailoring'
                   : !hasJob
                   ? 'Pick a target position in Sourcing to tailor your kit against'
-                  : 'Create 3 Resume Versions'
+                  : t(t('Create 3 Resume Versions'))
               }
               className={`flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-white font-bold text-sm shadow-xl transition active:scale-95 cursor-pointer ${
                 !hasResume || !hasJob
@@ -449,7 +451,7 @@ export const CustomizationTab: React.FC = () => {
               }`}
             >
               <Sparkles className={`w-4 h-4 ${!hasResume || !hasJob ? 'text-amber-400' : 'text-amber-300'} ${isGenerating ? 'animate-spin' : ''}`} />
-              <span>{isGenerating ? 'Synthesizing 3 Variations...' : currentArtifact ? 'Create Again' : 'Create 3 Resume Versions'}</span>
+              <span>{isGenerating ? 'Synthesizing 3 Variations...' : currentArtifact ? 'Create Again' : t(t('Create 3 Resume Versions'))}</span>
             </button>
             {!hasResume && (
               <span className="text-[11px] text-amber-400 font-medium flex items-center gap-1">
@@ -1258,7 +1260,7 @@ export const CustomizationTab: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition shadow-sm"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Verify on Original Site ↗</span>
+                        <span>{t('Verify on Original Site')} ↗</span>
                       </a>
                     )}
                     <button
