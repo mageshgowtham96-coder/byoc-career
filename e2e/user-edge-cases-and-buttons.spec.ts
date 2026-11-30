@@ -157,7 +157,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       return route.abort();
     });
     let nominatimRequests = 0;
-    await page.route(/nominatim\\.openstreetmap\\.org\\/search/, route => {
+    await page.route(/nominatim\.openstreetmap\.org\/search/, route => {
       nominatimRequests++;
       return route.fulfill({
       status: 200,
