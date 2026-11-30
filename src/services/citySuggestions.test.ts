@@ -26,6 +26,11 @@ describe('city autocomplete',()=>{
    {address:{city:'Chennai',state:'Tamil Nadu'},importance:0.4}
   ])).toEqual(['Chennai, Tamil Nadu']);
  });
+ it('merges saved city entries without a state with richer geocoded city names',()=>{
+  expect(getCitySuggestions('Chen',['Chennai, India'],[
+   {address:{city:'Chennai',state:'Tamil Nadu'},importance:0.6,extratags:{population:'7000000'}}
+  ])).toEqual(['Chennai, Tamil Nadu']);
+ });
  it('returns no suggestions for short queries or raw query echoes',()=>{
   expect(getCitySuggestions('C',['Coimbatore, Tamil Nadu'],[])).toEqual([]);
   expect(getCitySuggestions('Che',['Che'],[])).toEqual([]);
