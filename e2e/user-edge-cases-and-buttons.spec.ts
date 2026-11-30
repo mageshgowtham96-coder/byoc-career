@@ -149,7 +149,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       'Experience: Finance Analyst at Example Company from 2022 to 2025.',
       'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
       'Skills: Excel, SQL, reconciliation.'
-    ].join('\\n');
+    ].join('\n');
     await saveResumeFromManualPaste(page, autocompleteResume);
     let geminiCalls = 0;
     await page.route('**/generativelanguage.googleapis.com/**', route => {
@@ -254,7 +254,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await register(page);
     const url = 'https://blocked.example.test/jobs/partial';
     await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No structured job data</body></html>' }));
-    await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\\nEnable JavaScript and cookies' }));
+    await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\nEnable JavaScript and cookies' }));
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
     await page.getByPlaceholder(/Paste a job link/i).fill(url);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
