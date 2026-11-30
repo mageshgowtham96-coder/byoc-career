@@ -109,14 +109,14 @@ describe('Gemini service', () => {
       expect(generateContent).not.toHaveBeenCalled();
     });
 
-    it('sends the system and user prompts to Gemini 2.5 Flash and returns its text', async () => {
+    it('sends the system and user prompts to Gemini 3.8 Flash and returns its text', async () => {
       generateContent.mockResolvedValueOnce({ text: '  {"answer":"grounded"}  ' });
 
       const result = await callGeminiChat('Use only evidence.', 'Candidate evidence.', '  test-api-key  ');
 
       expect(result).toBe('{"answer":"grounded"}');
       expect(generateContent).toHaveBeenCalledWith({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.8-flash',
         contents: 'Candidate evidence.',
         config: {
           systemInstruction: 'Use only evidence.',
