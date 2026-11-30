@@ -20,9 +20,12 @@ import { SettingsTab } from './components/settings/SettingsTab';
 import { WifiOff } from 'lucide-react';
 import { IndianLanguageProvider } from './i18n/indianLanguages';
 
-declare global { interface Window { __BYOC_SHARED_TEXT__?: string } }\n\nexport default function App() {
+declare global { interface Window { __BYOC_SHARED_TEXT__?: string } }
+
+export default function App() {
  const {activeTab}=useWizardStore();
- const [isOffline,setIsOffline]=React.useState(!navigator.onLine);\n const [sharedPayload,setSharedPayload]=React.useState<string|null>(null);
+ const [isOffline,setIsOffline]=React.useState(!navigator.onLine);
+ const [sharedPayload,setSharedPayload]=React.useState<string|null>(null);
  useEffect(()=>{
   const initial=window.__BYOC_SHARED_TEXT__;
   if(initial){setSharedPayload(initial);window.__BYOC_SHARED_TEXT__=undefined;}
