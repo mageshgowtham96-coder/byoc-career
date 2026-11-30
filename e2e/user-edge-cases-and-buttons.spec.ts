@@ -183,8 +183,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
     const city = page.getByPlaceholder('Enter preferred city');
     await city.fill('');
-    await city.fill('Che');
-    await expect(city).toHaveValue('Che');
+    await city.fill('Chenn');
+    await expect(city).toHaveValue('Chenn');
     await expect.poll(()=>nominatimRequests,{timeout:10000}).toBeGreaterThan(0);
     const cityOptions = page.getByRole('listbox', { name: 'City suggestions' }).getByRole('option');
     await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu', {timeout:10000});
