@@ -164,7 +164,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       'Experience: Finance Analyst at Example Company from 2022 to 2025.',
       'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
       'Skills: Excel, SQL, reconciliation.'
-    ].join('\\n');
+    ].join('\n');
     await saveResumeFromManualPaste(page, autocompleteResume);
     let geminiCalls = 0;
     await page.route('**/generativelanguage.googleapis.com/**', route => {
