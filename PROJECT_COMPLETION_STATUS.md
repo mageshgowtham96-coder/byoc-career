@@ -15,7 +15,7 @@
 
 ## Phase 3: ATS Analysis and Resume Customization
 - [x] **Customization Tab Suite** — VERIFIED: Full `CustomizationTab.tsx` component integrated with job selection, variant preview, and kit generation.
-- [x] **Three Sibling Resume Variants** — Three grounded variants are generated through Gemini 2.5 Flash; post-migration execution is not yet verified.
+- [x] **Three Sibling Resume Variants** — Three grounded variants are generated through Gemini 3.8 Flash; post-migration execution is not yet verified.
 - [x] **Tailored Kit Editing & Preview** — VERIFIED: Full variant switcher, bullet partition/verification resolver (`tailoredBulletResolver.ts`), and cover letter editing.
 - [x] **Material Export (DOCX, TXT, PDF)** — VERIFIED: Export service integrated via `exporterService.ts` for clean DOCX, formatted TXT, and PDF generation.
 - [x] **Evidence-Based ATS Analysis** — VERIFIED: Match rationale and skill highlight verification against Master Profile.
@@ -36,7 +36,7 @@
 
 ## AI Provider Architecture
 - [x] **Provider Abstraction** — Gemini-only implementation in `src/utils/providerAbstraction.ts`; no alternate provider or fallback.
-- [x] **Gemini Provider** — `GeminiProvider` uses `@google/genai` and `gemini-2.5-flash`.
+- [x] **Gemini Provider** — `GeminiProvider` uses `@google/genai` and `gemini-3.8-flash`.
 - [x] **Provider Manager** — Routes exclusively to Gemini; no silent provider switching.
 - [x] **Provider Tests** — IMPLEMENTED: `src/utils/providerAbstraction.test.ts` with configuration and client-usability tests (converted to Vitest).
 
@@ -103,7 +103,7 @@
 
 ## Gemini-only migration status (2026-11-28)
 
-- Commit 1 replaced the previous AI service/provider implementation with `src/services/geminiService.ts`, Gemini 2.5 Flash, and encrypted-vault BYOK storage.
+- Commit 1 replaced the previous AI service/provider implementation with `src/services/geminiService.ts`, Gemini 3.8 Flash, and encrypted-vault BYOK storage.
 - Commit 2 migrated all existing UI entry points that reference the provider to Gemini BYOK.
 - `GuidedMasterResumeBuilder.tsx`, `DocumentsTab.tsx`, `careerTranslationService.ts`, `pdfQuestionService.ts`, and `authLocale.ts` do not exist in this repository tree and were not created during this migration.
 - Test updates, TypeScript verification, production build, live API verification, and Android packaging remain pending. Earlier verification claims describe the pre-migration baseline only.

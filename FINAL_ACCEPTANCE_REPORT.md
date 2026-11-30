@@ -1,4 +1,4 @@
-> **Migration notice (2026-11-28):** This report began as a pre-migration audit. The current branch now uses Gemini 2.5 Flash as its sole AI provider. Legacy tests have not yet been migrated; no post-migration TypeScript check, test run, production build, live Gemini call, or Android APK build is claimed here. Treat earlier acceptance statements as historical, not current verification.
+> **Migration notice (2026-11-28):** This report began as a pre-migration audit. The current branch now uses Gemini 3.8 Flash as its sole AI provider. Legacy tests have not yet been migrated; no post-migration TypeScript check, test run, production build, live Gemini call, or Android APK build is claimed here. Treat earlier acceptance statements as historical, not current verification.
 
 # BYOC Final Acceptance Report
 

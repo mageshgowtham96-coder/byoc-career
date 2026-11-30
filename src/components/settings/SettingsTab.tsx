@@ -225,7 +225,7 @@ export const SettingsTab: React.FC = () => {
           <span>{t('Settings')}</span>
         </h2>
         <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-          Manage your Gemini API key, backups, device protection, and help.
+          {t('SettingsSubtitle')}
         </p>
       </div>
 
