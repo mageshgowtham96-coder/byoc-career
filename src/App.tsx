@@ -20,9 +20,9 @@ import { SettingsTab } from './components/settings/SettingsTab';
 import { WifiOff } from 'lucide-react';
 import { IndianLanguageProvider } from './i18n/indianLanguages';
 
-export default function App() {
+declare global { interface Window { __BYOC_SHARED_TEXT__?: string } }\n\nexport default function App() {
  const {activeTab}=useWizardStore();
- const [isOffline,setIsOffline]=React.useState(!navigator.onLine);
+ const [isOffline,setIsOffline]=React.useState(!navigator.onLine);\n const [sharedPayload,setSharedPayload]=React.useState<string|null>(null);
  useEffect(()=>{window.scrollTo({top:0,behavior:'instant' as ScrollBehavior})},[activeTab]);
  useEffect(()=>{
   const online=()=>setIsOffline(false),offline=()=>setIsOffline(true);
@@ -37,7 +37,7 @@ export default function App() {
     <main style={{paddingBottom:'calc(5rem + env(safe-area-inset-bottom,0px))'}} className="flex-1 min-w-0 px-4 pt-5 sm:px-6 lg:px-8 md:pb-10">
      <div className={activeTab==='dashboard'?'block animate-in fade-in duration-150':'hidden'}><DashboardTab/></div>
      <div className={activeTab==='intake'||activeTab==='customization'?'block animate-in fade-in duration-150':'hidden'}><ResumeHub/></div>
-     <div className={activeTab==='sourcing'?'block animate-in fade-in duration-150':'hidden'}><SourcingTab/></div>
+     <div className={activeTab==='sourcing'?'block animate-in fade-in duration-150':'hidden'}><SourcingTab sharedPayload={sharedPayload}/></div>
      <div className={activeTab==='vetting'?'block animate-in fade-in duration-150':'hidden'}><VettingTab/></div>
 
      <div className={activeTab==='tracking'?'block animate-in fade-in duration-150':'hidden'}><TrackingTab/></div>
