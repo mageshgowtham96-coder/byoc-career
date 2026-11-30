@@ -46,6 +46,17 @@ describe('job URL extraction trust guards', () => {
     expect(parseReaderMarkdown('# Just a moment...\nEnable JavaScript and cookies')).toBeNull();
     expect(parseReaderMarkdown('# QA Engineer\nAccess Denied\n' + longDescription)).toBeNull();
   });
+  it('uses the Jina Reader when embedded job metadata has a short description', async () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({'@type':'JobPosting',title:'Operations Manager',hiringOrganization:{name:'Veho Tech Inc'},description:'Short summary only.'})}</script>`;
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(html, {status:200}))
+      .mockResolvedValueOnce(new Response('# Operations Manager\\nCompany: Veho Tech Inc\\n' + longDescription, {status:200}));
+    const result = await importJobFromUrl('https://example.test/job');
+    expect(result.jobDescriptionRaw.length).toBeGreaterThanOrEqual(180);
+    expect(result.extractionSource).toBe('reader-markdown');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockRestore();
+  });
   it('falls back to r.jina.ai without invoking any AI endpoint', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('<html><body>No schema</body></html>', {status:200})).mockResolvedValueOnce(new Response('# QA Engineer\nCompany: Acme\n' + longDescription, {status:200}));
     const result = await importJobFromUrl('https://example.test/job');
