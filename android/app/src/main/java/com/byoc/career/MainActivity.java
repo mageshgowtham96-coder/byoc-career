@@ -24,7 +24,18 @@ public class MainActivity extends BridgeActivity {
         CharSequence value = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         if (value == null || value.length() == 0 || getBridge() == null || getBridge().getWebView() == null) return;
         String escaped = JSONObject.quote(value.toString());
-        getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(
-            "window.__BYOC_SHARED_TEXT__=" + escaped + ";window.dispatchEvent(new CustomEvent('byoc-shared-text',{detail:{text:" + escaped + "}}));", null));
+        android.webkit.WebView webView = getBridge().getWebView();
+        Runnable dispatch = new Runnable() {
+            @Override
+            public void run() {
+                if (webView.getProgress() < 100) {
+                    webView.postDelayed(this, 100);
+                    return;
+                }
+                webView.evaluateJavascript(
+                    "window.__BYOC_SHARED_TEXT__=" + escaped + ";window.dispatchEvent(new CustomEvent('byoc-shared-text',{detail:{text:" + escaped + "}}));", null);
+            }
+        };
+        webView.post(dispatch);
     }
 }
