@@ -95,7 +95,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await language.click();
     await page.getByRole('menuitem', { name: 'தமிழ்' }).click();
     await expect(page.getByRole('heading', { name: 'அமைப்புகள்' })).toBeVisible();
-    await expect(page.getByText('வேலைகள்', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('button:visible').filter({ hasText: 'வேலைகள்' }).first()).toBeVisible();
     await language.click();
     await page.getByRole('menuitem', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
@@ -204,7 +204,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       };
     }, { expectedUrl: importUrl, html: structuredHtml });
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
-    await page.getByPlaceholder('Paste a job link (https://…)').fill(importUrl);
+    await page.getByPlaceholder(/Paste a job link/i).fill(importUrl);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as Window & { __byocStructuredResponseServed?: boolean }).__byocStructuredResponseServed === true)).toBe(true);
     await expect(page.getByText('Job Imported Automatically')).toBeVisible({ timeout: 15000 });
@@ -226,7 +226,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No structured job data</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\\nEnable JavaScript and cookies' }));
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
-    await page.getByPlaceholder('Paste a job link (https://…)').fill(url);
+    await page.getByPlaceholder(/Paste a job link/i).fill(url);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15000 });
     const manualForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
@@ -240,7 +240,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.route(originalUrl, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No JobPosting schema</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: 'Access denied by source site' }));
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
-    const urlInput = page.getByPlaceholder('Paste a job link (https://…)');
+    const urlInput = page.getByPlaceholder(/Paste a job link/i);
     await urlInput.fill(originalUrl);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15_000 });
