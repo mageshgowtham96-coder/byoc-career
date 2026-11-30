@@ -103,7 +103,7 @@
 
 ## Gemini-only migration status (2026-11-28)
 
-- Commit 1 replaced the previous AI service/provider implementation with `src/services/geminiService.ts`, Gemini 2.5 Flash, and encrypted-vault BYOK storage.
+- Commit 1 replaced the previous AI service/provider implementation with `src/services/geminiService.ts`, Gemini 3.8 Flash, and encrypted-vault BYOK storage.
 - Commit 2 migrated all existing UI entry points that reference the provider to Gemini BYOK.
 - `GuidedMasterResumeBuilder.tsx`, `DocumentsTab.tsx`, `careerTranslationService.ts`, `pdfQuestionService.ts`, and `authLocale.ts` do not exist in this repository tree and were not created during this migration.
 - Test updates, TypeScript verification, production build, live API verification, and Android packaging remain pending. Earlier verification claims describe the pre-migration baseline only.
