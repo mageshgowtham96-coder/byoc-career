@@ -14,7 +14,7 @@ vi.mock('../services/geminiService', () => ({
 describe('Gemini-only provider abstraction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getAvailableGeminiModels.mockResolvedValue(['gemini-2.5-flash']);
+    getAvailableGeminiModels.mockResolvedValue(['gemini-3.8-flash']);
     callGeminiChat.mockResolvedValue('{"response":"Gemini response"}');
   });
 
