@@ -180,13 +180,13 @@ export async function importJobFromUrl(url: string): Promise<JobPosting> {
 export function parsePastedJobDescription(text: string): { title: string; company: string; location: string; skills: string[] } {
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const labeled = (pattern: RegExp) => lines.find(line => pattern.test(line))?.replace(/^[^:–—]+[:–—]\s*/, '').trim() || '';
-  const titleLine = lines.find(line => line.length < 120 && !/^(company|location|job type|employment type|salary|skills)\\s*[:–—]/i.test(line));
-  const title = labeled(/^(job title|position|role)\\s*[:–—]/i) || titleLine?.replace(/^#+\\s*/, '').trim().split(/\\s+at\\s+/i)[0] || '';
-  const labeledCompany = labeled(/^(company|employer|organization|hiring company)\\s*[:–—]/i);
-  const labeledLocation = labeled(/^(location|job location|work location|based in)\\s*[:–—]/i);
+  const titleLine = lines.find(line => line.length < 120 && !/^(company|location|job type|employment type|salary|skills)\s*[:–—]/i.test(line));
+  const title = labeled(/^(job title|position|role)\s*[:–—]/i) || titleLine?.replace(/^#+\s*/, '').trim().split(/\s+at\s+/i)[0] || '';
+  const labeledCompany = labeled(/^(company|employer|organization|hiring company)\s*[:–—]/i);
+  const labeledLocation = labeled(/^(location|job location|work location|based in)\s*[:–—]/i);
   const contextLine = lines.find(line => line !== titleLine && /[·|]/.test(line));
   const contextParts = contextLine?.split(/[·|]/).map(part => part.trim()).filter(Boolean) || [];
-  const company = labeledCompany || titleLine?.match(/\\s+at\\s+(.+)$/i)?.[1]?.trim() || contextParts[0] || '';
+  const company = labeledCompany || titleLine?.match(/\s+at\s+(.+)$/i)?.[1]?.trim() || contextParts[0] || '';
   const location = labeledLocation || contextParts.slice(1).join(', ') || '';
   const normalized = text.toLocaleLowerCase();
   const skills = SKILLS.filter(skill => normalized.includes(skill.toLocaleLowerCase()));
