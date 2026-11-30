@@ -82,10 +82,12 @@ export function getCitySuggestions(query: string, savedLocations: string[] = [],
   }
   return [...unique.values()].sort((a, b) =>
     Number(b.isStateName) - Number(a.isStateName) ||
+    Number(b.isSaved) - Number(a.isSaved) ||
     Number(b.isPrimary) - Number(a.isPrimary) ||
     a.name.length - b.name.length ||
     b.population - a.population ||
     b.importance - a.importance ||
     a.name.localeCompare(b.name)
   ).slice(0, 8).map(city => city.label);
+.slice(0, 8).map(city => city.label);
 }
