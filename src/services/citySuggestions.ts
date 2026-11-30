@@ -43,7 +43,7 @@ function geocodedCity(item: NominatimCityResult): RankedCity | null {
   const state = cleanCountrySuffix(address.state || address.state_district || address.region || '');
   const label = formatCity(name, state);
   if (!name || !label) return null;
-  return { label, name, state, population: parsePopulation(item.population ?? item.extratags?.population), importance: Number(item.importance) || 0, isStateName: false, isPrimary: true };
+  return { label, name, state, population: parsePopulation(item.population ?? item.extratags?.population), importance: Number(item.importance) || 0, isStateName: normalize(name) === normalize(state), isPrimary: !/[()]/.test(name) && name.length <= 35 };
 }
 function localCities(): RankedCity[] {
   const indianStates = State.getStatesOfCountry('IN');
