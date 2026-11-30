@@ -800,8 +800,7 @@ export const SourcingTab: React.FC = () => {
                       <CheckCircle className="w-3.5 h-3.5" />
                       <span>{isSelected ? t('Active Target Position') : t('Set as Target')}</span>
                     </button>
-                  )}
-                  )}
+                  ))}
 
                   <button
                     onClick={() =>
