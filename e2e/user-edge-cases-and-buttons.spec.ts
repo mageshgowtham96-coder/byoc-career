@@ -162,6 +162,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       return route.fulfill({
       status: 200,
       contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
       body: JSON.stringify([
         {display_name:'Chennai, Tamil Nadu, India',address:{city:'Chennai',state:'Tamil Nadu'},importance:0.65,extratags:{population:'7000000'}},
         {display_name:'Amadalavalasa, Andhra Pradesh, India',address:{city:'Amadalavalasa',state:'Andhra Pradesh'},importance:0.7,extratags:{population:'50000'}},
