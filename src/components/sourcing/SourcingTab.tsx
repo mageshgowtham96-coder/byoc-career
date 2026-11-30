@@ -121,7 +121,7 @@ export const SourcingTab: React.FC = () => {
     if (query.length < 2) { setGeocodedCitySuggestions([]); return; }
     const cacheKey = query.toLowerCase();
     const cached = citySuggestionCache.get(cacheKey);
-    if (cached) { setGeocodedCitySuggestions(cached); return; }
+    if (cached?.length) { setGeocodedCitySuggestions(cached); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
@@ -136,7 +136,7 @@ export const SourcingTab: React.FC = () => {
         const response = await fetch(url.toString(), { signal: controller.signal, headers: { Accept: 'application/json' } });
         if (!response.ok) return;
         const data = await response.json() as NominatimCityResult[];
-        citySuggestionCache.set(cacheKey, data);
+        if (data.length) citySuggestionCache.set(cacheKey, data);
         setGeocodedCitySuggestions(data);
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError')) setGeocodedCitySuggestions([]);
