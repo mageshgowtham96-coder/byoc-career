@@ -25,7 +25,7 @@ public class MainActivity extends BridgeActivity {
         if (value == null || value.length() == 0 || getBridge() == null || getBridge().getWebView() == null) return;
         String escaped = JSONObject.quote(value.toString());
         android.webkit.WebView webView = getBridge().getWebView();
-        Runnable dispatch = new Runnable() {
+        Runnable dispatch = new Runnable() {\n            private int attempts = 0;
             @Override
             public void run() {
                 if (webView.getProgress() < 100) {
