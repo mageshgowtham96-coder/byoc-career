@@ -19,7 +19,11 @@ describe('offline city autocomplete', () => {
     expect(results.every(label => label.toLocaleLowerCase().startsWith(sample.name.slice(0, 2).toLocaleLowerCase()))).toBe(true);
   });
 
-  it('does not echo the active query when it is persisted as a preferred location', () => {\n    expect(getCitySuggestions('Che', ['Che'], [])).not.toContain('Che');\n  });\n\n  it('prioritizes names matching state names and shorter primary city names', () => {
+  it('does not echo the active query when it is persisted as a preferred location', () => {
+    expect(getCitySuggestions('Che', ['Che'], [])).not.toContain('Che');
+  });
+
+  it('prioritizes names matching state names and shorter primary city names', () => {
     const suggestions = getCitySuggestions('Ch', [], [
       { address: { city: 'Chandigarh', state: 'Chandigarh' }, importance: 0.4 },
       { address: { city: 'Chennai Sub-locality Long Name', state: 'Tamil Nadu' }, importance: 0.9 }
