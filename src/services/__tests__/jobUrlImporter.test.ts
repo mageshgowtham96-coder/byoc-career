@@ -15,6 +15,18 @@ describe('job URL extraction trust guards', () => {
     expect(result?.jobDescriptionRaw).not.toContain('<p>');
     expect(result?.extractionSource).toBe('structured-json-ld');
   });
+  it('extracts long job descriptions from Next.js __NEXT_DATA__ hydrated payloads', () => {
+    const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({props:{pageProps:{job:{job_title:'Operations Manager',company_name:'Veho Tech Inc',job_description:'<p>'+longDescription+'</p>',responsibilities:'Lead ground operations.'}}}})}</script>`;
+    const result = extractJobPostingFromHtml(html);
+    expect(result?.title).toBe('Operations Manager');
+    expect(result?.company).toBe('Veho Tech Inc');
+    expect(result?.jobDescriptionRaw).toContain('Responsibilities include');
+    expect(result?.extractionSource).toBe('hydrated-json');
+  });
+  it('extracts JSON-LD descriptions even when the visible page body is empty', () => {
+    const html = `<div id="__next"></div><script type="application/ld+json">${JSON.stringify({'@type':'JobPosting',title:'Operations Manager',hiringOrganization:{name:'Veho Tech Inc'},description:'<p>'+longDescription+'</p>'})}</script>`;
+    expect(extractJobPostingFromHtml(html)?.jobDescriptionRaw.length).toBeGreaterThanOrEqual(180);
+  });
   it('reads nested JSON-LD arrays and TELECOMMUTE', () => {
     const html = `<script type="application/ld+json">${JSON.stringify([{'@graph':[{'@type':'JobPosting',title:'Remote Analyst',hiringOrganization:{name:'Acme'},jobLocationType:'TELECOMMUTE',description:longDescription}]}])}</script>`;
     expect(extractJobPostingFromHtml(html)?.workplaceType).toBe('Remote');
