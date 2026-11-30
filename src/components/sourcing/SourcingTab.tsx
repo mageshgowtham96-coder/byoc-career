@@ -13,6 +13,7 @@ import {
 } from '../../services/jobSearchService';
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions, expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
+import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
 
 import {
   Search,
@@ -38,7 +39,7 @@ import {
 } from 'lucide-react';
 
 
-const citySuggestionCache = new Map<string, string[]>();
+const citySuggestionCache = new Map<string, NominatimCityResult[]>();
 
 
 export const SourcingTab: React.FC = () => {
@@ -109,36 +110,34 @@ export const SourcingTab: React.FC = () => {
 
   const resumeIngested = hasMasterResume();
   const locationCandidates = React.useMemo(()=>Array.from(new Set([
-    ...jobs.map(j=>j.location.split(/[·,]/)[0].trim()),
+    ...jobs.map(j=>j.location.trim()),
     masterResume?.contactInfo.location || '',
     ...candidatePreferences.preferredLocations
   ].filter(Boolean))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
-  const [geocodedCitySuggestions, setGeocodedCitySuggestions] = useState<string[]>([]);
-  const locationSuggestions = optionalLocation.trim().length>=2 ? Array.from(new Set([
-    ...locationCandidates.filter(value=>value.toLowerCase().includes(optionalLocation.trim().toLowerCase())),
-    ...geocodedCitySuggestions
-  ])).slice(0,6) : [];
+  const [geocodedCitySuggestions, setGeocodedCitySuggestions] = useState<NominatimCityResult[]>([]);
+  const locationSuggestions = getCitySuggestions(optionalLocation, locationCandidates, geocodedCitySuggestions);
   React.useEffect(() => {
     const query = optionalLocation.trim();
     if (query.length < 2) { setGeocodedCitySuggestions([]); return; }
     const cacheKey = query.toLowerCase();
     const cached = citySuggestionCache.get(cacheKey);
-    if (cached) { setGeocodedCitySuggestions(cached); return; }
+    if (cached?.length) { setGeocodedCitySuggestions(cached); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
         const url = new URL('https://nominatim.openstreetmap.org/search');
         url.searchParams.set('format', 'jsonv2');
         url.searchParams.set('countrycodes', 'in');
-        url.searchParams.set('limit', '6');
+        url.searchParams.set('limit', '12');
         url.searchParams.set('addressdetails', '1');
+        url.searchParams.set('featuretype', 'city');
+        url.searchParams.set('extratags', '1');
         url.searchParams.set('q', query);
         const response = await fetch(url.toString(), { signal: controller.signal, headers: { Accept: 'application/json' } });
         if (!response.ok) return;
-        const data = await response.json() as Array<{ display_name?: string; address?: Record<string, string> }>;
-        const suggestions = Array.from(new Set(data.map(item => item.address?.city || item.address?.town || item.address?.village || item.address?.municipality || item.address?.county || item.display_name?.split(',')[0] || '')));
-        citySuggestionCache.set(cacheKey, suggestions);
-        setGeocodedCitySuggestions(suggestions);
+        const data = await response.json() as NominatimCityResult[];
+        if (data.length) citySuggestionCache.set(cacheKey, data);
+        setGeocodedCitySuggestions(data);
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError')) setGeocodedCitySuggestions([]);
       }
@@ -147,7 +146,7 @@ export const SourcingTab: React.FC = () => {
   }, [optionalLocation]);
 
 
-  const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.rawText||'',jobs.map(j=>j.title)),[searchQuery,masterResume?.rawText,jobs]);
+  const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.experiences?.map(experience=>experience.role)||[],jobs.map(j=>j.title)),[searchQuery,masterResume?.experiences,jobs]);
   const handleDiscoverJobs=async(title=searchQuery)=>{
     setIsDiscoveringJobs(true);
     try{
@@ -395,7 +394,7 @@ export const SourcingTab: React.FC = () => {
           <input id="sourcing-location-filter" type="text" aria-label="Preferred city" value={optionalLocation} onFocus={()=>setLocationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
             onChange={(e)=>{const value=e.target.value;setOptionalLocation(value);setCandidatePreferences({preferredLocations:value.trim()?[value.trim()]:[]});setLocationSuggestionsOpen(true);}}
             placeholder={t('Enter preferred city')} autoComplete="off" className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
-          {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
+          {locationSuggestionsOpen&&locationSuggestions.length>0&&<div role="listbox" aria-label="City suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map((city,i)=><button type="button" role="option" aria-selected={false} key={city} id={'city-option-'+i} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
         </div>
         <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for suggestions. Choosing a role searches listings; location suggestions use saved roles and OpenStreetMap.</p>
       </div>

@@ -1,13 +1,35 @@
-/** Cross-industry role suggestions. Free-text roles are always allowed. */
+/** Cross-industry occupation suggestions. Resume prose and skill lists are never indexed. */
 const OCCUPATIONS = [
-  'Accountant','Accounting Assistant','Accounts Payable Specialist','Accounts Receivable Specialist','Auditor','Tax Analyst','Financial Analyst','Bank Teller','Banking Operations Analyst','Credit Analyst','Fraud Risk Analyst','Transaction Monitoring Analyst','Compliance Analyst','Risk Analyst',
-  'Registered Nurse','Nurse Practitioner','Medical Assistant','Healthcare Administrator','Pharmacist','Medical Coder','Clinical Research Coordinator','Physician','Dentist','Physiotherapist','Radiology Technician','Lab Technician','Caregiver','Patient Coordinator',
-  'Retail Associate','Store Manager','Retail Operations Manager','Merchandiser','Cashier','Inventory Associate','Customer Service Representative','Customer Support Specialist','Call Center Agent','Sales Associate','Sales Representative','Account Executive','Business Development Representative','Sales Manager','Marketing Specialist','Digital Marketing Manager','SEO Specialist','Content Writer','Social Media Manager','Graphic Designer',
-  'Human Resources Assistant','HR Generalist','Recruiter','Talent Acquisition Specialist','Payroll Specialist','Office Administrator','Administrative Assistant','Executive Assistant','Operations Analyst','Operations Manager','Business Analyst','Project Coordinator','Project Manager','Program Manager','Product Manager',
-  'Teacher','Teaching Assistant','School Administrator','Academic Coordinator','Tutor','Instructional Designer','Professor','Education Counselor',
-  'Logistics Coordinator','Supply Chain Analyst','Warehouse Associate','Warehouse Manager','Delivery Driver','Procurement Specialist','Purchasing Manager','Transport Manager',
-  'Electrician','Plumber','Carpenter','Mechanic','HVAC Technician','Construction Manager','Civil Engineer','Quality Inspector','Manufacturing Technician','Production Supervisor','Safety Officer',
-  'Software Engineer','Frontend Developer','Backend Developer','Full Stack Developer','QA Engineer','Quality Assurance Analyst','Test Automation Engineer','IT Support Specialist','System Administrator','Network Engineer','Data Analyst','Data Scientist','Database Administrator','Cybersecurity Analyst','UX Designer','Technical Writer'
+  // Software, IT, infrastructure and security
+  'Software Engineer','Software Developer','Frontend Developer','Backend Developer','Full Stack Developer','Mobile App Developer','Android Developer','iOS Developer','Web Developer','Application Developer','DevOps Engineer','Site Reliability Engineer','Cloud Engineer','Cloud Architect','IT Support Specialist','Help Desk Technician','System Administrator','Network Engineer','Network Administrator','IT Manager','Solutions Architect','Technical Support Engineer','QA Engineer','Quality Assurance Analyst','Test Engineer','Test Automation Engineer','Manual Tester','Performance Tester','Cybersecurity Analyst','Security Engineer','Information Security Analyst','SOC Analyst','Penetration Tester','Database Administrator','Database Developer','Technical Writer',
+  // Data and AI
+  'Data Analyst','Business Intelligence Analyst','BI Developer','Data Scientist','Machine Learning Engineer','AI Engineer','AI Research Scientist','Data Engineer','Analytics Engineer','Statistician','Research Analyst','Data Quality Analyst',
+  // Banking and financial services
+  'Bank Teller','Banking Operations Analyst','Branch Manager','Relationship Manager','Loan Officer','Credit Analyst','Underwriter','Investment Analyst','Financial Advisor','Wealth Manager','Financial Planner','Treasury Analyst','Payments Analyst','KYC Analyst','AML Analyst','Transaction Monitoring Analyst','Fraud Analyst','Fraud Risk Analyst','Risk Analyst','Risk Manager','Compliance Analyst','Regulatory Compliance Officer','Insurance Claims Analyst','Actuary',
+  // Healthcare, nursing and allied health
+  'Registered Nurse','Staff Nurse','Nurse Practitioner','Nursing Assistant','Medical Assistant','Physician','General Practitioner','Surgeon','Dentist','Pharmacist','Pharmacy Technician','Physiotherapist','Occupational Therapist','Radiology Technician','Medical Laboratory Technician','Lab Technician','Medical Coder','Medical Billing Specialist','Clinical Research Coordinator','Healthcare Administrator','Hospital Administrator','Patient Care Coordinator','Caregiver','Health Information Manager','Public Health Specialist','Dietitian','Psychologist',
+  // Engineering, construction and manufacturing
+  'Mechanical Engineer','Electrical Engineer','Electronics Engineer','Civil Engineer','Chemical Engineer','Industrial Engineer','Production Engineer','Manufacturing Engineer','Process Engineer','Automation Engineer','Robotics Engineer','Quality Engineer','Quality Inspector','Quality Control Technician','Manufacturing Technician','Production Technician','Production Supervisor','Plant Manager','Maintenance Engineer','Maintenance Technician','Safety Officer','HSE Officer','Construction Manager','Site Engineer','Project Engineer','Architect','CAD Designer','Design Engineer','Electrician','Plumber','Carpenter','Welder','Mechanic','HVAC Technician','Surveyor',
+  // Sales and business development
+  'Sales Associate','Sales Representative','Sales Executive','Account Executive','Key Account Manager','Account Manager','Business Development Representative','Business Development Manager','Sales Manager','Regional Sales Manager','Inside Sales Representative','Field Sales Representative','Pre Sales Engineer','Customer Success Manager','Channel Partner Manager',
+  // Marketing, communications and design
+  'Marketing Specialist','Marketing Manager','Digital Marketing Specialist','Digital Marketing Manager','SEO Specialist','SEM Specialist','Content Writer','Copywriter','Content Strategist','Social Media Manager','Social Media Specialist','Brand Manager','Public Relations Specialist','Communications Manager','Market Research Analyst','Graphic Designer','UI Designer','UX Designer','Product Designer','Visual Designer','Video Editor','Photographer',
+  // Human resources and recruitment
+  'Human Resources Assistant','HR Assistant','HR Generalist','HR Manager','HR Business Partner','Recruiter','Technical Recruiter','Talent Acquisition Specialist','Talent Acquisition Manager','Learning and Development Specialist','Training Manager','Payroll Specialist','Compensation Analyst','Employee Relations Specialist',
+  // Operations, logistics and supply chain
+  'Operations Analyst','Operations Associate','Operations Manager','Operations Coordinator','Business Analyst','Project Coordinator','Project Manager','Program Manager','Product Manager','Product Owner','Process Improvement Analyst','Logistics Coordinator','Logistics Manager','Supply Chain Analyst','Supply Chain Manager','Warehouse Associate','Warehouse Manager','Inventory Manager','Inventory Associate','Procurement Specialist','Purchasing Manager','Buyer','Transport Manager','Fleet Manager','Delivery Driver','Dispatch Coordinator',
+  // Finance and accounting
+  'Accountant','Accounting Assistant','Accounts Payable Specialist','Accounts Receivable Specialist','Bookkeeper','Auditor','Internal Auditor','Tax Analyst','Tax Accountant','Financial Analyst','Finance Manager','Controller','Cost Accountant','Billing Specialist',
+  // Legal
+  'Lawyer','Attorney','Legal Counsel','Legal Assistant','Paralegal','Legal Secretary','Contract Manager','Contract Analyst','Compliance Officer',
+  // Education
+  'Teacher','Primary School Teacher','Secondary School Teacher','Teaching Assistant','School Administrator','Academic Coordinator','Tutor','Instructional Designer','Professor','Lecturer','Education Counselor','Special Education Teacher',
+  // Customer support and service
+  'Customer Service Representative','Customer Support Specialist','Customer Support Agent','Call Center Agent','Contact Center Representative','Technical Support Representative','Service Desk Analyst','Customer Experience Specialist',
+  // Hospitality, tourism and food service
+  'Hotel Manager','Front Desk Agent','Front Office Manager','Guest Relations Officer','Housekeeping Supervisor','Restaurant Manager','Chef','Cook','Food and Beverage Manager','Barista','Waiter','Event Coordinator','Tour Guide','Travel Consultant',
+  // Retail and administration
+  'Retail Associate','Store Manager','Retail Operations Manager','Merchandiser','Cashier','Visual Merchandiser','Office Administrator','Administrative Assistant','Executive Assistant','Receptionist','Data Entry Operator','Document Controller'
 ];
 const SHORT_FORMS: Record<string,string[]> = {
   hr:['Human Resources Assistant','HR Generalist','Recruiter','Talent Acquisition Specialist'],
@@ -59,17 +81,22 @@ function distance(a:string,b:string):number {
   }
   return prev[b.length];
 }
-export function getOccupationSuggestions(query:string, resumeText='', cachedJobTitles:string[]=[]):string[] {
+const SENTENCE_START = /^(maintained|managed|led|developed|created|implemented|provided|achieved|improved|delivered|coordinated|supported|responsible for|worked on|built|handled|ensured|conducted|performed|executed|increased|decreased|reduced|resolved|processed|trained|assisted|collaborated|analysed|analyzed|reviewed|prepared|facilitated|streamlined|generated|monitored|tracked|completed|utilized|leveraged)\b/i;
+export function isConciseJobTitle(value:string):boolean {
+ const title=value.trim();
+ return title.length>=2&&title.length<=55&&!/[.:;!?\n\r•]/.test(title)&&!SENTENCE_START.test(title);
+}
+export function getOccupationSuggestions(query:string, experienceRoles:string[] = [], cachedJobTitles:string[]=[]):string[] {
   const q=normalize(query); if(q.length<2)return [];
-  const candidates=[...OCCUPATIONS,...cachedJobTitles,...resumeText.split(/[\n,;|]/).map(x=>x.trim()).filter(x=>x.length>2)];
+  const candidates=[...OCCUPATIONS,...cachedJobTitles,...experienceRoles];
   const expanded=[...(SHORT_FORMS[q]||[]),...expandOccupationSearchTermsLocally(query)];
-  const unique=[...new Set([...candidates,...expanded].map(x=>x.trim()).filter(Boolean))];
+  const unique=[...new Set([...candidates,...expanded].map(x=>x.trim()).filter(isConciseJobTitle))];
   return unique.map(title=>{
     const n=normalize(title), words=n.split(' ');
     const prefix=n.startsWith(q)?0:words.some(w=>w.startsWith(q))?1:2;
     const typo=Math.min(distance(q,n),...words.map(w=>distance(q,w)));
     const contains=n.includes(q)||q.split(' ').every(w=>n.includes(w));
-    return {title,score:contains?prefix*100+typo:typo*100+prefix};
+    return {title,score:expanded.includes(title)?-1000+(contains?prefix*100+typo:typo*100+prefix):(contains?prefix*100+typo:typo*100+prefix)};
   }).filter(x=>normalize(x.title)!==q).filter(x=>normalize(x.title).includes(q)||distance(q,normalize(x.title))<=1||normalize(x.title).split(' ').some(w=>distance(q,w)<=1)||expanded.includes(x.title))
     .sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title)).slice(0,9).map(x=>x.title);
 }

@@ -57,22 +57,23 @@ async function register(page: Page) {
   return recoveryCode;
 }
 
-async function saveResumeFromManualPaste(page: Page) {
+async function saveResumeFromManualPaste(page: Page, resumeText = sampleResume) {
   await page.getByRole('button', { name: 'My Resume', exact: true }).click();
   const paste = page.getByPlaceholder(/Paste full resume text here/i);
-  await paste.fill(sampleResume);
+  await paste.fill(resumeText);
   await page.getByRole('button', { name: 'Parse Pasted Content' }).click();
   await expect(page.getByText('Mandatory Review Gate — Confirm Before Saving')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Approve & Save to Master Profile' }).click();
   await expect(page.getByText('Master Resume Saved ✓')).toBeVisible({ timeout: 10_000 });
 }
 
-async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company') {
+async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company', location = '') {
   await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
   await page.getByRole('button', { name: 'Or paste job description text', exact: true }).click();
   const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
   await dialogForm.getByPlaceholder('Enter job title').fill(role);
   await dialogForm.getByPlaceholder('Enter company name').fill(company);
+  await dialogForm.getByPlaceholder('Any city or Remote').fill(location);
   await dialogForm.getByPlaceholder('Paste a job link (URL)').fill('https://example.test/jobs/qa');
   await dialogForm.getByPlaceholder('Or paste job description text').fill(
     'Responsibilities: test web applications, create automated regression tests, report defects. Requirements: Playwright, TypeScript, SQL, API testing.'
@@ -140,8 +141,17 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     }
   });
 
-  test('local two-character occupation typeahead does not call Gemini; job details and application actions work', async ({ page }) => {
+  test('occupation and city autocomplete return clean prefix-ranked suggestions without Gemini', async ({ page }) => {
     await register(page);
+    const autocompleteResume = [
+      'BYOC Candidate',
+      'Finance Analyst',
+      'Summary: Financial operations analyst with collections and reconciliation experience.',
+      'Experience: Finance Analyst at Example Company from 2022 to 2025.',
+      'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
+      'Skills: Excel, SQL, reconciliation.'
+    ].join('\n');
+    await saveResumeFromManualPaste(page, autocompleteResume);
     let geminiCalls = 0;
     await page.route('**/generativelanguage.googleapis.com/**', route => {
       geminiCalls++;
@@ -150,13 +160,27 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
     const occupation = page.getByPlaceholder('Enter job title');
-    await occupation.fill('Fr');
-    await expect(page.locator('[role="listbox"] [role="option"]').first()).toBeVisible();
-    await page.getByPlaceholder('Enter preferred city').fill('Tr');
-    expect(geminiCalls).toBe(0);
-    await occupation.fill('');
-    await page.getByPlaceholder('Enter preferred city').fill('');
+    await occupation.fill('Fi');
+    const roleOptions = page.locator('[role="listbox"] [role="option"]');
+    await expect(roleOptions.first()).toBeVisible();
+    await expect(roleOptions.filter({hasText:'Financial Analyst'})).toBeVisible();
+    await expect(roleOptions.filter({hasText:'Financial Performance & Retention'})).toHaveCount(0);
+    await expect(roleOptions.filter({hasText:'Maintained exceptional due-collection'})).toHaveCount(0);
 
+    // Saved/imported city candidates are filtered locally before geocoding.
+    await addCustomJob(page, 'City Fixture', 'City Fixture Co', 'Chennai, Tamil Nadu');
+    const city = page.getByPlaceholder('Enter preferred city');
+    await city.fill('Che');
+    await expect(city).toHaveValue('Che');
+    const cityOptions = page.getByRole('listbox', { name: 'City suggestions' }).getByRole('option');
+    await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu');
+    await expect(cityOptions.filter({hasText:'Amadalavalasa'})).toHaveCount(0);
+    await expect(cityOptions.filter({hasText:'Ranni'})).toHaveCount(0);
+    await expect(cityOptions.filter({hasText:/^Che$/})).toHaveCount(0);
+    expect(geminiCalls).toBe(0);
+
+    await occupation.fill('');
+    await city.fill('');
     await addCustomJob(page);
     const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
     const card = jobHeading.locator('xpath=../../..');
@@ -224,7 +248,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await register(page);
     const url = 'https://blocked.example.test/jobs/partial';
     await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No structured job data</body></html>' }));
-    await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\\nEnable JavaScript and cookies' }));
+    await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\nEnable JavaScript and cookies' }));
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
     await page.getByPlaceholder(/Paste a job link/i).fill(url);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
