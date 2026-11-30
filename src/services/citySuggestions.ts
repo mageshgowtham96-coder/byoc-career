@@ -1,3 +1,5 @@
+import { City, State } from 'country-state-city';
+
 export interface CitySuggestionAddress {
   city?: string;
   town?: string;
@@ -14,55 +16,66 @@ export interface NominatimCityResult {
   population?: number | string;
   extratags?: { population?: string };
 }
-type RankedCity = { label:string; name:string; state:string; population:number; importance:number };
-const normalize = (value:string) => value.trim().toLowerCase();
-const parsePopulation = (value:number|string|undefined):number => {
-  if(typeof value==='number') return Number.isFinite(value)&&value>0?value:0;
-  const parsed=Number(value?.replace(/[^0-9]/g,''));
-  return Number.isFinite(parsed)&&parsed>0?parsed:0;
+type RankedCity = { label: string; name: string; state: string; population: number; importance: number; isStateName: boolean; isPrimary: boolean };
+const normalize = (value: string) => value.trim().toLocaleLowerCase();
+const cleanCountrySuffix = (value: string): string => /^(india|in|remote|worldwide)$/i.test(value.trim()) ? '' : value.trim();
+const formatCity = (name: string, state: string): string => {
+  const city = name.trim();
+  const region = cleanCountrySuffix(state);
+  return city && region ? `${city}, ${region}` : city;
 };
-function cleanCountrySuffix(value:string):string {
-  return /^(india|in|remote|worldwide)$/i.test(value.trim())?'':value.trim();
+const parsePopulation = (value: number | string | undefined): number => {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : 0;
+  const parsed = Number(value?.replace(/[^0-9]/g, ''));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+};
+function savedCity(value: string): RankedCity | null {
+  const parts = value.split(',').map(part => part.trim()).filter(Boolean);
+  const name = parts[0] || '';
+  if (/^(remote|worldwide|india|in)$/i.test(name)) return null;
+  const state = cleanCountrySuffix(parts[1] || '');
+  const label = formatCity(name, state);
+  return name && label ? { label, name, state, population: 0, importance: 0, isStateName: false, isPrimary: true } : null;
 }
-function formatCity(name:string,state:string):string {
-  const city=name.trim();
-  const region=cleanCountrySuffix(state);
-  return city&&region?city+', '+region:city;
+function geocodedCity(item: NominatimCityResult): RankedCity | null {
+  const address = item.address || {};
+  const name = address.city || address.town || address.municipality || '';
+  const state = cleanCountrySuffix(address.state || address.state_district || address.region || '');
+  const label = formatCity(name, state);
+  if (!name || !label) return null;
+  return { label, name, state, population: parsePopulation(item.population ?? item.extratags?.population), importance: Number(item.importance) || 0, isStateName: false, isPrimary: true };
 }
-function savedCity(value:string):RankedCity|null {
-  const parts=value.split(',').map(x=>x.trim()).filter(Boolean);
-  const name=parts[0]||'';
-  if(/^(remote|worldwide|india|in)$/i.test(name))return null;
-  const state=cleanCountrySuffix(parts[1]||'');
-  const label=formatCity(name,state);
-  if(!name||!label)return null;
-  return {label,name,state,population:0,importance:0};
+function localCities(): RankedCity[] {
+  const indianStates = State.getStatesOfCountry('IN');
+  const statesByCode = new Map(indianStates.map(state => [state.isoCode, state.name]));
+  const stateNames = new Set(indianStates.map(state => normalize(state.name)));
+  const indianCities = City.getCitiesOfCountry('IN') || [];
+  const globalCities = City.getAllCities();
+  const records = indianCities.length ? indianCities : globalCities;
+  return records.map(city => {
+    const state = statesByCode.get(city.stateCode) || '';
+    const name = city.name;
+    return { label: formatCity(name, state), name, state, population: 0, importance: 0, isStateName: stateNames.has(normalize(name)), isPrimary: !/[()]/.test(name) && name.length <= 35 };
+  }).filter(city => city.label && city.name);
 }
-function geocodedCity(item:NominatimCityResult):RankedCity|null {
-  const address=item.address||{};
-  const name=address.city||address.town||address.municipality||'';
-  const state=cleanCountrySuffix(address.state||address.state_district||address.region||'');
-  const label=formatCity(name,state);
-  if(!name||!label)return null;
-  return {label,name,state,population:parsePopulation(item.population??item.extratags?.population),importance:Number(item.importance)||0};
-}
-export function getCitySuggestions(query:string,savedLocations:string[]=[],geocodedResults:NominatimCityResult[]=[]):string[] {
-  const q=normalize(query);
-  if(q.length<2)return [];
-  const candidates=[...savedLocations.map(savedCity).filter((x):x is RankedCity=>Boolean(x)),...geocodedResults.map(geocodedCity).filter((x):x is RankedCity=>Boolean(x))];
-  const filtered=candidates.filter(city=>normalize(city.name).startsWith(q)&&normalize(city.name)!==q);
-  const unique:RankedCity[]=[];
-  for(const city of filtered){
-    const previousIndex=unique.findIndex(previous=>normalize(previous.name)===normalize(city.name)&&(!previous.state||!city.state||normalize(previous.state)===normalize(city.state)));
-    if(previousIndex<0){unique.push(city);continue;}
-    const previous=unique[previousIndex];
-    const state=city.state||previous.state;
-    unique[previousIndex]={label:formatCity(city.name,state),name:city.name,state,population:Math.max(previous.population,city.population),importance:Math.max(previous.importance,city.importance)};
+const offlineCityIndex = localCities();
+export function getCitySuggestions(query: string, savedLocations: string[] = [], geocodedResults: NominatimCityResult[] = []): string[] {
+  const q = normalize(query);
+  if (q.length < 1) return [];
+  const candidates = [...offlineCityIndex, ...savedLocations.map(savedCity).filter((city): city is RankedCity => Boolean(city)), ...geocodedResults.map(geocodedCity).filter((city): city is RankedCity => Boolean(city))];
+  const filtered = candidates.filter(city => normalize(city.name).startsWith(q));
+  const unique = new Map<string, RankedCity>();
+  for (const city of filtered) {
+    const key = `${normalize(city.name)}|${normalize(city.state)}`;
+    const previous = unique.get(key);
+    if (!previous || city.population > previous.population || city.importance > previous.importance) unique.set(key, { ...previous, ...city, population: Math.max(previous?.population || 0, city.population), importance: Math.max(previous?.importance || 0, city.importance) });
   }
-  return unique.sort((a,b)=>{
-    if(a.population&&b.population&&a.population!==b.population)return b.population-a.population;
-    if(a.importance!==b.importance)return b.importance-a.importance;
-    if(a.population!==b.population)return b.population-a.population;
-    return a.name.localeCompare(b.name);
-  }).slice(0,6).map(city=>city.label);
+  return [...unique.values()].sort((a, b) =>
+    Number(b.isStateName) - Number(a.isStateName) ||
+    Number(b.isPrimary) - Number(a.isPrimary) ||
+    a.name.length - b.name.length ||
+    b.population - a.population ||
+    b.importance - a.importance ||
+    a.name.localeCompare(b.name)
+  ).slice(0, 8).map(city => city.label);
 }
