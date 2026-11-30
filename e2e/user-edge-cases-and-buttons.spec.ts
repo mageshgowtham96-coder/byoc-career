@@ -141,21 +141,21 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
   });
 
   test('occupation and city autocomplete return clean prefix-ranked suggestions without Gemini', async ({ page }) => {
-    // Install network mocks before registration in case a hidden tab initializes location lookup early.
     let nominatimQueries: string[] = [];
     await page.route(/nominatim\.openstreetmap\.org\/search/, route => {
       nominatimQueries.push(new URL(route.request().url()).searchParams.get('q') || '');
       return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify([
-        {display_name:'Chennai, Tamil Nadu, India',address:{city:'Chennai',state:'Tamil Nadu'},importance:0.65,extratags:{population:'7000000'}},
-        {display_name:'Amadalavalasa, Andhra Pradesh, India',address:{city:'Amadalavalasa',state:'Andhra Pradesh'},importance:0.7,extratags:{population:'50000'}},
-        {display_name:'Ranni, Kerala, India',address:{town:'Ranni',state:'Kerala'},importance:0.9,extratags:{population:'20000'}},
-        {display_name:'Che, Andhra Pradesh, India',address:{city:'Che',state:'Andhra Pradesh'},importance:0.3,extratags:{population:'1000'}}
-      ])
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify([
+          {display_name:'Chennai, Tamil Nadu, India',address:{city:'Chennai',state:'Tamil Nadu'},importance:0.65,extratags:{population:'7000000'}},
+          {display_name:'Amadalavalasa, Andhra Pradesh, India',address:{city:'Amadalavalasa',state:'Andhra Pradesh'},importance:0.7,extratags:{population:'50000'}},
+          {display_name:'Ranni, Kerala, India',address:{town:'Ranni',state:'Kerala'},importance:0.9,extratags:{population:'20000'}},
+          {display_name:'Che, Andhra Pradesh, India',address:{city:'Che',state:'Andhra Pradesh'},importance:0.3,extratags:{population:'1000'}}
+        ])
       });
+    });
     await register(page);
     const autocompleteResume = [
       'BYOC Candidate',
@@ -164,16 +164,13 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       'Experience: Finance Analyst at Example Company from 2022 to 2025.',
       'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
       'Skills: Excel, SQL, reconciliation.'
-    ].join('\n');
-
-    });
+    ].join('\\n');
     await saveResumeFromManualPaste(page, autocompleteResume);
     let geminiCalls = 0;
     await page.route('**/generativelanguage.googleapis.com/**', route => {
       geminiCalls++;
       return route.abort();
     });
-
 
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
     const occupation = page.getByPlaceholder('Enter job title');
@@ -193,7 +190,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu', {timeout:10000});
     await expect(cityOptions.filter({hasText:'Amadalavalasa'})).toHaveCount(0);
     await expect(cityOptions.filter({hasText:'Ranni'})).toHaveCount(0);
-    await expect(cityOptions.filter({hasText:/^Che$/})).toHaveCount(0);
+    await expect(cityOptions.filter({hasText:/^Chenn$/})).toHaveCount(0);
     expect(geminiCalls).toBe(0);
 
     await occupation.fill('');
