@@ -14,6 +14,7 @@ import {
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions, expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
+import { parsePastedJobDescription } from '../../services/jobUrlImporter';
 
 import {
   Search,
@@ -42,7 +43,7 @@ import {
 const citySuggestionCache = new Map<string, NominatimCityResult[]>();
 
 
-export const SourcingTab: React.FC = () => {
+export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ sharedPayload }) => {
   const { t } = useIndianLanguage();
   const {
     jobs,
@@ -249,6 +250,43 @@ export const SourcingTab: React.FC = () => {
       message: `Selected ${job.title} at ${job.company} for Vetting & Customization.`
     });
   };
+
+  const handlePasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) { addToast({ type: 'info', title: 'Clipboard Empty', message: 'Copy a job description first.' }); return; }
+      setCustomRawJD(text);
+      const parsed = parsePastedJobDescription(text);
+      if (parsed.title) setCustomTitle(parsed.title);
+      if (parsed.company) setCustomCompany(parsed.company);
+      if (parsed.location) setCustomLocation(parsed.location);
+      if (parsed.skills.length) setCustomSkills(parsed.skills.join(', '));
+      addToast({ type: 'success', title: 'Clipboard Pasted', message: 'Job details and skills were extracted locally without using AI tokens.' });
+    } catch {
+      addToast({ type: 'warning', title: 'Clipboard Access Unavailable', message: 'Clipboard permission was denied. Paste the text into the description field manually.' });
+    }
+  };
+  React.useEffect(() => {
+    if (!sharedPayload?.trim()) return;
+    const payload = sharedPayload.trim();
+    const urlMatch = payload.match(/https?:\\/\\/[^\\s<>()]+/i);
+    if (urlMatch) {
+      setActiveTab('sourcing');
+      setJobUrlInput(urlMatch[0].replace(/[.,;!?]+$/, ''));
+      setShowAddJobModal(false);
+      addToast({ type: 'info', title: 'Shared Job Link Received', message: 'The shared URL is ready for job-description import.' });
+      return;
+    }
+    const parsed = parsePastedJobDescription(payload);
+    setActiveTab('sourcing');
+    setCustomRawJD(payload);
+    if (parsed.title) setCustomTitle(parsed.title);
+    if (parsed.company) setCustomCompany(parsed.company);
+    if (parsed.location) setCustomLocation(parsed.location);
+    if (parsed.skills.length) setCustomSkills(parsed.skills.join(', '));
+    setShowAddJobModal(true);
+    addToast({ type: 'success', title: 'Shared Job Text Received', message: 'Details were parsed locally. Review and save the job description.' });
+  }, [sharedPayload]);
 
   const handleCreateCustomJob = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1100,8 +1138,10 @@ export const SourcingTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Raw Job Description Text *
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-slate-300">Raw Job Description Text *</label>
+                  <button type="button" onClick={handlePasteFromClipboard} className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 text-xs font-bold shadow-sm shadow-amber-400/20 hover:brightness-110">Paste From Clipboard</button>
+                </div>
                 </label>
                 <textarea
                   rows={6}
