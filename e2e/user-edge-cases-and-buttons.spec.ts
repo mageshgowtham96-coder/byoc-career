@@ -150,15 +150,9 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
       'Skills: Excel, SQL, reconciliation.'
     ].join('\n');
-    await saveResumeFromManualPaste(page, autocompleteResume);
-    let geminiCalls = 0;
-    await page.route('**/generativelanguage.googleapis.com/**', route => {
-      geminiCalls++;
-      return route.abort();
-    });
-    let nominatimRequests = 0;
+    let nominatimQueries: string[] = [];
     await page.route(/nominatim\.openstreetmap\.org\/search/, route => {
-      nominatimRequests++;
+      nominatimQueries.push(new URL(route.request().url()).searchParams.get('q') || '');
       return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -171,6 +165,13 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       ])
       });
     });
+    await saveResumeFromManualPaste(page, autocompleteResume);
+    let geminiCalls = 0;
+    await page.route('**/generativelanguage.googleapis.com/**', route => {
+      geminiCalls++;
+      return route.abort();
+    });
+
 
     await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
     const occupation = page.getByPlaceholder('Enter job title');
@@ -185,7 +186,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await city.fill('');
     await city.fill('Chenn');
     await expect(city).toHaveValue('Chenn');
-    await expect.poll(()=>nominatimRequests,{timeout:10000}).toBeGreaterThan(0);
+    await expect.poll(()=>nominatimQueries.includes('Chenn'),{timeout:10000}).toBe(true);
     const cityOptions = page.getByRole('listbox', { name: 'City suggestions' }).getByRole('option');
     await expect(cityOptions.first()).toHaveText('Chennai, Tamil Nadu', {timeout:10000});
     await expect(cityOptions.filter({hasText:'Amadalavalasa'})).toHaveCount(0);
