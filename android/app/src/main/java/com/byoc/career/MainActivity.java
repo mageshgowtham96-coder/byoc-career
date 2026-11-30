@@ -25,10 +25,12 @@ public class MainActivity extends BridgeActivity {
         if (value == null || value.length() == 0 || getBridge() == null || getBridge().getWebView() == null) return;
         String escaped = JSONObject.quote(value.toString());
         android.webkit.WebView webView = getBridge().getWebView();
-        Runnable dispatch = new Runnable() {\n            private int attempts = 0;
+        Runnable dispatch = new Runnable() {
+            private int attempts = 0;
+            private int attempts = 0;
             @Override
             public void run() {
-                if (webView.getProgress() < 100) {
+                if (webView.getProgress() < 100 && attempts++ < 100) {
                     webView.postDelayed(this, 100);
                     return;
                 }
