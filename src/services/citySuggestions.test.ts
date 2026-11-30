@@ -35,7 +35,8 @@ describe('offline city autocomplete', () => {
   });
 
   it('falls back to the bundled global city data when India has no matching prefix', () => {
-    const globalSample = City.getAllCities().find(city => !(City.getCitiesOfCountry('IN') || []).some(indian => indian.name === city.name));
+    const indiaNames = (City.getCitiesOfCountry('IN') || []).map(city => city.name.toLocaleLowerCase());
+    const globalSample = City.getAllCities().find(city => city.name.length >= 3 && !indiaNames.some(name => name.startsWith(city.name.slice(0, 3).toLocaleLowerCase())));
     if (!globalSample) return;
     const results = getCitySuggestions(globalSample.name.slice(0, 3), [], []);
     expect(results.some(label => label.startsWith(globalSample.name + ', '))).toBe(true);
