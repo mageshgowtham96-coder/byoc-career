@@ -426,7 +426,7 @@ export const CustomizationTab: React.FC = () => {
                 ? currentArtifact.variants && currentArtifact.variants.length > 0
                   ? '3 Sibling Tailoring Variations Ready'
                   : 'Basic Resume Ready'
-                : t(t('Create 3 Resume Versions'))}
+                : t('Create 3 Resume Versions')}
             </h3>
             <p className="text-xs text-slate-400 max-w-xl mt-1 leading-relaxed">
               Generates 3 framing angles. Replacement bullets and listed skills are checked against your Master Resume; AI-written summaries, cover letters, and talking points still require your review before use.
