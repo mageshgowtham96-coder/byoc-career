@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { extractJobPostingFromHtml, parseReaderMarkdown, importJobFromUrl } from '../jobUrlImporter';
+import { extractJobPostingFromHtml, parseReaderMarkdown, importJobFromUrl, parsePastedJobDescription } from '../jobUrlImporter';
 
 const longDescription = ('Responsibilities include designing, building, testing and maintaining reliable services. ' +
   'Required qualifications include communication, documentation, collaboration and problem solving. ').repeat(3);
@@ -64,5 +64,22 @@ describe('job URL extraction trust guards', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toContain('r.jina.ai/');
     fetchMock.mockRestore();
+  });
+});
+
+describe('clipboard text parsing (no AI calls)', () => {
+  it('extracts labeled job fields and skills deterministically', () => {
+    const parsed = parsePastedJobDescription(`Job Title: Support Engineer
+Company: Example Corp
+Location: Chennai, Tamil Nadu
+Required Skills: Python, SQL, Customer Support
+
+Responsibilities include troubleshooting user issues, documenting solutions, and collaborating with engineering teams.`);
+    expect(parsed.title).toBe('Support Engineer');
+    expect(parsed.company).toBe('Example Corp');
+    expect(parsed.location).toBe('Chennai, Tamil Nadu');
+    expect(parsed.skills).toContain('Python');
+    expect(parsed.skills).toContain('SQL');
+    expect(parsed.skills).toContain('Customer Support');
   });
 });
