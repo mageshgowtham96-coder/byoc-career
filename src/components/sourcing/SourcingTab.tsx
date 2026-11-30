@@ -1142,7 +1142,6 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                   <label className="block text-xs font-semibold text-slate-300">Raw Job Description Text *</label>
                   <button type="button" onClick={handlePasteFromClipboard} className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 text-xs font-bold shadow-sm shadow-amber-400/20 hover:brightness-110">Paste From Clipboard</button>
                 </div>
-                </label>
                 <textarea
                   rows={6}
                   value={customRawJD}
