@@ -58,7 +58,7 @@ function localCities(): RankedCity[] {
     return { label: formatCity(name, state), name, state, population: 0, importance: 0, isStateName: stateNames.has(normalize(name)), isPrimary: !/[()]/.test(name) && name.length <= 35 };
   }).filter(city => city.label && city.name);
 }
-const offlineCityIndex = localCities();
+const offlineCityIndex = localCities();\nconst globalCityIndex = City.getAllCities().map(city => {\n  const state = State.getStatesOfCountry(city.countryCode).find(item => item.isoCode === city.stateCode)?.name || city.stateCode;\n  return { label: formatCity(city.name, state), name: city.name, state, population: 0, importance: 0, isStateName: false, isPrimary: !/[()]/.test(city.name) && city.name.length <= 35 };\n});
 export function getCitySuggestions(query: string, savedLocations: string[] = [], geocodedResults: NominatimCityResult[] = []): string[] {
   const q = normalize(query);
   if (q.length < 1) return [];
