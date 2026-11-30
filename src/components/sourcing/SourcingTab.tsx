@@ -269,7 +269,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
   React.useEffect(() => {
     if (!sharedPayload?.trim()) return;
     const payload = sharedPayload.trim();
-    const urlMatch = payload.match(/https?:\\/\\/[^\\s<>()]+/i);
+    const urlMatch = payload.match(/https?:\/\/[^\s<>()]+/i);
     if (urlMatch) {
       setActiveTab('sourcing');
       setJobUrlInput(urlMatch[0].replace(/[.,;!?]+$/, ''));
