@@ -89,5 +89,4 @@ export function getCitySuggestions(query: string, savedLocations: string[] = [],
     b.importance - a.importance ||
     a.name.localeCompare(b.name)
   ).slice(0, 8).map(city => city.label);
-.slice(0, 8).map(city => city.label);
 }
