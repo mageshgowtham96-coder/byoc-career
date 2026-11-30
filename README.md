@@ -1,7 +1,7 @@
 # BYOC — Bring Your Own Career
 ### Local-First Career Search and Application Workspace
 
-BYOC is a client-side career workspace for resume intake, remote-job discovery, evidence-grounded AI drafts, document export, and manually tracked applications. Sensitive career records are kept in an AES-256-GCM encrypted local vault. BYOC does not provide a backend inbox connection or a complete global job-board index. AI actions explicitly send selected content from this device to Google Gemini using Gemini 2.5 Flash; local vault and manual workflows do not require AI. The Gemini API key is persisted only in the AES-256-GCM encrypted vault.
+BYOC is a client-side career workspace for resume intake, remote-job discovery, evidence-grounded AI drafts, document export, and manually tracked applications. Sensitive career records are kept in an AES-256-GCM encrypted local vault. BYOC does not provide a backend inbox connection or a complete global job-board index. AI actions explicitly send selected content from this device to Google Gemini using Gemini 3.8 Flash; local vault and manual workflows do not require AI. The Gemini API key is persisted only in the AES-256-GCM encrypted vault.
 
 ---
 
@@ -42,7 +42,7 @@ BYOC is a client-side career workspace for resume intake, remote-job discovery, 
 - **Traceable Extraction**: Regex-driven and header-indexed extraction with zero synthetic milestones.
 
 ### Part 5: Gemini AI Provider Reliability
-- **Model**: Uses `gemini-2.5-flash` through the official `@google/genai` SDK.
+- **Model**: Uses `gemini-3.8-flash` through the official `@google/genai` SDK.
 - **Systemic Experience Originality Lock**: Every LLM prompt constructor enforces strict anti-fabrication rules: the AI can only emphasize or reorder verified evidence.
 - **Schema Validation**: Validates structured outputs with fallback handling for malformed JSON, timeouts (45s), and HTTP rate limits (429).
 
