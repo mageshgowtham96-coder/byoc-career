@@ -96,7 +96,7 @@ export function getOccupationSuggestions(query:string, experienceRoles:string[] 
     const prefix=n.startsWith(q)?0:words.some(w=>w.startsWith(q))?1:2;
     const typo=Math.min(distance(q,n),...words.map(w=>distance(q,w)));
     const contains=n.includes(q)||q.split(' ').every(w=>n.includes(w));
-    return {title,score:contains?prefix*100+typo:typo*100+prefix};
+    return {title,score:expanded.includes(title)?-1000+(contains?prefix*100+typo:typo*100+prefix):(contains?prefix*100+typo:typo*100+prefix)};
   }).filter(x=>normalize(x.title)!==q).filter(x=>normalize(x.title).includes(q)||distance(q,normalize(x.title))<=1||normalize(x.title).split(' ').some(w=>distance(q,w)<=1)||expanded.includes(x.title))
     .sort((a,b)=>a.score-b.score||a.title.localeCompare(b.title)).slice(0,9).map(x=>x.title);
 }
