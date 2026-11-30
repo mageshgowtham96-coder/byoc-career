@@ -23,7 +23,6 @@ import {
   Eye,
   EyeOff,
   Cpu,
-  Fingerprint,
   Mail,
   RefreshCw,
   Database,
@@ -39,7 +38,6 @@ export const SettingsTab: React.FC = () => {
     setGeminiApiKey,
     setIsLiveApiMode,
     user,
-    toggleBiometricEnrollment,
     emailInteractions,
     runEmailSync,
     isEmailSyncing,
@@ -223,7 +221,7 @@ export const SettingsTab: React.FC = () => {
     <div className="space-y-6 pb-20 max-w-4xl">
       <div>
         <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-          <Settings className="w-6 h-6 text-sky-400" />
+          <Settings className="w-6 h-6 text-amber-400" />
           <span>{t('Settings')}</span>
         </h2>
         <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
@@ -232,10 +230,10 @@ export const SettingsTab: React.FC = () => {
       </div>
 
       {/* Gemini Intelligence Configuration */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-4">
+      <section className="p-5 sm:p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
               <Cpu className="w-4 h-4" />
             </div>
             <div>
@@ -274,7 +272,7 @@ export const SettingsTab: React.FC = () => {
                 value={inputKey}
                 onChange={(e) => setInputKey(e.target.value)}
                 placeholder="AIza..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#070B14] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-sky-500 pr-10"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#070B14] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-amber-500 pr-10"
               />
               <button
                 type="button"
@@ -289,7 +287,7 @@ export const SettingsTab: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSaveKey}
-                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 Save Key
               </button>
@@ -322,7 +320,7 @@ export const SettingsTab: React.FC = () => {
           </div>
         )}
 
-        <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="pt-3 border-t border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
           <span>
             Gemini helps organize your resume, review jobs, tailor your resume, and prepare for interviews. Requests go directly from this device to Google. Your key is protected on this device.
           </span>
@@ -330,80 +328,11 @@ export const SettingsTab: React.FC = () => {
         </div>
       </section>
 
-      {/* Hardware Biometric Security Shield */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
-              <Fingerprint className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-white">In-Session Hardware Screen Shield</h3>
-              <p className="text-xs text-slate-400">
-                WebAuthn / Touch ID / Biometrics protect active unlocked sessions
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`text-xs font-mono font-semibold ${
-              user?.biometricEnabled ? 'text-emerald-400' : 'text-slate-400'
-            }`}
-          >
-            {user?.biometricEnabled ? 'Shield Enrolled' : 'Disabled'}
-          </span>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-800">
-          <div>
-            <span className="text-xs font-bold text-white block">Session Hardware Lock</span>
-            <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-              Adds a quick screen lock while BYOC is open. When you return, enter your password to access your saved information.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={async () => {
-              if (!user?.biometricEnabled) {
-                try {
-                  const { registerWebAuthnCredential } = await import('../../utils/webauthn');
-                  const reg = await registerWebAuthnCredential(user?.name || 'BYOC User', user?.email || 'user@byoc.app');
-                  if (reg.success && reg.credentialId) {
-                    toggleBiometricEnrollment(true, reg.credentialId);
-                  } else {
-                    addToast({
-                      type: 'warning',
-                      title: 'Biometric Enrollment Unsuccessful',
-                      message: reg.error || 'Hardware authentication cancelled or unsupported on this platform.'
-                    });
-                  }
-                } catch (e: unknown) {
-                  addToast({
-                    type: 'error',
-                    message: e instanceof Error ? e.message : 'Biometric registration failed'
-                  });
-                }
-              } else {
-                toggleBiometricEnrollment(false);
-              }
-            }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto ${
-              user?.biometricEnabled
-                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                : 'bg-indigo-600 hover:bg-indigo-500 text-white'
-            }`}
-          >
-            {user?.biometricEnabled ? 'Disable Shield' : 'Enroll Biometrics'}
-          </button>
-        </div>
-      </section>
-
       {/* Client-Side Email Vault */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-4">
+      <section className="p-5 sm:p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
               <Mail className="w-4 h-4" />
             </div>
             <div>
@@ -420,7 +349,7 @@ export const SettingsTab: React.FC = () => {
             disabled={isEmailSyncing}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isEmailSyncing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isEmailSyncing ? 'animate-spin' : ''}`} />
             <span>{isEmailSyncing ? 'Checking...' : 'Check saved email updates'}</span>
           </button>
         </div>
@@ -436,9 +365,9 @@ export const SettingsTab: React.FC = () => {
       </section>
 
       {/* Account and device protection */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-4">
+      <section className="p-5 sm:p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-400 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
             <Shield className="w-4 h-4" />
           </div>
           <div>
@@ -448,13 +377,13 @@ export const SettingsTab: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-          <div className="p-3.5 rounded-xl bg-[#070B14] border border-slate-800">
+          <div className="p-3.5 rounded-xl bg-[#070B14] border border-amber-500/20">
             <span className="text-[11px] text-slate-400 font-mono block">Account</span>
             <span className="font-bold text-white mt-1 block">{user?.name?.trim() || 'BYOC account'}</span>
             <span className="text-slate-400 text-[11px]">{user?.email?.trim() || 'No email set'}</span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[#070B14] border border-slate-800">
+          <div className="p-3.5 rounded-xl bg-[#070B14] border border-amber-500/20">
             <span className="text-[11px] text-slate-400 font-mono block">Protection status</span>
             <span className="font-bold text-emerald-400 mt-1 block">
               {user?.hasEncryptedVault ? 'Protected on this device' : 'Saved safely'}
@@ -478,9 +407,9 @@ export const SettingsTab: React.FC = () => {
       </section>
 
       {/* Data Backup, Encrypted Envelope Export & Wipe */}
-      <section ref={backupSectionRef} className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-4">
+      <section ref={backupSectionRef} className="p-5 sm:p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-400 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
             <Database className="w-4 h-4" />
           </div>
           <div>
@@ -495,7 +424,7 @@ export const SettingsTab: React.FC = () => {
           <button
             type="button"
             onClick={handleExportEncryptedVault}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition cursor-pointer"
           >
             <FileKey2 className="w-3.5 h-3.5" />
             <span>Download Protected Backup (.json)</span>
@@ -506,7 +435,7 @@ export const SettingsTab: React.FC = () => {
             onClick={handleExportWorkspaceJson}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-sky-400" />
+            <Download className="w-3.5 h-3.5 text-amber-400" />
             <span>Export Readable Snapshot (.json)</span>
           </button>
 
@@ -522,10 +451,10 @@ export const SettingsTab: React.FC = () => {
       </section>
 
       {/* Built-In Help & Documentation Hub */}
-      <section ref={docsSectionRef} className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-4">
+      <section ref={docsSectionRef} className="p-5 sm:p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
               <BookOpen className="w-4 h-4" />
             </div>
             <div>
@@ -534,7 +463,7 @@ export const SettingsTab: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#070B14] border border-slate-800 self-start sm:self-auto">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#070B14] border border-amber-500/20 self-start sm:self-auto">
             {([
               { id: 'quickstart', label: 'Workflow' },
               { id: 'security', label: 'Encryption & Recovery' },
@@ -546,7 +475,7 @@ export const SettingsTab: React.FC = () => {
                 onClick={() => setActiveDocSection(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                   activeDocSection === tab.id
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -556,7 +485,7 @@ export const SettingsTab: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-[#070B14] border border-slate-800 text-xs text-slate-300 space-y-2.5 leading-relaxed">
+        <div className="p-4 rounded-xl bg-[#070B14] border border-amber-500/20 text-xs text-slate-300 space-y-2.5 leading-relaxed">
           {activeDocSection === 'quickstart' && (
             <>
               <p className="font-semibold text-white">Your Job Journey</p>
@@ -574,8 +503,8 @@ export const SettingsTab: React.FC = () => {
             <>
               <p className="font-semibold text-white">How your information is protected</p>
               <ul className="space-y-1.5 text-slate-400">
-                <li>• <strong className="text-slate-200">Saved securely:</strong> Your resume, drafts, saved jobs, applications, preferences, and API key are kept together in a protected file on this device. <span className="font-mono text-sky-400"></span> </li>
-                <li>• <strong className="text-slate-200">Key Wrapping:</strong> Your password and recovery code (<span className="font-mono text-sky-400">BYOC-XXXX-...</span>) help restore access if you forget your password.</li>
+                <li>• <strong className="text-slate-200">Saved securely:</strong> Your resume, drafts, saved jobs, applications, preferences, and API key are kept together in a protected file on this device. <span className="font-mono text-amber-400"></span> </li>
+                <li>• <strong className="text-slate-200">Key Wrapping:</strong> Your password and recovery code (<span className="font-mono text-amber-400">BYOC-XXXX-...</span>) help restore access if you forget your password.</li>
                 <li>• <strong className="text-slate-200">Offline Recovery:</strong> If you forget your password, use your recovery code on the login screen to set a new one without losing your saved information.</li>
                 <li>• <strong className="text-slate-200">Portable Backups:</strong> Download a protected backup above and keep it somewhere safe. You can restore it on another browser or device.</li>
               </ul>
@@ -603,7 +532,7 @@ export const SettingsTab: React.FC = () => {
           aria-labelledby="wipe-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
         >
-          <div className="w-full max-w-md bg-[#0F172A] border border-rose-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md bg-[#0B0F24]/80 border border-rose-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
@@ -630,7 +559,7 @@ export const SettingsTab: React.FC = () => {
               This permanently removes your saved information, resume, jobs, applications, and API key from this browser. Download a backup first if you may need to restore it.
             </p>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-amber-500/20">
               <button
                 type="button"
                 onClick={() => setShowWipeModal(false)}

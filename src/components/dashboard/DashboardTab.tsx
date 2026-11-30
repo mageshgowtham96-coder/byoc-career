@@ -105,13 +105,13 @@ export const DashboardTab: React.FC = () => {
   return (
     <div className="space-y-6 pb-8">
       {/* Hero Welcome Slab */}
-      <section className="relative rounded-2xl bg-[#0F172A] border border-slate-800 p-6 sm:p-8 shadow-xl overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-br from-sky-500/10 to-indigo-600/10 rounded-full blur-3xl pointer-events-none -mr-16 -mt-16" />
+      <section className="relative rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 p-6 sm:p-8 shadow-xl overflow-hidden">
+        <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-br from-amber-500/10 to-amber-600/10 rounded-full blur-3xl pointer-events-none -mr-16 -mt-16" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 mb-2.5 flex-wrap">
-              <span className="text-sky-400 font-semibold uppercase tracking-wider">Saved on this device</span>
+              <span className="text-amber-400 font-semibold uppercase tracking-wider">Saved on this device</span>
               <span aria-hidden="true" className="text-slate-600">·</span>
               <span className={geminiApiKey ? 'text-emerald-400' : 'text-amber-400'}>
                 {geminiApiKey ? 'Gemini BYOK Ready' : 'Gemini BYOK Key Pending'}
@@ -119,7 +119,7 @@ export const DashboardTab: React.FC = () => {
               {user?.biometricEnabled && (
                 <>
                   <span aria-hidden="true" className="text-slate-600">·</span>
-                  <span className="text-indigo-300">Session Guard Configured</span>
+                  <span className="text-amber-300">Session Guard Configured</span>
                 </>
               )}
             </div>
@@ -127,7 +127,7 @@ export const DashboardTab: React.FC = () => {
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               BYOC
             </h1>
-            <p className="text-sm font-semibold text-sky-400 mt-0.5">
+            <p className="text-sm font-semibold text-amber-400 mt-0.5">
               Build Your Own Career
             </p>
             <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
@@ -138,7 +138,7 @@ export const DashboardTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab(nextActionTab)}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-bold text-xs shadow-lg shadow-indigo-600/20 transition cursor-pointer flex items-center gap-2"
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs shadow-lg shadow-amber-600/20 transition cursor-pointer flex items-center gap-2"
               >
                 <span>{nextActionLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -161,9 +161,9 @@ export const DashboardTab: React.FC = () => {
 
       {/* Unsaved Applications Alert Queue Banner */}
       {unsavedQueue.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#0F172A] border border-indigo-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-300 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
               <Inbox className="w-5 h-5" />
             </div>
             <div>
@@ -171,7 +171,7 @@ export const DashboardTab: React.FC = () => {
                 <h4 className="text-xs font-bold text-white tabular-nums">
                   {unsavedQueue.length} External Applications Discovered in Mail
                 </h4>
-                <span className="text-[10px] font-mono font-semibold text-indigo-300 uppercase tracking-wider">
+                <span className="text-[10px] font-mono font-semibold text-amber-300 uppercase tracking-wider">
                   Mail Confirmation Sync
                 </span>
               </div>
@@ -184,7 +184,7 @@ export const DashboardTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('tracking')}
-            className="self-start sm:self-auto px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-4 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer shrink-0"
           >
             Review Queue
           </button>
@@ -193,7 +193,7 @@ export const DashboardTab: React.FC = () => {
 
       {/* Automated 7-Day Follow-Up Prompting Banner */}
       {followUpApps.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#0F172A] border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
               <Clock className="w-5 h-5 text-amber-400" />
@@ -217,11 +217,11 @@ export const DashboardTab: React.FC = () => {
             <button
               type="button"
               onClick={() => { acknowledgeApplicationCheckIn(followUpApps[0].id,getApplicationCheckInStage(followUpApps[0]) as 7|14); setActiveFollowUpApp(followUpApps[0]); }}
-              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer"
             >
               Generate Follow-Up
             </button>
-            <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Interview')} className="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">Moved to Interview</button>
+            <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Interview')} className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold">Moved to Interview</button>
             <button type="button" onClick={()=>updateApplicationStatus(followUpApps[0].id,'Rejected',{reason:'Did not progress',notes:''})} className="px-3 py-2 rounded-xl border border-rose-500/40 text-rose-300 text-xs font-semibold">Not Selected</button>
             <button
               type="button"
@@ -236,7 +236,7 @@ export const DashboardTab: React.FC = () => {
 
       {/* Role Upgrade Spotlight Banner */}
       {upgradeJobsCount > 0 && (
-        <div className="p-4 rounded-2xl bg-[#0F172A] border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
@@ -253,7 +253,7 @@ export const DashboardTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('sourcing')}
-            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer shrink-0"
           >
             View Roles
           </button>
@@ -302,20 +302,20 @@ export const DashboardTab: React.FC = () => {
       })()}
 
       {/* Backup & Recovery Shortcut Card */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="p-5 sm:p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
             <Shield className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-bold text-white">Backup &amp; Recovery</h2>
+              <h2 className="text-sm font-bold text-white">{t('Backup & Recovery')}</h2>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] font-mono font-semibold">
-                {isVaultEncryptedActive ? 'Protected on this device' : 'Saved information'}
+                {t(isVaultEncryptedActive ? 'Protected on this device' : 'Saved information')}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Your information is protected on this device. Keep your recovery code somewhere safe.
+              {t('Your information is protected on this device. Keep your recovery code somewhere safe.')}
             </p>
           </div>
         </div>
@@ -327,10 +327,10 @@ export const DashboardTab: React.FC = () => {
               setSettingsFocusSection('backup');
               setActiveTab('settings');
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold transition cursor-pointer"
           >
             <FileKey2 className="w-3.5 h-3.5" />
-            <span>Download Backup</span>
+            <span>{t('Download Backup')}</span>
           </button>
           <button
             type="button"
@@ -338,20 +338,20 @@ export const DashboardTab: React.FC = () => {
               setSettingsFocusSection('recovery-help');
               setActiveTab('settings');
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700 bg-[#0B0F24] hover:bg-amber-500/10 border-amber-500/20 text-slate-200 text-xs font-semibold transition cursor-pointer"
           >
-            <BookOpen className="w-3.5 h-3.5 text-sky-400" />
-            <span>Recovery Help</span>
+            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+            <span>{t('Recovery Help')}</span>
           </button>
         </div>
       </section>
 
       {/* Active Target Spotlight or Next Action Prompt */}
       {selectedJob ? (
-        <section className="p-5 sm:p-6 rounded-2xl bg-[#0F172A] border border-slate-800 shadow-lg">
+        <section className="p-5 sm:p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 shadow-lg">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-              <span className="text-[10px] font-mono font-bold text-sky-400 uppercase tracking-wider block">
+              <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider block">
                 Active Target Position
               </span>
               <h3 className="text-lg font-bold text-white mt-0.5">
@@ -370,7 +370,7 @@ export const DashboardTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('customization')}
-                className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold shadow-md shadow-amber-600/20 transition cursor-pointer flex items-center gap-1.5"
               >
                 <span>Customize Kit</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -378,27 +378,27 @@ export const DashboardTab: React.FC = () => {
             </div>
           </div>
 
-          <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+          <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed bg-slate-900/80 p-3 rounded-xl border border-amber-500/20">
             {selectedJob.jobDescriptionRaw}
           </p>
         </section>
       ) : (
-        <section className="p-6 rounded-2xl bg-[#0F172A] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-bold text-white mb-1">
-              Ready to target your next opportunity?
+              {t('Ready to target your next opportunity?')}
             </h3>
             <p className="text-xs text-slate-400">
-              Browse external job portals using the Sourcing shortcuts, then import a job description to compare it with your verified profile.
+              {t('Browse external job portals using the Sourcing shortcuts, then import a job description to compare it with your verified profile.')}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('sourcing')}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-md cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold transition shadow-md cursor-pointer"
             >
-              Explore Opportunities
+              {t('Explore Opportunities')}
             </button>
           </div>
         </section>
@@ -407,8 +407,8 @@ export const DashboardTab: React.FC = () => {
       {/* Follow-Up Outreach Generator Modal */}
       {activeFollowUpApp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-          <div className="w-full max-w-lg bg-[#0F172A] border border-amber-500/40 rounded-2xl p-6 shadow-2xl relative text-left">
-            <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-slate-800">
+          <div className="w-full max-w-lg bg-[#0B0F24]/80 border border-amber-500/40 rounded-2xl p-6 shadow-2xl relative text-left">
+            <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-amber-500/20">
               <div>
                 <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider block">
                   7-Day Follow-Up Outreach
@@ -441,7 +441,7 @@ export const DashboardTab: React.FC = () => {
                     <label className="block text-[11px] font-semibold text-slate-300 mb-1">
                       Subject Line
                     </label>
-                    <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-mono text-xs select-all">
+                    <div className="p-2.5 rounded-xl bg-slate-900 border border-amber-500/20 text-white font-mono text-xs select-all">
                       {emailContent.subject}
                     </div>
                   </div>
@@ -454,7 +454,7 @@ export const DashboardTab: React.FC = () => {
                       rows={9}
                       readOnly
                       value={emailContent.body}
-                      className="w-full p-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 text-xs leading-relaxed font-sans resize-none select-all focus:outline-none"
+                      className="w-full p-3 rounded-xl bg-slate-900 border border-amber-500/20 text-slate-200 text-xs leading-relaxed font-sans resize-none select-all focus:outline-none"
                     />
                   </div>
 
@@ -472,7 +472,7 @@ ${emailContent.body}`);
                         setTimeout(() => setCopiedFollowUp(false), 2000);
                         addToast({ type: 'success', message: 'Full follow-up email copied to clipboard!' });
                       }}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-md"
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-md"
                     >
                       <span>{copiedFollowUp ? 'Copied to Clipboard!' : 'Copy Outreach Email'}</span>
                     </button>

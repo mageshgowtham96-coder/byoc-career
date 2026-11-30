@@ -3,7 +3,6 @@ import { getMatchWarningMessage } from '../../utils/matchWarning';
 import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
-  jobSearchEngine,
   calculateHonestMatch,
   sanitizeExternalHttpUrl,
   mergePortalShortcuts,
@@ -13,10 +12,8 @@ import {
   type JobSearchResult
 } from '../../services/jobSearchService';
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
-import { getOccupationSuggestions } from '../../services/roleSuggestions';
+import { getOccupationSuggestions, expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
 
-const citySuggestionCache = new Map<string, string[]>
-import { expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
 import {
   Search,
   MapPin,
@@ -39,6 +36,10 @@ import {
   Trash2,
   X
 } from 'lucide-react';
+
+
+const citySuggestionCache = new Map<string, string[]>();
+
 
 export const SourcingTab: React.FC = () => {
   const { t } = useIndianLanguage();
@@ -65,13 +66,12 @@ export const SourcingTab: React.FC = () => {
   } = useWizardStore();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [workplaceFilter, setWorkplaceFilter] = useState<'All' | 'Remote' | 'Hybrid' | 'On-site'>('All');
-  const [portalFilter, setPortalFilter] = useState<JobSourcePortal>('All');
+  const workplaceFilter: 'All' | 'Remote' | 'Hybrid' | 'On-site' = 'All';
+  const portalFilter: JobSourcePortal = 'All';
   const [optionalLocation, setOptionalLocation] = useState(
     candidatePreferences?.preferredLocations?.[0] || ''
   );
   const [locationSuggestionsOpen, setLocationSuggestionsOpen] = useState(false);
-  const [isSearchingLive, setIsSearchingLive] = useState(false);
   const [liveSearchReport, setLiveSearchReport] = useState<JobSearchResult | null>(null);
   const [showAddJobModal, setShowAddJobModal] = useState(false);
   const [occupationSuggestionsOpen,setOccupationSuggestionsOpen]=useState(false);
@@ -185,47 +185,6 @@ export const SourcingTab: React.FC = () => {
     finally{setIsAutoImporting(false);}
   };
 
-  const handleRunLiveSearch = async () => {
-    setIsSearchingLive(true);
-    try {
-      const res = await jobSearchEngine.executeLiveSearch(
-        {
-          query: searchQuery.trim() || undefined,
-          location: optionalLocation.trim() || undefined,
-          workplaceType: workplaceFilter,
-          portal: portalFilter,
-          profession: candidatePreferences?.profession,
-          targetRole: candidatePreferences?.targetRole,
-          skills: masterResume?.skills.technical
-        },
-        masterResume,
-        jobs
-      );
-      setLiveSearchReport(res);
-
-      if (res.jobs.length > 0) {
-        addToast({
-          type: 'success',
-          title: 'Stored Positions Updated',
-          message: `Showing ${res.jobs.length} position(s). Queried: ${res.sourcesQueried.join(', ')}.`
-        });
-      } else {
-        addToast({
-          type: 'info',
-          title: 'No Matching Stored Positions',
-          message: 'No saved or imported positions match these filters. Add a job description or adjust your search.'
-        });
-      }
-    } catch (err: unknown) {
-      addToast({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Stored-position search failed.'
-      });
-    } finally {
-      setIsSearchingLive(false);
-    }
-  };
-
   const filteredJobs = React.useMemo(() => {
     const qLower = searchQuery.toLowerCase().trim();
     const locFilter = optionalLocation.trim().toLowerCase();
@@ -252,20 +211,10 @@ export const SourcingTab: React.FC = () => {
           if (!matches) return false;
         }
         if (locFilter && !job.location.toLowerCase().includes(locFilter)) return false;
-        if (workplaceFilter !== 'All' && job.workplaceType.toLowerCase() !== workplaceFilter.toLowerCase()) {
-          return false;
-        }
-        if (portalFilter !== 'All') {
-          if (portalFilter !== 'User Import') {
-            const matchPortal = (job.source || '').toLowerCase().includes(portalFilter.toLowerCase()) ||
-              (job.url || '').toLowerCase().includes(portalFilter.toLowerCase());
-            if (!matchPortal) return false;
-          }
-        }
         return true;
       })
       .sort((a, b) => (b.fitScore ?? -1) - (a.fitScore ?? -1));
-  }, [jobs, searchQuery, workplaceFilter, portalFilter, masterResume, optionalLocation]);
+  }, [jobs, searchQuery, masterResume, optionalLocation]);
 
   const handleSelectJob = async (job: JobPosting) => {
     // Check Rejection Deduplication Guard
@@ -418,21 +367,37 @@ export const SourcingTab: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <Briefcase className="w-6 h-6 text-sky-400" />
-            <span>Find Jobs</span>
+            <Briefcase className="w-6 h-6 text-amber-400" />
+            <span>{t('Find Jobs')}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Search jobs, save promising roles, and tailor your resume to them.
+            {t('Search jobs, save promising roles, and tailor your resume to them.')}
           </p>
         </div>
 
-        <button
-          onClick={() => setShowAddJobModal(true)}
-          className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>Add a Job</span>
-        </button>
+
+      </div>
+
+      {/* Unified title + city search at the top */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20">
+        <div className="relative">
+          <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter job title')}</label>
+          <Search className="w-4 h-4 text-amber-400 absolute left-3 top-[2.35rem]" />
+          <input type="text" role="combobox" aria-autocomplete="list" aria-expanded={occupationSuggestionsOpen&&occupationSuggestions.length>0} aria-controls="occupation-suggestions" aria-activedescendant={occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?'occupation-option-'+activeSuggestionIndex:undefined}
+            value={searchQuery} onFocus={()=>setOccupationSuggestionsOpen(true)} onChange={(e)=>{setSearchQuery(e.target.value);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
+            onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim().length>=2){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
+            placeholder={t('Enter job title')} className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
+          {occupationSuggestionsOpen&&occupationSuggestions.length>0&&<div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">{occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={'occupation-option-'+i} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(suggestion);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/10 border-b border-amber-500/20 last:border-0">{suggestion}</button>)}</div>}
+        </div>
+        <div className="relative">
+          <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter preferred city')}</label>
+          <MapPin className="w-4 h-4 text-amber-400 absolute left-3 top-[2.35rem]" />
+          <input id="sourcing-location-filter" type="text" aria-label="Preferred city" value={optionalLocation} onFocus={()=>setLocationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
+            onChange={(e)=>{const value=e.target.value;setOptionalLocation(value);setCandidatePreferences({preferredLocations:value.trim()?[value.trim()]:[]});setLocationSuggestionsOpen(true);}}
+            placeholder={t('Enter preferred city')} autoComplete="off" className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
+          {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
+        </div>
+        <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for suggestions. Choosing a role searches listings; location suggestions use saved roles and OpenStreetMap.</p>
       </div>
 
       {/* Mandatory Resume Ingestion Warning Banner */}
@@ -442,97 +407,28 @@ export const SourcingTab: React.FC = () => {
             <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
             <div>
               <h4 className="text-xs font-bold text-amber-200">
-                Fit scores are unavailable until your master resume and job skill criteria exist.
+                {t('Fit scores are unavailable until your master resume and job skill criteria exist.')}
               </h4>
               <p className="text-[11px] text-amber-300/80 mt-0.5">
-                Upload your resume in Intake (and ensure a posting lists required skills) to compute verified keyword matching and ATS gap metrics—never generic or invented scores.
+                {t('Upload your resume in Intake (and ensure a posting lists required skills) to compute verified keyword matching and ATS gap metrics—never generic or invented scores.')}
               </p>
             </div>
           </div>
           <button
             onClick={() => setActiveTab('intake')}
-            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] font-bold text-xs transition cursor-pointer shrink-0"
           >
-            Add Master Resume
+            {t('Add Master Resume')}
           </button>
         </div>
       )}
 
-      {/* Local Position Filters */}
-      <div className="p-3.5 rounded-2xl bg-gradient-to-r from-slate-900/90 via-indigo-950/20 to-slate-900/90 border border-slate-800 text-xs space-y-2.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <label htmlFor="sourcing-location-filter" className="font-bold text-white">
-            Filter by location:
-          </label>
-          <div className="relative w-52">
-            <input
-              id="sourcing-location-filter"
-              type="text"
-              aria-label="Filter saved and imported positions by location"
-              value={optionalLocation}
-              onFocus={()=>setLocationSuggestionsOpen(true)}
-              onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
-              onChange={(e) => {
-                const value = e.target.value;
-                setOptionalLocation(value);
-                setCandidatePreferences({ preferredLocations: value.trim() ? [value.trim()] : [] });
-                setLocationSuggestionsOpen(true);
-              }}
-              placeholder={t("Enter preferred city")}
-              autoComplete="off"
-              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-            />
-            {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
-          </div>
-        </div>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
-          BYOC searches jobs saved here or jobs you add yourself. External portal shortcuts open their websites; job listings are not fetched from those sites.
-        </p>
-      </div>
-
-      {/* Stored Position Source Filter */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Globe className="w-3.5 h-3.5 text-sky-400" />
-            <span>Position Sources</span>
-          </span>
-          <span className="text-[10px] text-slate-500 font-mono tabular-nums">
-            {filteredJobs.length} role{filteredJobs.length === 1 ? '' : 's'} shown
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {(['All', 'User Import'] as JobSourcePortal[]).map((portal) => {
-            const isSelectedPortal = portalFilter === portal;
-            return (
-              <button
-                key={portal}
-                type="button"
-                onClick={() => setPortalFilter(portal)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
-                  isSelectedPortal
-                    ? 'bg-gradient-to-r from-indigo-600 to-sky-500 text-white shadow-md shadow-indigo-600/30 ring-1 ring-sky-400/40'
-                    : 'bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/70'
-                }`}
-              >
-                <span>{portal}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
-          <strong className="text-slate-200">Search Status:</strong> Search and matching operate only on locally stored and manually imported positions. Use an external portal shortcut below to find a listing, then paste its job description and link into BYOC.
-        </div>
-
       {/* External Portal Shortcuts (Shortcut Only — No Live API) */}
-        <div className="p-3.5 rounded-2xl bg-[#0F172A] border border-slate-800 space-y-2.5">
+        <div className="p-3.5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <ExternalLink className="w-3.5 h-3.5 text-sky-400" />
+                <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
                 <span>External Portal Shortcuts</span>
                 <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300">
                   Shortcut Only · No Live Feed
@@ -546,7 +442,7 @@ export const SourcingTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowAddShortcutForm(!showAddShortcutForm)}
-              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
+              className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>{showAddShortcutForm ? 'Close' : 'Add Portal Shortcut'}</span>
@@ -564,7 +460,7 @@ export const SourcingTab: React.FC = () => {
                   value={shortcutName}
                   onChange={(e) => setShortcutName(e.target.value)}
                   placeholder="e.g. Wellfound or Company Careers"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   required
                 />
               </div>
@@ -577,14 +473,14 @@ export const SourcingTab: React.FC = () => {
                   value={shortcutUrl}
                   onChange={(e) => setShortcutUrl(e.target.value)}
                   placeholder="https://wellfound.com/jobs?q={query}"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#070B14] border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   required
                 />
               </div>
               <div className="sm:col-span-2">
                 <button
                   type="submit"
-                  className="w-full px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer"
+                  className="w-full px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition cursor-pointer"
                 >
                   Save
                 </button>
@@ -606,32 +502,21 @@ export const SourcingTab: React.FC = () => {
               return (
                 <div
                   key={shortcut.id}
-                  className="inline-flex items-center gap-1 rounded-xl bg-slate-800/90 border border-slate-700/80 pl-2.5 pr-1.5 py-1 text-xs"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#0B0F24]/80 border border-slate-700/80 pl-2.5 pr-1.5 py-1 text-xs"
                   title={shortcut.note || shortcut.name}
                 >
                   <a
                     href={targetHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-slate-200 hover:text-sky-300 font-semibold transition"
+                    className="inline-flex items-center gap-1.5 text-slate-200 hover:text-amber-300 font-semibold transition"
                   >
                     <span>{shortcut.name}</span>
                     {shortcut.id === 'portal-glassdoor' && (
                       <span className="text-[10px] font-mono text-amber-300/90">(External Only)</span>
                     )}
-                    <ExternalLink className="w-3 h-3 text-sky-400" />
+                    <ExternalLink className="w-3 h-3 text-amber-400" />
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomSource(shortcut.name);
-                      setShowAddJobModal(true);
-                    }}
-                    title={`Paste job listing from ${shortcut.name}`}
-                    className="ml-1 px-1.5 py-0.5 rounded-md bg-slate-900 hover:bg-indigo-600/30 text-[10px] text-indigo-300 font-mono transition cursor-pointer"
-                  >
-                    +Paste
-                  </button>
                   {!shortcut.isBuiltIn && (
                     <button
                       type="button"
@@ -647,75 +532,17 @@ export const SourcingTab: React.FC = () => {
             })}
           </div>
         </div>
-      </div>
 
-      {/* Job Search */}
-      <div className="flex flex-col lg:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={occupationSuggestionsOpen&&occupationSuggestions.length>0}
-            aria-controls="occupation-suggestions"
-            aria-activedescendant={occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?`occupation-option-${activeSuggestionIndex}`:undefined}
-            value={searchQuery}
-            onFocus={()=>setOccupationSuggestionsOpen(true)}
-            onChange={(e) => {setSearchQuery(e.target.value);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
-            onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim()){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
-            placeholder={t("Enter job title")}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-          />
-          {occupationSuggestionsOpen&&occupationSuggestions.length>0&&(
-            <div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
-              {occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={`occupation-option-${i}`} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(suggestion);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-indigo-600/30 border-b border-slate-800 last:border-0">{suggestion}</button>)}
-            </div>
-          )}
+      <section className="p-3.5 rounded-2xl border border-amber-500/20 bg-[#0B0F24]/80 space-y-3">
+        <h3 className="text-sm font-bold text-white">{t('Add a Job')}</h3>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Link2 className="w-4 h-4 text-amber-400 mt-2 shrink-0" />
+          <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder={t('Paste a job link (URL)')} className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+          <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[#060812] text-xs font-bold disabled:opacity-50">{isAutoImporting?t('Reading…'):t('Import Job')}</button>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||searchQuery.trim().length<2} className="px-3 py-2 rounded-xl bg-indigo-600 text-white font-semibold text-xs disabled:opacity-50">{isDiscoveringJobs?'Discovering…':'Search Jobs'}</button>
-          <div className="flex items-center gap-1.5 p-1 bg-slate-800/80 rounded-xl border border-slate-700/80">
-            {(['All', 'Remote', 'Hybrid', 'On-site'] as const).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setWorkplaceFilter(type)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                  workplaceFilter === type
-                    ? 'bg-indigo-600 text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void handleRunLiveSearch()}
-            disabled={isSearchingLive}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSearchingLive ? 'animate-spin' : ''}`} />
-            <span>{isSearchingLive ? 'Searching stored positions...' : 'Search Stored Positions'}</span>
-          </button>
-        </div>
-      </div>
-
-      <p className="-mt-1 text-[11px] text-slate-400">
-        {workplaceFilter === 'All'
-          ? 'All shows saved and imported roles of any workplace type.'
-          : `${workplaceFilter} filters saved and imported positions only.`}
-      </p>
-
-      <div className="flex flex-col sm:flex-row gap-2 p-3 rounded-2xl border border-sky-500/30 bg-sky-950/20">
-        <Link2 className="w-4 h-4 text-sky-400 mt-2 shrink-0" />
-        <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder="Paste a job link (https://…)" className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
-        <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-sky-600 text-white text-xs font-bold disabled:opacity-50">{isAutoImporting?'Reading…':'Import Job'}</button>
-      </div>
+        <div className="flex items-center gap-2 text-[11px] text-slate-500"><span className="h-px flex-1 bg-slate-800"/><span>{t('Or paste job description text')}</span><span className="h-px flex-1 bg-slate-800"/></div>
+        <button type="button" onClick={()=>setShowAddJobModal(true)} className="w-full px-3 py-2 rounded-lg border border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10 text-amber-200 text-xs font-semibold">{t('Or paste job description text')}</button>
+      </section>
 
       {/* Local Position Search Feedback */}
       {liveSearchReport && (
@@ -731,7 +558,7 @@ export const SourcingTab: React.FC = () => {
             </span>
           </div>
           <p className="text-[11px] text-slate-400">{liveSearchReport.locationNotice}</p>
-          {liveSearchReport.sourcesQueried.some(x=>x.includes('JobsEveryHour'))&&<p className="text-[10px] text-slate-500">Job data provided by <a href="https://jobseveryhour.com" target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">JobsEveryHour</a>. Listings link to the source posting.</p>}
+          {liveSearchReport.sourcesQueried.some(x=>x.includes('JobsEveryHour'))&&<p className="text-[10px] text-slate-500">Job data provided by <a href="https://jobseveryhour.com" target="_blank" rel="noopener noreferrer" className="text-amber-400 underline">JobsEveryHour</a>. Listings link to the source posting.</p>}
         </div>
       )}
 
@@ -740,7 +567,7 @@ export const SourcingTab: React.FC = () => {
         {filteredJobs.length === 0 ? (
           jobs.length === 0 ? (
             <div className="p-10 rounded-3xl bg-slate-800/50 border border-slate-700/80 text-center max-w-xl mx-auto my-6">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto mb-4">
+              <div className="w-14 h-14 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mx-auto mb-4">
                 <FileText className="w-7 h-7" />
               </div>
               <h3 className="text-base font-bold text-white mb-2">
@@ -751,49 +578,23 @@ export const SourcingTab: React.FC = () => {
                   ? 'No saved or imported positions match your current filters. Adjust your keywords or location, or paste a job description from an external portal.'
                   : 'BYOC does not invent job postings. Paste a job description from an external portal to get started.'}
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddJobModal(true)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-bold text-xs shadow-lg shadow-indigo-600/30 transition cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  <span>Paste Target Job Description</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleRunLiveSearch()}
-                  disabled={isSearchingLive}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
-                >
-                  <Search className="w-4 h-4 text-sky-400" />
-                  <span>{isSearchingLive ? 'Searching stored positions...' : 'Search Stored Positions'}</span>
-                </button>
-              </div>
+
             </div>
           ) : (
-            <div className="p-8 rounded-3xl bg-slate-800/40 border border-slate-800 text-center">
+            <div className="p-8 rounded-3xl bg-[#0B0F24]/80 border border-amber-500/20 text-center">
               <p className="text-xs text-slate-400 mb-3">No matching opportunities found for your criteria.</p>
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
-                  setPortalFilter('All');
-                  setWorkplaceFilter('All');
                   setOptionalLocation('');
                   setCandidatePreferences({ preferredLocations: [] });
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold mr-2 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#0B0F24] border border-amber-500/20 hover:bg-amber-500/10 text-amber-200 text-xs font-semibold mr-2 cursor-pointer"
               >
                 Reset Filters
               </button>
-              <button
-                type="button"
-                onClick={() => setShowAddJobModal(true)}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
-              >
-                Paste Another Job Description
-              </button>
+
             </div>
           )
         ) : (
@@ -813,21 +614,21 @@ export const SourcingTab: React.FC = () => {
                   isPreviouslyTracked
                     ? 'border-slate-700/50 bg-slate-900/40 opacity-55 grayscale-[.15]'
                     : isUpgrade
-                    ? 'border-indigo-500/80 bg-gradient-to-br from-slate-800 via-slate-800/90 to-indigo-950/30 shadow-xl shadow-indigo-950/40'
+                    ? 'border-amber-500/80 bg-gradient-to-br from-slate-800 via-slate-800/90 to-amber-950/30 shadow-xl shadow-amber-950/40'
                     : isSelected
-                    ? 'border-sky-500 bg-slate-800 shadow-xl shadow-sky-950/30 ring-1 ring-sky-500/50'
-                    : 'border-slate-800 bg-slate-800/70 hover:border-slate-700 hover:bg-slate-800/90'
+                    ? 'border-amber-500 bg-slate-800 shadow-xl shadow-amber-950/30 ring-1 ring-amber-500/50'
+                    : 'border-amber-500/20 bg-slate-800/70 hover:border-slate-700 hover:bg-[#0B0F24]/80'
                 }`}
               >
                 {/* Glowing Top Accent for Role Upgrade */}
                 {isUpgrade && (
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-indigo-500 to-purple-500" />
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-500" />
                 )}
 
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="text-xs font-mono font-bold text-sky-400">
+                      <span className="text-xs font-mono font-bold text-amber-400">
                         {job.company}
                       </span>
                       <span className="text-slate-600">•</span>
@@ -835,28 +636,28 @@ export const SourcingTab: React.FC = () => {
 
                       {/* Source Portal Chip */}
                       <span className="px-2 py-0.5 rounded-full bg-slate-700/60 text-slate-300 border border-slate-600/50 text-[10px] font-mono font-semibold flex items-center gap-1">
-                        <Globe className="w-2.5 h-2.5 text-indigo-400" />
+                        <Globe className="w-2.5 h-2.5 text-amber-400" />
                         <span>{job.source}</span>
                       </span>
 
                       {/* Sourcing Collision Filter Tag */}
                       {isPreviouslyTracked && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
-                          <BookmarkCheck className="w-3 h-3 text-purple-400" />
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
+                          <BookmarkCheck className="w-3 h-3 text-amber-400" />
                           <span>{historyBadge}</span>
                         </span>
                       )}
 
                       {/* Distinct Glowing Visual Badge for Role Upgrade */}
                       {isUpgrade && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-indigo-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
+                        <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
                           <TrendingUp className="w-3 h-3 text-amber-400" />
                           <span>⭐ Unlocked Career Upgrade</span>
                         </span>
                       )}
 
                       {isSelected && (
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold font-mono">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold font-mono">
                           Target Selected
                         </span>
                       )}
@@ -915,16 +716,16 @@ export const SourcingTab: React.FC = () => {
 
                 {/* Role Upgrade Analytical Micro-Gap Analysis Overlay */}
                 {isUpgrade && job.roleUpgradeReason && (
-                  <div className="mb-4 p-3 rounded-2xl bg-indigo-950/40 border border-indigo-500/30 text-xs space-y-1">
-                    <div className="flex items-center gap-1.5 font-bold text-indigo-300 text-[11px]">
-                      <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                  <div className="mb-4 p-3 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-xs space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-300 text-[11px]">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                       <span>Role-Growth Analysis ({job.pastTitleMatchRef || 'Senior -> Staff Upgrade'})</span>
                     </div>
                     <p className="text-slate-200 leading-snug">
                       {job.roleUpgradeReason}
                     </p>
                     {job.roleUpgradeGapAnalysis && (
-                      <p className="text-sky-300/80 text-[11px] pt-1 border-t border-indigo-500/20">
+                      <p className="text-amber-300/80 text-[11px] pt-1 border-t border-amber-500/20">
                         <strong>Bridge Strategy:</strong> {job.roleUpgradeGapAnalysis}
                       </p>
                     )}
@@ -952,7 +753,7 @@ export const SourcingTab: React.FC = () => {
                 </div>
 
                 {/* Raw JD Preview: hide the duplicate snippet while the full description is expanded */}
-                {expandedJobId!==job.id&&<p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-slate-800">
+                {expandedJobId!==job.id&&<p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-amber-500/20">
                   {job.jobDescriptionRaw}
                 </p>}
 
@@ -964,7 +765,7 @@ export const SourcingTab: React.FC = () => {
                     <h4 className="text-sm font-bold text-ivory">Full Job Description</h4>
                     <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
                   </div>
-                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200">Verify on Original Site ↗</a>}
+                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">Verify on Original Site ↗</a>}
                   <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||'No full job description was provided.'}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">Matched Qualifications (Found in your resume)</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
@@ -982,7 +783,7 @@ export const SourcingTab: React.FC = () => {
                       className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700/80 cursor-not-allowed select-none"
                       title="Role is already recorded in your Tracking Pipeline. Duplicate selection disabled to prevent resifting fatigue."
                     >
-                      <BookmarkCheck className="w-3.5 h-3.5 text-purple-400" />
+                      <BookmarkCheck className="w-3.5 h-3.5 text-amber-400" />
                       <span>{historyBadge}</span>
                     </div>
                   ) : (
@@ -990,10 +791,10 @@ export const SourcingTab: React.FC = () => {
                       onClick={() => void handleSelectJob(job)}
                       className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]'
                           : isUpgrade
-                          ? 'bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white shadow-md'
-                          : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                          ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-md'
+                          : 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]'
                       }`}
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
@@ -1022,7 +823,7 @@ export const SourcingTab: React.FC = () => {
                           href={validJobUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-xs font-semibold transition"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>Open Listing</span>
@@ -1061,9 +862,9 @@ export const SourcingTab: React.FC = () => {
                         ? 'Add your master resume in the Intake tab to unlock AI tailoring'
                         : 'Tailor application kit for this position'
                     }
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition cursor-pointer ml-auto"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition cursor-pointer ml-auto"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                     <span>Tailor Resume</span>
                   </button>
                 </div>
@@ -1084,12 +885,12 @@ export const SourcingTab: React.FC = () => {
                       value={inlineUrlDraft}
                       onChange={(e) => setInlineUrlDraft(e.target.value)}
                       placeholder="https://company.com/careers/role-id"
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500"
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                       required
                     />
                     <button
                       type="submit"
-                      className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold cursor-pointer"
                     >
                       Save Link
                     </button>
@@ -1190,8 +991,8 @@ export const SourcingTab: React.FC = () => {
                     type="text"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="Enter job title"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    placeholder={t('Enter job title')}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                     required
                   />
                 </div>
@@ -1204,7 +1005,7 @@ export const SourcingTab: React.FC = () => {
                     value={customCompany}
                     onChange={(e) => setCustomCompany(e.target.value)}
                     placeholder="Enter company name"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                     required
                   />
                 </div>
@@ -1220,7 +1021,7 @@ export const SourcingTab: React.FC = () => {
                     value={customUrl}
                     onChange={(e) => setCustomUrl(e.target.value)}
                     placeholder="Paste a job link (URL)"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
@@ -1230,7 +1031,7 @@ export const SourcingTab: React.FC = () => {
                   <select
                     value={customSource}
                     onChange={(e) => setCustomSource(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   >
                     <option value="User Import">User Import (Direct Paste)</option>
                     {portalShortcuts.map((ps) => (
@@ -1251,7 +1052,7 @@ export const SourcingTab: React.FC = () => {
                   <select
                     value={customWorkplace}
                     onChange={(e) => setCustomWorkplace(e.target.value as 'Remote' | 'Hybrid' | 'On-site' | 'Unspecified')}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   >
                     <option value="Unspecified">Unspecified</option>
                     <option value="Remote">Remote</option>
@@ -1268,7 +1069,7 @@ export const SourcingTab: React.FC = () => {
                     value={customLocation}
                     onChange={(e) => setCustomLocation(e.target.value)}
                     placeholder="Any city or Remote"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
@@ -1280,7 +1081,7 @@ export const SourcingTab: React.FC = () => {
                     value={customSalary}
                     onChange={(e) => setCustomSalary(e.target.value)}
                     placeholder="Salary (optional)"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -1294,7 +1095,7 @@ export const SourcingTab: React.FC = () => {
                   value={customSkills}
                   onChange={(e) => setCustomSkills(e.target.value)}
                   placeholder="TypeScript, React, Node.js, GraphQL, Docker"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -1306,8 +1107,8 @@ export const SourcingTab: React.FC = () => {
                   rows={6}
                   value={customRawJD}
                   onChange={(e) => setCustomRawJD(e.target.value)}
-                  placeholder="Paste Job Description Text"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500 font-mono"
+                  placeholder={t('Or paste job description text')}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-amber-500 font-mono"
                   required
                 />
               </div>
@@ -1322,7 +1123,7 @@ export const SourcingTab: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-xs font-bold shadow-md shadow-amber-500/20"
                 >
                   Save & Cache Opportunity
                 </button>

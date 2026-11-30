@@ -60,7 +60,6 @@ import {
   dedupeEmailInteractions,
   readLegacyEmailRecords
 } from '../services/emailSyncService';
-import { registerWebAuthnCredential } from '../utils/webauthn';
 
 
 const LOGIN_LOCK_STORAGE_KEY = 'byoc_login_attempt_lock';
@@ -143,7 +142,6 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     needsLegacyEncryptionMigration ? (legacyCapture?.sensitiveData.geminiApiKey || '') : ''
   );
   const [showApiKey, setShowApiKey] = useState(false);
-  const [enableBiometricOnSignup, setEnableBiometricOnSignup] = useState(false);
   const [error, setError] = useState(
     legacyDraftCapture.status === 'error'
       ? legacyDraftCapture.error
@@ -276,24 +274,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
           ? (legacyCapture?.user?.id || user?.id || 'ws-' + Math.random().toString(36).substring(2, 9))
           : 'ws-' + Math.random().toString(36).substring(2, 9);
 
-      let biometricEnabled = false;
-      let biometricCredentialId: string | undefined = undefined;
-      if (enableBiometricOnSignup) {
-        const reg = await registerWebAuthnCredential(
-          cleanName || 'BYOC BYOC',
-          cleanEmail || 'local-vault@byoc.internal'
-        );
-        if (reg.success && reg.credentialId) {
-          biometricEnabled = true;
-          biometricCredentialId = reg.credentialId;
-        } else {
-          addToast({
-            type: 'warning',
-            title: 'Biometric Enrollment Skipped',
-            message: reg.error || 'You can enroll hardware biometrics anytime from Settings.'
-          });
-        }
-      }
+      const biometricEnabled = false;
+      const biometricCredentialId: string | undefined = undefined;
 
       const meta: VaultEnvelope['meta'] = {
         id: workspaceId,
@@ -588,7 +570,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       addToast({
         type: 'success',
         title: 'Backup restored',
-        message: 'Enter your password or recovery code to restore access.'
+        message: `${t('Enter your password')} or recovery code to restore access.`
       });
     } catch {
       setError('Unable to parse backup file. Ensure it is a valid BYOC encrypted envelope JSON.');
@@ -789,7 +771,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
           <>
             {/* Mode Switcher */}
             {!hasExistingBYOC && !needsLegacyEncryptionMigration && (
-              <div className="flex p-1 bg-slate-950 rounded-xl mb-5 border border-slate-800">
+              <div className="flex p-1 bg-slate-950 rounded-xl mb-5 border border-amber-500/20">
                 <button
                   type="button"
                   onClick={() => {
@@ -818,7 +800,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       : 'text-slate-400 hover:text-amber-300'
                   }`}
                 >
-                  Create Account
+                  {t('Create Account')}
                 </button>
               </div>
             )}
@@ -851,7 +833,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       setApiKeyInput('');
                       setStep('details');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold cursor-pointer"
                   >
                     Continue Setup
                   </button>
@@ -890,35 +872,35 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               <form onSubmit={handleInitializeOrMigrateVault} className="space-y-4 text-left">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    User Name {step === 'details' ? '*' : '(Optional)'}
+                    {t(step === 'details' ? 'User Name *' : 'User Name (Optional)')}
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={step === 'migrate' ? 'Optional — your name' : 'Your full name'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400"
+                    placeholder={t(step === 'migrate' ? 'Optional — your name' : 'Your full name')}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm focus:outline-none focus:border-amber-400"
                     required={step === 'details'}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Contact Email {step === 'details' ? '*' : '(Optional)'}
+                    {t(step === 'details' ? 'Contact Email *' : 'Contact Email (Optional)')}
                   </label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder={step === 'migrate' ? 'Optional — you@domain.com' : 'you@domain.com'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400"
+                    placeholder={t(step === 'migrate' ? 'Optional — you@domain.com' : 'you@domain.com')}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm focus:outline-none focus:border-amber-400"
                     required={step === 'details'}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Password * (At least 8 characters)
+                    {t('Password * (At least 8 characters)')}
                   </label>
                   <div className="relative">
                     <input
@@ -926,7 +908,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={passphrase}
                       onChange={(e) => setPassphrase(e.target.value)}
                       placeholder={t("Create a password")}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
                       required
                     />
                     <button
@@ -939,14 +921,14 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    We do not store your password.
+                    {t('We do not store your password.')}
                   </p>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="block text-xs font-semibold text-slate-300">
-                      Gemini API Key (Optional)
+                      {t('Gemini API Key (Optional)')}
                     </label>
                     <a
                       href="https://aistudio.google.com/apikey"
@@ -954,7 +936,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       rel="noreferrer"
                       className="text-[11px] text-amber-400 hover:underline"
                     >
-                      {t("Get your free Gemini API Key from Google AI Studio ↗")}
+                      {t('Get your free Gemini API Key from Google AI Studio ↗')}
                     </a>
                   </div>
                   <div className="relative">
@@ -963,7 +945,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={apiKeyInput}
                       onChange={(e) => setApiKeyInput(e.target.value)}
                       placeholder="AIza... (Can be added later in Settings)"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm font-mono focus:outline-none focus:border-amber-400 pr-10"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm font-mono focus:outline-none focus:border-amber-400 pr-10"
                     />
                     <button
                       type="button"
@@ -975,22 +957,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Saved securely on this device. You can use BYOC offline.
+                    {t('Saved securely on this device. You can use BYOC offline.')}
                   </p>
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="bioEnroll"
-                    checked={enableBiometricOnSignup}
-                    onChange={(e) => setEnableBiometricOnSignup(e.target.checked)}
-                    className="rounded border-slate-700 text-amber-500 focus:ring-amber-400 cursor-pointer"
-                  />
-                  <label htmlFor="bioEnroll" className="text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer">
-                    <Fingerprint className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Use fingerprint or face unlock while BYOC is open</span>
-                  </label>
                 </div>
 
                 <button
@@ -1005,7 +973,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </>
                   ) : (
                     <>
-                      <span>{step === 'migrate' ? 'Restore saved information' : 'Create Account'}</span>
+                      <span>{t(step === 'migrate' ? 'Restore saved information' : 'Create Account')}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -1049,10 +1017,10 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 ) : (
                   <>
                     {user?.biometricEnabled && (
-                      <p className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
+                      <p className="text-[11px] text-slate-400 bg-slate-950/70 border border-amber-500/20 rounded-xl px-3 py-2 flex items-center gap-2">
                         <Fingerprint className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         <span>
-                          Screen lock is enabled. Enter your password when reopening BYOC.
+                          {t('Screen lock is enabled. Enter your password when reopening BYOC.')}
                         </span>
                       </p>
                     )}
@@ -1067,7 +1035,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                           onClick={() => { setShowRecoveryModal(true); setError(''); }}
                           className="text-[11px] text-amber-400 hover:text-amber-300 transition cursor-pointer"
                         >
-                          Forgot password?
+                          {t('Forgot password?')}
                         </button>
                       </div>
                       <div className="relative">
@@ -1076,7 +1044,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                           value={passphrase}
                           onChange={(e) => setPassphrase(e.target.value)}
                           placeholder={t("Enter your password")}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-sm focus:outline-none focus:border-amber-400 pr-10"
                           autoFocus
                           required
                         />
@@ -1105,7 +1073,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       ) : (
                         <>
                           <KeyRound className="w-4 h-4" />
-                          <span>Log In</span>
+                          <span>{t('Log In')}</span>
                         </>
                       )}
                     </button>
@@ -1115,7 +1083,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               {hasExistingBYOC && (
                 <div className="mt-4 text-center">
                   <button type="button" onClick={() => { setShowNewBYOCConfirm(true); setError(''); }} className="text-[11px] font-medium text-slate-500 hover:text-amber-300 underline-offset-4 hover:underline transition">
-                    Create a separate account
+                    {t('Create a separate account')}
                   </button>
                 </div>
               )}
@@ -1127,8 +1095,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
         {/* Emergency Recovery Modal */}
         {showRecoveryModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-            <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative text-left">
-              <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
+            <div className="w-full max-w-sm bg-slate-900 border border-amber-500/20 rounded-3xl p-6 shadow-2xl relative text-left">
+              <div className="flex items-center justify-between mb-4 pb-2 border-b border-amber-500/20">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-amber-400" />
                   <h3 className="text-sm font-bold text-white">Account Recovery</h3>
@@ -1152,7 +1120,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     value={recoveryInput}
                     onChange={(e) => setRecoveryInput(e.target.value)}
                     placeholder="Enter your recovery code"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
                     required
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
@@ -1170,7 +1138,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                       value={newPassphraseInput}
                       onChange={(e) => setNewPassphraseInput(e.target.value)}
                       placeholder="Create a new password"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-amber-400 pr-9"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/20 text-white text-xs focus:outline-none focus:border-amber-400 pr-9"
                       required
                     />
                     <button

@@ -53,12 +53,12 @@ async function register(page: Page) {
   const recoveryCode = (await recovery.textContent())?.trim() || '';
   expect(recoveryCode).toBeTruthy();
   await page.getByRole('button', { name: /I saved my recovery code/i }).click();
-  await expect(page.getByRole('button', { name: 'Find Jobs' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible({ timeout: 30_000 });
   return recoveryCode;
 }
 
 async function saveResumeFromManualPaste(page: Page) {
-  await page.getByRole('button', { name: 'My Resume' }).click();
+  await page.getByRole('button', { name: 'My Resume', exact: true }).click();
   const paste = page.getByPlaceholder(/Paste full resume text here/i);
   await paste.fill(sampleResume);
   await page.getByRole('button', { name: 'Parse Pasted Content' }).click();
@@ -68,13 +68,13 @@ async function saveResumeFromManualPaste(page: Page) {
 }
 
 async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company') {
-  await page.getByRole('button', { name: 'Find Jobs' }).click();
-  await page.getByRole('button', { name: 'Add a Job', exact: true }).first().click();
-  const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste Job Description Text') });
+  await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
+  await page.getByRole('button', { name: 'Or paste job description text', exact: true }).click();
+  const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
   await dialogForm.getByPlaceholder('Enter job title').fill(role);
   await dialogForm.getByPlaceholder('Enter company name').fill(company);
   await dialogForm.getByPlaceholder('Paste a job link (URL)').fill('https://example.test/jobs/qa');
-  await dialogForm.getByPlaceholder('Paste Job Description Text').fill(
+  await dialogForm.getByPlaceholder('Or paste job description text').fill(
     'Responsibilities: test web applications, create automated regression tests, report defects. Requirements: Playwright, TypeScript, SQL, API testing.'
   );
   await dialogForm.getByRole('button', { name: 'Save & Cache Opportunity' }).click();
@@ -95,7 +95,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await language.click();
     await page.getByRole('menuitem', { name: 'தமிழ்' }).click();
     await expect(page.getByRole('heading', { name: 'அமைப்புகள்' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'வேலை தேடுங்கள்' })).toBeVisible();
+    await expect(page.locator('button:visible').filter({ hasText: 'வேலைகள்' }).first()).toBeVisible();
     await language.click();
     await page.getByRole('menuitem', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
@@ -104,7 +104,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
   test('empty and oversized uploads fail gracefully; scanned PDF offers manual fallback; reviewed Master Resume exports', async ({ page }) => {
     await register(page);
-    await page.getByRole('button', { name: 'My Resume' }).click();
+    await page.getByRole('button', { name: 'My Resume', exact: true }).click();
     const fileInput = page.locator('input[type=file]').first();
 
     await fileInput.setInputFiles({ name: 'empty.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
@@ -148,7 +148,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       return route.abort();
     });
 
-    await page.getByRole('button', { name: 'Find Jobs' }).click();
+    await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
     const occupation = page.getByPlaceholder('Enter job title');
     await occupation.fill('Fr');
     await expect(page.locator('[role="listbox"] [role="option"]').first()).toBeVisible();
@@ -168,7 +168,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('rel', /noreferrer/);
 
     await card.getByRole('button', { name: 'Mark as Applied' }).click();
-    await expect(page.getByRole('button', { name: 'My Applications' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'My Applications', exact: true })).toBeVisible();
     expect(geminiCalls).toBe(0);
   });
 
@@ -203,8 +203,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
         return nativeFetch(input, init);
       };
     }, { expectedUrl: importUrl, html: structuredHtml });
-    await page.getByRole('button', { name: 'Find Jobs' }).click();
-    await page.getByPlaceholder('Paste a job link (https://…)').fill(importUrl);
+    await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
+    await page.getByPlaceholder(/Paste a job link/i).fill(importUrl);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as Window & { __byocStructuredResponseServed?: boolean }).__byocStructuredResponseServed === true)).toBe(true);
     await expect(page.getByText('Job Imported Automatically')).toBeVisible({ timeout: 15000 });
@@ -225,11 +225,11 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const url = 'https://blocked.example.test/jobs/partial';
     await page.route(url, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No structured job data</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '# Just a moment...\\nEnable JavaScript and cookies' }));
-    await page.getByRole('button', { name: 'Find Jobs' }).click();
-    await page.getByPlaceholder('Paste a job link (https://…)').fill(url);
+    await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
+    await page.getByPlaceholder(/Paste a job link/i).fill(url);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15000 });
-    const manualForm = page.locator('form').filter({ has: page.getByPlaceholder('Paste Job Description Text') });
+    const manualForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
     await expect(manualForm).toBeVisible();
     await expect(manualForm.getByPlaceholder('Paste a job link (URL)')).toHaveValue(url);
   });
@@ -239,18 +239,18 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const originalUrl = 'https://blocked.example.test/job/123';
     await page.route(originalUrl, route => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>No JobPosting schema</body></html>' }));
     await page.route('https://r.jina.ai/**', route => route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: 'Access denied by source site' }));
-    await page.getByRole('button', { name: 'Find Jobs' }).click();
-    const urlInput = page.getByPlaceholder('Paste a job link (https://…)');
+    await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
+    const urlInput = page.getByPlaceholder(/Paste a job link/i);
     await urlInput.fill(originalUrl);
     await page.getByRole('button', { name: 'Import Job', exact: true }).click();
     await expect(page.getByText('We could only read part of this page. Please paste the full job description below so your match score is accurate.')).toBeVisible({ timeout: 15_000 });
 
-    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Paste Job Description Text/i) });
+    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Or paste job description text/i) });
     await expect(form).toBeVisible();
     await expect(form.getByPlaceholder('Paste a job link (URL)')).toHaveValue(originalUrl);
     const manualText = 'Manually pasted description survives the blocked source request. Required: SQL and test design.';
-    await form.getByPlaceholder(/Paste Job Description Text/i).fill(manualText);
-    await expect(form.getByPlaceholder(/Paste Job Description Text/i)).toHaveValue(manualText);
+    await form.getByPlaceholder(/Or paste job description text/i).fill(manualText);
+    await expect(form.getByPlaceholder(/Or paste job description text/i)).toHaveValue(manualText);
   });
 
   test('offline mode keeps login, main tabs, and backup export usable without reloading', async ({ page, context }) => {
@@ -266,10 +266,10 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(page.getByText('Offline Mode — your saved information is available on this device')).toBeVisible();
     await page.getByPlaceholder('Enter your password').fill(password);
     await page.getByRole('button', { name: 'Log In' }).last().click();
-    await expect(page.getByRole('button', { name: 'Find Jobs' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible({ timeout: 30_000 });
 
     for (const tabName of ['Home', 'My Resume', 'Find Jobs', 'My Applications']) {
-      await page.getByRole('button', { name: tabName }).first().click();
+      await page.getByRole('button', { name: tabName, exact: true }).first().click();
       await expect(page.locator('main')).toBeVisible();
     }
 
@@ -284,7 +284,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
     await page.getByPlaceholder('Enter your password').fill(password);
     await page.getByRole('button', { name: 'Log In' }).last().click();
-    await expect(page.getByRole('button', { name: 'Find Jobs' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible({ timeout: 30_000 });
   });
 
 
