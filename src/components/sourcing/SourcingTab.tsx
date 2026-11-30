@@ -114,7 +114,7 @@ export const SourcingTab: React.FC = () => {
     masterResume?.contactInfo.location || '',
     ...candidatePreferences.preferredLocations
   ].filter(Boolean))),[jobs,masterResume?.contactInfo.location,candidatePreferences.preferredLocations]);
-  const [geocodedCitySuggestions, setGeocodedCitySuggestions] = useState<string[]>([]);
+  const [geocodedCitySuggestions, setGeocodedCitySuggestions] = useState<NominatimCityResult[]>([]);
   const locationSuggestions = getCitySuggestions(optionalLocation, locationCandidates, geocodedCitySuggestions);
   React.useEffect(() => {
     const query = optionalLocation.trim();
@@ -394,7 +394,7 @@ export const SourcingTab: React.FC = () => {
           <input id="sourcing-location-filter" type="text" aria-label="Preferred city" value={optionalLocation} onFocus={()=>setLocationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
             onChange={(e)=>{const value=e.target.value;setOptionalLocation(value);setCandidatePreferences({preferredLocations:value.trim()?[value.trim()]:[]});setLocationSuggestionsOpen(true);}}
             placeholder={t('Enter preferred city')} autoComplete="off" className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
-          {locationSuggestionsOpen&&locationSuggestions.length>0&&<div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map(city=><button type="button" key={city} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
+          {locationSuggestionsOpen&&locationSuggestions.length>0&&<div role="listbox" aria-label="City suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map((city,i)=><button type="button" role="option" aria-selected={false} key={city} id={'city-option-'+i} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
         </div>
         <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for suggestions. Choosing a role searches listings; location suggestions use saved roles and OpenStreetMap.</p>
       </div>
