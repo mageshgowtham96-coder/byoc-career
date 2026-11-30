@@ -50,7 +50,7 @@ describe('job URL extraction trust guards', () => {
     const html = `<script type="application/ld+json">${JSON.stringify({'@type':'JobPosting',title:'Operations Manager',hiringOrganization:{name:'Veho Tech Inc'},description:'Short summary only.'})}</script>`;
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(html, {status:200}))
-      .mockResolvedValueOnce(new Response('# Operations Manager\\nCompany: Veho Tech Inc\\n' + longDescription, {status:200}));
+      .mockResolvedValueOnce(new Response('# Operations Manager\nCompany: Veho Tech Inc\n' + longDescription, {status:200}));
     const result = await importJobFromUrl('https://example.test/job');
     expect(result.jobDescriptionRaw.length).toBeGreaterThanOrEqual(180);
     expect(result.extractionSource).toBe('reader-markdown');
