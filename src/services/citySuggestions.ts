@@ -78,7 +78,7 @@ export function getCitySuggestions(query: string, savedLocations: string[] = [],
   for (const city of filtered) {
     const key = `${normalize(city.name)}|${normalize(city.state)}`;
     const previous = unique.get(key);
-    if (!previous || city.population > previous.population || city.importance > previous.importance) unique.set(key, { ...previous, ...city, population: Math.max(previous?.population || 0, city.population), importance: Math.max(previous?.importance || 0, city.importance) });
+    unique.set(key, { ...previous, ...city, isSaved: Boolean(previous?.isSaved || city.isSaved), isStateName: Boolean(previous?.isStateName || city.isStateName), isPrimary: Boolean(previous?.isPrimary || city.isPrimary), population: Math.max(previous?.population || 0, city.population), importance: Math.max(previous?.importance || 0, city.importance) });
   }
   return [...unique.values()].sort((a, b) =>
     Number(b.isStateName) - Number(a.isStateName) ||
