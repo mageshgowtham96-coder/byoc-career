@@ -23,6 +23,16 @@ import { IndianLanguageProvider } from './i18n/indianLanguages';
 declare global { interface Window { __BYOC_SHARED_TEXT__?: string } }\n\nexport default function App() {
  const {activeTab}=useWizardStore();
  const [isOffline,setIsOffline]=React.useState(!navigator.onLine);\n const [sharedPayload,setSharedPayload]=React.useState<string|null>(null);
+ useEffect(()=>{
+  const initial=window.__BYOC_SHARED_TEXT__;
+  if(initial){setSharedPayload(initial);window.__BYOC_SHARED_TEXT__=undefined;}
+  const receive=(event:Event)=>{
+   const detail=(event as CustomEvent<{text?:string}>).detail;
+   if(detail?.text){setSharedPayload(detail.text);window.__BYOC_SHARED_TEXT__=undefined;}
+  };
+  window.addEventListener('byoc-shared-text',receive);
+  return()=>window.removeEventListener('byoc-shared-text',receive);
+ },[]);
  useEffect(()=>{window.scrollTo({top:0,behavior:'instant' as ScrollBehavior})},[activeTab]);
  useEffect(()=>{
   const online=()=>setIsOffline(false),offline=()=>setIsOffline(true);
