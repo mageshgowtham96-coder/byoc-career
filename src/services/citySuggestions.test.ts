@@ -40,6 +40,6 @@ describe('offline city autocomplete', () => {
     if (!globalSample) return;
     const results = getCitySuggestions(globalSample.name.slice(0, 3), [], []);
     expect(results.length).toBeGreaterThan(0);
-    expect(results).toContain(expect.stringContaining(', '));
+    expect(results.some(label => label.includes(', '))).toBe(true);
   });
 });
