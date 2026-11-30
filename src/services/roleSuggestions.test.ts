@@ -22,12 +22,12 @@ describe('occupation suggestions',()=>{
   const suggestions=getOccupationSuggestions('Fi', ['Financial Analyst'], [savedTitle]);
   expect(suggestions).toContain('Financial Analyst');
   expect(suggestions).not.toContain(savedTitle);
-  expect(suggestions.every(title=>title.length>=2&&title.length<=55&&!/[. :;!?\\n\\r]/.test(title))).toBe(true);
+  expect(suggestions.every(title=>title.length>=2&&title.length<=55&&!/[.:;!?]/.test(title)&&!title.includes('\\n')&&!title.includes('\\r'))).toBe(true);
  });
  it('rejects sentence-like and multiline role candidates',()=>{
   const suggestions=getOccupationSuggestions('Maint', ['Maintained exceptional due-collection rates.\\nManaged follow-ups'], []);
   expect(suggestions).not.toContain('Maintained exceptional due-collection rates.');
-  expect(suggestions.every(title=>!/[. :;!?\\n\\r]/.test(title))).toBe(true);
+  expect(suggestions.every(title=>!/[.:;!?]/.test(title)&&!title.includes('\\n')&&!title.includes('\\r'))).toBe(true);
  });
  it('covers major sectors beyond software roles',()=>{
   for(const query of ['Nurs','Bank','Mechan','Legal','Educ','Hotel','Supply','Mark','Recruit','Account']) {
