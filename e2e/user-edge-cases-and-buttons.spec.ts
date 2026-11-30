@@ -141,15 +141,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
   });
 
   test('occupation and city autocomplete return clean prefix-ranked suggestions without Gemini', async ({ page }) => {
-    await register(page);
-    const autocompleteResume = [
-      'BYOC Candidate',
-      'Finance Analyst',
-      'Summary: Financial operations analyst with collections and reconciliation experience.',
-      'Experience: Finance Analyst at Example Company from 2022 to 2025.',
-      'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
-      'Skills: Excel, SQL, reconciliation.'
-    ].join('\n');
+    // Install network mocks before registration in case a hidden tab initializes location lookup early.
     let nominatimQueries: string[] = [];
     await page.route(/nominatim\.openstreetmap\.org\/search/, route => {
       nominatimQueries.push(new URL(route.request().url()).searchParams.get('q') || '');
@@ -164,6 +156,16 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
         {display_name:'Che, Andhra Pradesh, India',address:{city:'Che',state:'Andhra Pradesh'},importance:0.3,extratags:{population:'1000'}}
       ])
       });
+    await register(page);
+    const autocompleteResume = [
+      'BYOC Candidate',
+      'Finance Analyst',
+      'Summary: Financial operations analyst with collections and reconciliation experience.',
+      'Experience: Finance Analyst at Example Company from 2022 to 2025.',
+      'Financial Performance & Retention: Maintained exceptional due-collection rates through proactive follow-ups.',
+      'Skills: Excel, SQL, reconciliation.'
+    ].join('\n');
+
     });
     await saveResumeFromManualPaste(page, autocompleteResume);
     let geminiCalls = 0;
