@@ -14,6 +14,7 @@ import {
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions, expandOccupationSearchTermsLocally } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
+import { parsePastedJobDescription } from '../../services/jobUrlImporter';
 
 import {
   Search,
@@ -42,7 +43,7 @@ import {
 const citySuggestionCache = new Map<string, NominatimCityResult[]>();
 
 
-export const SourcingTab: React.FC = () => {
+export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ sharedPayload }) => {
   const { t } = useIndianLanguage();
   const {
     jobs,
@@ -249,6 +250,43 @@ export const SourcingTab: React.FC = () => {
       message: `Selected ${job.title} at ${job.company} for Vetting & Customization.`
     });
   };
+
+  const handlePasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) { addToast({ type: 'info', title: 'Clipboard Empty', message: 'Copy a job description first.' }); return; }
+      setCustomRawJD(text);
+      const parsed = parsePastedJobDescription(text);
+      if (parsed.title) setCustomTitle(parsed.title);
+      if (parsed.company) setCustomCompany(parsed.company);
+      if (parsed.location) setCustomLocation(parsed.location);
+      if (parsed.skills.length) setCustomSkills(parsed.skills.join(', '));
+      addToast({ type: 'success', title: 'Clipboard Pasted', message: 'Job details and skills were extracted locally without using AI tokens.' });
+    } catch {
+      addToast({ type: 'warning', title: 'Clipboard Access Unavailable', message: 'Clipboard permission was denied. Paste the text into the description field manually.' });
+    }
+  };
+  React.useEffect(() => {
+    if (!sharedPayload?.trim()) return;
+    const payload = sharedPayload.trim();
+    const urlMatch = payload.match(/https?:\/\/[^\s<>()]+/i);
+    if (urlMatch) {
+      setActiveTab('sourcing');
+      setJobUrlInput(urlMatch[0].replace(/[.,;!?]+$/, ''));
+      setShowAddJobModal(false);
+      addToast({ type: 'info', title: 'Shared Job Link Received', message: 'The shared URL is ready for job-description import.' });
+      return;
+    }
+    const parsed = parsePastedJobDescription(payload);
+    setActiveTab('sourcing');
+    setCustomRawJD(payload);
+    if (parsed.title) setCustomTitle(parsed.title);
+    if (parsed.company) setCustomCompany(parsed.company);
+    if (parsed.location) setCustomLocation(parsed.location);
+    if (parsed.skills.length) setCustomSkills(parsed.skills.join(', '));
+    setShowAddJobModal(true);
+    addToast({ type: 'success', title: 'Shared Job Text Received', message: 'Details were parsed locally. Review and save the job description.' });
+  }, [sharedPayload]);
 
   const handleCreateCustomJob = (e: React.FormEvent) => {
     e.preventDefault();
@@ -761,23 +799,24 @@ export const SourcingTab: React.FC = () => {
                 </button>
                 {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-sm font-bold text-ivory">Full Job Description</h4>
-                    <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
+                    <h4 className="text-sm font-bold text-ivory">{t('Full Job Description')}</h4>
+                    <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='hydrated-json'?'Verified from Embedded Job Data':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
                   </div>
-                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">Verify on Original Site ↗</a>}
-                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||'No full job description was provided.'}</p>
+                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">{t('Verify on Original Site')} ↗</a>}
+                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||t('No full job description was provided.')}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">Matched Qualifications (Found in your resume)</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
-                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">Missing Qualifications (Not found in your resume)</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
+                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
+                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
                   </div>
                   <div className="flex gap-2 pt-2 border-t border-slate-700/50">
                     <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const app=applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-[#060812] font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
                     <button type="button" disabled={isPreviouslyTracked} onClick={()=>{setSelectedJobId(job.id);setActiveTab('customization')}} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Tailor Resume')}</button>
+                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>void handleSelectJob(job)} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Set as Target')}</button>
                   </div>
                 </div>}
-                {/* Action Buttons */}
+                {/* Job actions; duplicate detail actions are hidden while expanded. */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-700/50">
-                  {isPreviouslyTracked ? (
+                  {expandedJobId !== job.id && (isPreviouslyTracked ? (
                     <div
                       className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700/80 cursor-not-allowed select-none"
                       title="Role is already recorded in your Tracking Pipeline. Duplicate selection disabled to prevent resifting fatigue."
@@ -797,9 +836,9 @@ export const SourcingTab: React.FC = () => {
                       }`}
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
-                      <span>{isSelected ? 'Active Target Position' : 'Set as Target'}</span>
+                      <span>{isSelected ? t('Active Target Position') : t('Set as Target')}</span>
                     </button>
-                  )}
+                  ))}
 
                   <button
                     onClick={() =>
@@ -810,11 +849,11 @@ export const SourcingTab: React.FC = () => {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition cursor-pointer"
                     disabled={isPreviouslyTracked}
                   >
-                    <span>Vetting Analysis</span>
+                    <span>{t('Vetting Analysis')}</span>
                     <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                   </button>
 
-                  {(() => {
+                  {expandedJobId !== job.id && (() => {
                     const validJobUrl = sanitizeExternalHttpUrl(job.url);
                     if (validJobUrl) {
                       return (
@@ -825,7 +864,7 @@ export const SourcingTab: React.FC = () => {
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Open Listing</span>
+                          <span>{t('Open Listing')}</span>
                         </a>
                       );
                     }
@@ -844,7 +883,7 @@ export const SourcingTab: React.FC = () => {
                     );
                   })()}
 
-                  <button
+                  {expandedJobId !== job.id && (<button
                     onClick={() => {
                       setSelectedJobId(job.id);
                       if (!resumeIngested) {
@@ -864,8 +903,8 @@ export const SourcingTab: React.FC = () => {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition cursor-pointer ml-auto"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Tailor Resume</span>
-                  </button>
+                    <span>{t('Tailor Resume')}</span>
+                  </button>)}
                 </div>
 
                 {editingUrlJobId === job.id && (
@@ -1099,9 +1138,10 @@ export const SourcingTab: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Raw Job Description Text *
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-slate-300">Raw Job Description Text *</label>
+                  <button type="button" onClick={handlePasteFromClipboard} className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 text-xs font-bold shadow-sm shadow-amber-400/20 hover:brightness-110">Paste From Clipboard</button>
+                </div>
                 <textarea
                   rows={6}
                   value={customRawJD}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { extractJobPostingFromHtml, parseReaderMarkdown, importJobFromUrl } from '../jobUrlImporter';
+import { extractJobPostingFromHtml, parseReaderMarkdown, importJobFromUrl, parsePastedJobDescription } from '../jobUrlImporter';
 
 const longDescription = ('Responsibilities include designing, building, testing and maintaining reliable services. ' +
   'Required qualifications include communication, documentation, collaboration and problem solving. ').repeat(3);
@@ -14,6 +14,18 @@ describe('job URL extraction trust guards', () => {
     expect(result?.jobDescriptionRaw).toContain('• Write tests');
     expect(result?.jobDescriptionRaw).not.toContain('<p>');
     expect(result?.extractionSource).toBe('structured-json-ld');
+  });
+  it('extracts long job descriptions from Next.js __NEXT_DATA__ hydrated payloads', () => {
+    const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({props:{pageProps:{job:{job_title:'Operations Manager',company_name:'Veho Tech Inc',job_description:'<p>'+longDescription+'</p>',responsibilities:'Lead ground operations.'}}}})}</script>`;
+    const result = extractJobPostingFromHtml(html);
+    expect(result?.title).toBe('Operations Manager');
+    expect(result?.company).toBe('Veho Tech Inc');
+    expect(result?.jobDescriptionRaw).toContain('Responsibilities include');
+    expect(result?.extractionSource).toBe('hydrated-json');
+  });
+  it('extracts JSON-LD descriptions even when the visible page body is empty', () => {
+    const html = `<div id="__next"></div><script type="application/ld+json">${JSON.stringify({'@type':'JobPosting',title:'Operations Manager',hiringOrganization:{name:'Veho Tech Inc'},description:'<p>'+longDescription+'</p>'})}</script>`;
+    expect(extractJobPostingFromHtml(html)?.jobDescriptionRaw.length).toBeGreaterThanOrEqual(180);
   });
   it('reads nested JSON-LD arrays and TELECOMMUTE', () => {
     const html = `<script type="application/ld+json">${JSON.stringify([{'@graph':[{'@type':'JobPosting',title:'Remote Analyst',hiringOrganization:{name:'Acme'},jobLocationType:'TELECOMMUTE',description:longDescription}]}])}</script>`;
@@ -34,6 +46,17 @@ describe('job URL extraction trust guards', () => {
     expect(parseReaderMarkdown('# Just a moment...\nEnable JavaScript and cookies')).toBeNull();
     expect(parseReaderMarkdown('# QA Engineer\nAccess Denied\n' + longDescription)).toBeNull();
   });
+  it('uses the Jina Reader when embedded job metadata has a short description', async () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({'@type':'JobPosting',title:'Operations Manager',hiringOrganization:{name:'Veho Tech Inc'},description:'Short summary only.'})}</script>`;
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(html, {status:200}))
+      .mockResolvedValueOnce(new Response('# Operations Manager\nCompany: Veho Tech Inc\n' + longDescription, {status:200}));
+    const result = await importJobFromUrl('https://example.test/job');
+    expect(result.jobDescriptionRaw.length).toBeGreaterThanOrEqual(180);
+    expect(result.extractionSource).toBe('reader-markdown');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockRestore();
+  });
   it('falls back to r.jina.ai without invoking any AI endpoint', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('<html><body>No schema</body></html>', {status:200})).mockResolvedValueOnce(new Response('# QA Engineer\nCompany: Acme\n' + longDescription, {status:200}));
     const result = await importJobFromUrl('https://example.test/job');
@@ -41,5 +64,22 @@ describe('job URL extraction trust guards', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toContain('r.jina.ai/');
     fetchMock.mockRestore();
+  });
+});
+
+describe('clipboard text parsing (no AI calls)', () => {
+  it('extracts labeled job fields and skills deterministically', () => {
+    const parsed = parsePastedJobDescription(`Job Title: Support Engineer
+Company: Example Corp
+Location: Chennai, Tamil Nadu
+Required Skills: Python, SQL, Customer Support
+
+Responsibilities include troubleshooting user issues, documenting solutions, and collaborating with engineering teams.`);
+    expect(parsed.title).toBe('Support Engineer');
+    expect(parsed.company).toBe('Example Corp');
+    expect(parsed.location).toBe('Chennai, Tamil Nadu');
+    expect(parsed.skills).toContain('Python');
+    expect(parsed.skills).toContain('SQL');
+    expect(parsed.skills).toContain('Customer Support');
   });
 });

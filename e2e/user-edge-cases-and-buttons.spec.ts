@@ -187,9 +187,10 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await card.getByRole('button', { name: 'See Details' }).click();
     await expect(card.getByText(/Full Job Description/i)).toBeVisible();
     await expect(card.getByText(/Playwright/).first()).toBeVisible();
-    await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('href', 'https://example.test/jobs/qa');
-    await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('target', '_blank');
-    await expect(card.getByRole('link', { name: 'Open Listing' })).toHaveAttribute('rel', /noreferrer/);
+    const verifyLink = card.getByRole('link', { name: /Verify on Original Site/i });
+    await expect(verifyLink).toHaveAttribute('href', 'https://example.test/jobs/qa');
+    await expect(verifyLink).toHaveAttribute('target', '_blank');
+    await expect(verifyLink).toHaveAttribute('rel', /noreferrer/);
 
     await card.getByRole('button', { name: 'Mark as Applied' }).click();
     await expect(page.getByRole('button', { name: 'My Applications', exact: true })).toBeVisible();
