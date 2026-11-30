@@ -773,12 +773,12 @@ export const SourcingTab: React.FC = () => {
                   <div className="flex gap-2 pt-2 border-t border-slate-700/50">
                     <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const app=applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-[#060812] font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
                     <button type="button" disabled={isPreviouslyTracked} onClick={()=>{setSelectedJobId(job.id);setActiveTab('customization')}} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Tailor Resume')}</button>
+                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>void handleSelectJob(job)} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Set as Target')}</button>
                   </div>
                 </div>}
-                {expandedJobId !== job.id && (<>
-                {/* Collapsed-card actions; expanded details provide their own actions. */}
+                {/* Job actions; duplicate detail actions are hidden while expanded. */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-700/50">
-                  {isPreviouslyTracked ? (
+                  {expandedJobId !== job.id && (isPreviouslyTracked ? (
                     <div
                       className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700/80 cursor-not-allowed select-none"
                       title="Role is already recorded in your Tracking Pipeline. Duplicate selection disabled to prevent resifting fatigue."
@@ -801,6 +801,7 @@ export const SourcingTab: React.FC = () => {
                       <span>{isSelected ? t('Active Target Position') : t('Set as Target')}</span>
                     </button>
                   )}
+                  )}
 
                   <button
                     onClick={() =>
@@ -815,7 +816,7 @@ export const SourcingTab: React.FC = () => {
                     <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                   </button>
 
-                  {(() => {
+                  {expandedJobId !== job.id && (() => {
                     const validJobUrl = sanitizeExternalHttpUrl(job.url);
                     if (validJobUrl) {
                       return (
@@ -845,7 +846,7 @@ export const SourcingTab: React.FC = () => {
                     );
                   })()}
 
-                  <button
+                  {expandedJobId !== job.id && (<button
                     onClick={() => {
                       setSelectedJobId(job.id);
                       if (!resumeIngested) {
@@ -866,9 +867,8 @@ export const SourcingTab: React.FC = () => {
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                     <span>{t('Tailor Resume')}</span>
-                  </button>
+                  </button>)}
                 </div>
-                </>)}
 
                 {editingUrlJobId === job.id && (
                   <form
