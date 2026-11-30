@@ -192,7 +192,7 @@ export interface ApplicationRecord {
   notes: string;
   portalSource?: string;
   jobUrl?: string;
-  extractionSource?: 'structured-json-ld' | 'reader-markdown' | 'manual';
+  extractionSource?: 'structured-json-ld' | 'hydrated-json' | 'reader-markdown' | 'manual';
   skillsRequired?: string[];
   exportedMaterials?: ExportedMaterialRecord[];
   lastActivityDate?: string;
