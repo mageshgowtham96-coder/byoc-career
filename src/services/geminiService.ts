@@ -269,7 +269,10 @@ export async function parseResumeWithGemini(
   }
 }
 
-const GEMINI_MODEL = 'gemini-3.8-flash';
+export const GEMINI_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-3.6-flash'] as const;
+const GEMINI_MODELS = [GEMINI_PRIMARY_MODEL, ...GEMINI_FALLBACK_MODELS] as const;
+const GEMINI_BUSY_MESSAGE = 'Google Gemini servers are temporarily busy. Your API key is valid—please try again in a minute.';
 const GEMINI_TIMEOUT_MS = 45000;
 const GEMINI_INPUT_LIMIT = 6000;
 const GEMINI_OUTPUT_LIMIT = 3800;
@@ -314,29 +317,80 @@ async function withGeminiTimeout<T>(operation: Promise<T>): Promise<T> {
   }
 }
 
-/** Validates the supplied key against the configured Gemini model. */
+function getGeminiErrorStatus(err: unknown): number | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const value = err as { status?: unknown; statusCode?: unknown; code?: unknown; error?: unknown };
+  const direct = Number(value.status ?? value.statusCode ?? value.code);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  if (value.error && typeof value.error === 'object') {
+    const nested = value.error as { status?: unknown; code?: unknown };
+    const nestedStatus = Number(nested.status ?? nested.code);
+    if (Number.isFinite(nestedStatus) && nestedStatus > 0) return nestedStatus;
+  }
+  return undefined;
+}
+
+function isFallbackStatus(status: number | undefined): boolean {
+  return status === 503 || status === 429 || status === 404;
+}
+
+async function generateWithModelFallback<T>(
+  generate: (model: string) => Promise<T>,
+  options: { retryRateLimits?: boolean } = {}
+): Promise<{ result: T; model: string }> {
+  const failures: Array<{ error: unknown; status?: number }> = [];
+  for (const model of GEMINI_MODELS) {
+    try {
+      return { result: await generate(model), model };
+    } catch (error: unknown) {
+      const status = getGeminiErrorStatus(error);
+      failures.push({ error, status });
+      if (status === 429 && options.retryRateLimits === false) {
+        const message = error instanceof Error ? error.message : 'Gemini quota or rate limit exceeded.';
+        throw new GeminiApiError(message, 429, 'RATE_LIMITED', 'Check your Gemini API quota and retry later.');
+      }
+      if (!isFallbackStatus(status)) throw error;
+    }
+  }
+
+  const lastFailure = failures[failures.length - 1];
+  const allCapacityFailures = failures.length === GEMINI_MODELS.length &&
+    failures.every(({ status }) => status === 503 || status === 429);
+  if (allCapacityFailures) {
+    throw new GeminiApiError(GEMINI_BUSY_MESSAGE, lastFailure?.status, 'GEMINI_TEMPORARILY_BUSY');
+  }
+  const error = lastFailure?.error;
+  const message = error instanceof Error ? error.message : 'Unknown Gemini request failure.';
+  throw new GeminiApiError(message, lastFailure?.status, 'GEMINI_FALLBACK_FAILED');
+}
+
+/** Validates the supplied key, trying the primary Free-Tier model before ordered fallbacks. */
 export async function getAvailableGeminiModels(apiKey: string): Promise<string[]> {
   if (!apiKey || !apiKey.trim()) {
     throw new GeminiApiError('Gemini API key is required.', 401, 'API_KEY_MISSING', 'Add your Gemini API key in Settings.');
   }
   try {
     const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: apiKey.trim(), httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
-    const result = await withGeminiTimeout(ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: 'Reply with the single word OK.',
-      config: { temperature: 0, maxOutputTokens: 8 }
-    }));
+    const ai = new GoogleGenAI({
+      apiKey: apiKey.trim(),
+      httpOptions: { timeout: GEMINI_TIMEOUT_MS, retryOptions: { attempts: 1 } }
+    });
+    const { result, model } = await generateWithModelFallback((candidate) =>
+      withGeminiTimeout(ai.models.generateContent({
+        model: candidate,
+        contents: 'Reply with the single word OK.',
+        config: { temperature: 0, maxOutputTokens: 8 }
+      })),
+    { retryRateLimits: false }
+    );
     if (!result.text?.trim()) {
       throw new GeminiApiError('Gemini returned an empty connectivity response.', 502, 'EMPTY_RESPONSE');
     }
-    return [GEMINI_MODEL];
+    return [model];
   } catch (err: unknown) {
     if (err instanceof GeminiApiError) throw err;
     const message = err instanceof Error ? err.message : 'Unknown Gemini connectivity failure.';
-    const status = typeof err === 'object' && err !== null && 'status' in err
-      ? Number((err as { status?: unknown }).status) || undefined
-      : undefined;
+    const status = getGeminiErrorStatus(err);
     throw new GeminiApiError(
       message,
       status,
@@ -346,7 +400,7 @@ export async function getAvailableGeminiModels(apiKey: string): Promise<string[]
   }
 }
 
-/** Executes one Gemini 3.8 Flash JSON-oriented request with a hard 45-second caller timeout. */
+/** Executes a JSON-oriented Gemini request with ordered Free-Tier model fallback and a hard timeout. */
 export async function callGeminiChat(
   systemPrompt: string,
   userPrompt: string,
@@ -359,7 +413,7 @@ export async function callGeminiChat(
   const compactSystem = systemPrompt.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const compactUser = compactGeminiInput(userPrompt);
   const language = extractPromptLanguage(compactSystem, compactUser, targetLanguage);
-  const cacheKey = `g38f:v1:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
+  const cacheKey = `g35fl:v2:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
   const cached = geminiResponseCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const pending = geminiInFlight.get(cacheKey);
@@ -368,17 +422,22 @@ export async function callGeminiChat(
   const request = (async () => {
     try {
       const { GoogleGenAI } = await import('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: apiKey.trim(), httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
-      const response = await withGeminiTimeout(ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: compactUser,
-        config: {
-          systemInstruction: compactSystem,
-          temperature: 0.15,
-          maxOutputTokens: GEMINI_OUTPUT_LIMIT,
-          responseMimeType: 'application/json'
-        }
-      }));
+      const ai = new GoogleGenAI({
+        apiKey: apiKey.trim(),
+        httpOptions: { timeout: GEMINI_TIMEOUT_MS, retryOptions: { attempts: 1 } }
+      });
+      const { result: response } = await generateWithModelFallback((model) =>
+        withGeminiTimeout(ai.models.generateContent({
+          model,
+          contents: compactUser,
+          config: {
+            systemInstruction: compactSystem,
+            temperature: 0.15,
+            maxOutputTokens: GEMINI_OUTPUT_LIMIT,
+            responseMimeType: 'application/json'
+          }
+        }))
+      );
       const content = response.text?.trim();
       if (!content) throw new GeminiApiError('Gemini returned an empty response.', 502, 'EMPTY_RESPONSE', 'Retry the request.');
       geminiResponseCache.set(cacheKey, content);
@@ -390,9 +449,7 @@ export async function callGeminiChat(
     } catch (err: unknown) {
       if (err instanceof GeminiApiError) throw err;
       const message = err instanceof Error ? err.message : 'Unknown communication failure with Gemini.';
-      const status = typeof err === 'object' && err !== null && 'status' in err
-        ? Number((err as { status?: unknown }).status) || undefined
-        : undefined;
+      const status = getGeminiErrorStatus(err);
       throw new GeminiApiError(
         message,
         status,
