@@ -329,7 +329,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
 
     simulatedStatus = 429;
     await page.getByRole('button', { name: 'Test Connection' }).click();
-    await expect(page.getByText(/Check your Gemini API quota and retry later|Quota exceeded/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Check your Gemini API quota and retry later\./i)).toBeVisible({ timeout: 15_000 });
   });
 
   test.skip('guided builder asks dynamic role questions and exports DOCX/PDF after review', async () => {
