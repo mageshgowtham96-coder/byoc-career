@@ -14,21 +14,23 @@ const { getAvailableGeminiModels, formatGeminiError, syncVaultFromStoreNow, setG
 
 vi.mock('../../i18n/indianLanguages', () => ({ useIndianLanguage: () => ({ t: (value: string) => value }) }));
 vi.mock('../../store/useWizardStore', () => ({
-  useWizardStore: Object.assign(vi.fn(() => ({
-    geminiApiKey: '',
-    setGeminiApiKey,
-    setIsLiveApiMode,
-    user: null,
-    emailInteractions: [],
-    runEmailSync: vi.fn(),
-    isEmailSyncing: false,
-    lastEmailSyncDate: null,
-    settingsFocusSection: null,
-    setSettingsFocusSection: vi.fn(),
-    signOut: vi.fn(),
-    addToast
-  })), getState: vi.fn(() => ({ user: null, masterResume: null, jobs: [], applications: [] }))
-  }),
+  useWizardStore: Object.assign(
+    vi.fn(() => ({
+      geminiApiKey: '',
+      setGeminiApiKey,
+      setIsLiveApiMode,
+      user: null,
+      emailInteractions: [],
+      runEmailSync: vi.fn(),
+      isEmailSyncing: false,
+      lastEmailSyncDate: null,
+      settingsFocusSection: null,
+      setSettingsFocusSection: vi.fn(),
+      signOut: vi.fn(),
+      addToast
+    })),
+    { getState: vi.fn(() => ({ user: null, masterResume: null, jobs: [], applications: [] })) }
+  ),
   syncVaultFromStoreNow
 }));
 vi.mock('../../utils/cryptoVault', () => ({
