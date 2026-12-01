@@ -90,7 +90,7 @@ describe('Gemini service', () => {
       expect(generateContent.mock.calls[0][0].model).toBe('gemini-3.5-flash-lite');
     });
 
-    it.each([503, 429, 404])('falls back in order after primary HTTP %i', async (status) => {
+    it.each([503, 404])('falls back in order after primary HTTP %i', async (status) => {
       generateContent
         .mockRejectedValueOnce(Object.assign(new Error('primary unavailable'), { status }))
         .mockResolvedValueOnce({ text: 'OK' });
@@ -98,6 +98,19 @@ describe('Gemini service', () => {
       await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-4-hydrogen']);
       expect(generateContent.mock.calls.map(([request]) => request.model))
         .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+    });
+
+    it('surfaces HTTP 429 immediately during Test Connection without trying fallback models', async () => {
+      generateContent.mockRejectedValueOnce(Object.assign(new Error('Quota exceeded'), { status: 429 }));
+
+      await expect(getAvailableGeminiModels('test-api-key')).rejects.toMatchObject({
+        message: 'Quota exceeded',
+        status: 429,
+        code: 'RATE_LIMITED',
+        recoveryHint: 'Check your Gemini API quota and retry later.'
+      });
+      expect(generateContent).toHaveBeenCalledTimes(1);
+      expect(generateContent.mock.calls[0][0].model).toBe('gemini-3.5-flash-lite');
     });
 
     it('tries the final fallback when both earlier models are unavailable', async () => {
