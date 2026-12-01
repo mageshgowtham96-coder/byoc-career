@@ -75,7 +75,7 @@ const createJob = (): JobPosting => ({
 
 describe('Gemini service', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    generateContent.mockReset();
     clearGeminiResponseCache();
     generateContent.mockResolvedValue({ text: '{"ok":true}' });
   });
@@ -127,8 +127,7 @@ describe('Gemini service', () => {
     it('surfaces HTTP 429 as a recoverable quota error without continuing fallback', async () => {
       generateContent
         .mockRejectedValueOnce(Object.assign(new Error('primary unavailable'), { status: 503 }))
-        .mockRejectedValueOnce(Object.assign(new Error('Quota exceeded'), { status: 429 }))
-        .mockResolvedValueOnce({ text: 'OK' });
+        .mockRejectedValueOnce(Object.assign(new Error('Quota exceeded'), { status: 429 }));
 
       await expect(getAvailableGeminiModels('test-api-key')).rejects.toMatchObject({
         message: 'Quota exceeded',
