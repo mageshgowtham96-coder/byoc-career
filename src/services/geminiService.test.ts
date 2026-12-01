@@ -3,6 +3,7 @@ import type { JobPosting, MasterResume } from '../types';
 import {
   GeminiApiError,
   callGeminiChat,
+  getAvailableGeminiModels,
   compactGeminiInput,
   clearGeminiResponseCache,
   expandOccupationSearchTermsWithGemini,
@@ -79,6 +80,22 @@ describe('Gemini service', () => {
     generateContent.mockResolvedValue({ text: '{"ok":true}' });
   });
 
+
+  describe('Settings Test Connection model', () => {
+    it('validates connectivity with Gemini 3.8 Flash and never requests the retired model', async () => {
+      generateContent.mockResolvedValueOnce({ text: 'OK' });
+
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.8-flash']);
+
+      expect(generateContent).toHaveBeenCalledWith({
+        model: 'gemini-3.8-flash',
+        contents: 'Reply with the single word OK.',
+        config: { temperature: 0, maxOutputTokens: 8 }
+      });
+      expect(generateContent.mock.calls.every(([request]) => request.model === 'gemini-3.8-flash')).toBe(true);
+    });
+  });
+
   describe('GeminiApiError', () => {
     it('preserves status, code, recovery hint, and error name', () => {
       const error = new GeminiApiError('Unauthorized', 401, 'UNAUTHORIZED', 'Check the key');
@@ -109,14 +126,14 @@ describe('Gemini service', () => {
       expect(generateContent).not.toHaveBeenCalled();
     });
 
-    it('sends the system and user prompts to Gemini 2.5 Flash and returns its text', async () => {
+    it('sends the system and user prompts to Gemini 3.8 Flash and returns its text', async () => {
       generateContent.mockResolvedValueOnce({ text: '  {"answer":"grounded"}  ' });
 
       const result = await callGeminiChat('Use only evidence.', 'Candidate evidence.', '  test-api-key  ');
 
       expect(result).toBe('{"answer":"grounded"}');
       expect(generateContent).toHaveBeenCalledWith({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.8-flash',
         contents: 'Candidate evidence.',
         config: {
           systemInstruction: 'Use only evidence.',

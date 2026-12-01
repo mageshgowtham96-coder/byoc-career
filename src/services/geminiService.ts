@@ -269,7 +269,7 @@ export async function parseResumeWithGemini(
   }
 }
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.8-flash';
 const GEMINI_TIMEOUT_MS = 45000;
 const GEMINI_INPUT_LIMIT = 6000;
 const GEMINI_OUTPUT_LIMIT = 3800;
@@ -346,7 +346,7 @@ export async function getAvailableGeminiModels(apiKey: string): Promise<string[]
   }
 }
 
-/** Executes one Gemini 2.5 Flash JSON-oriented request with a hard 45-second caller timeout. */
+/** Executes one Gemini 3.8 Flash JSON-oriented request with a hard 45-second caller timeout. */
 export async function callGeminiChat(
   systemPrompt: string,
   userPrompt: string,
@@ -359,7 +359,7 @@ export async function callGeminiChat(
   const compactSystem = systemPrompt.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const compactUser = compactGeminiInput(userPrompt);
   const language = extractPromptLanguage(compactSystem, compactUser, targetLanguage);
-  const cacheKey = `g25f:v1:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
+  const cacheKey = `g38f:v1:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
   const cached = geminiResponseCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const pending = geminiInFlight.get(cacheKey);
