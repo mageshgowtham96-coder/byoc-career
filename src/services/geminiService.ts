@@ -401,7 +401,7 @@ export async function callGeminiChat(
   if (!apiKey || !apiKey.trim()) {
     throw new GeminiApiError('Gemini API key is missing. Configure your BYOK credential in Settings.', 401, 'API_KEY_REQUIRED');
   }
-  const compactSystem = systemPrompt.replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim();
+  const compactSystem = systemPrompt.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const compactUser = compactGeminiInput(userPrompt);
   const language = extractPromptLanguage(compactSystem, compactUser, targetLanguage);
   const cacheKey = `g35fl:v2:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
