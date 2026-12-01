@@ -57,6 +57,29 @@ describe('offline resume parsing', () => {
     expect(parsed.skills.technical).toEqual(expect.arrayContaining(['TypeScript', 'React', 'SQL', 'Project Management']));
   });
 
+  it('unwraps multi-column and parenthetical skill lines into intact chips', () => {
+    const parsed = parseRawResumeToStructured([
+      'Candidate Name',
+      'Operations Specialist',
+      'Skills',
+      'Customer Service, Stakeholder',
+      'Management, Team Leadership.',
+      'Data Analysis (Excel,',
+      'Power BI), Reporting.',
+      'team leadership.'
+    ].join('\n'));
+
+    expect(parsed.skills.technical).toEqual(expect.arrayContaining([
+      'Customer Service',
+      'Stakeholder Management',
+      'Team Leadership',
+      'Data Analysis (Excel, Power BI)',
+      'Reporting'
+    ]));
+    expect(parsed.skills.technical.filter((skill) => skill.toLowerCase() === 'team leadership')).toHaveLength(1);
+    expect(parsed.skills.technical.every((skill) => !skill.endsWith('.'))).toBe(true);
+  });
+
   it('fills missing name and email from the local account without overwriting resume values', () => {
     const parsed = parseRawResumeToStructured('Experienced analyst with Excel and reporting skills.');
     const fallback = applyResumeAccountFallback(parsed, 'Account User', 'account@example.test');
