@@ -409,7 +409,56 @@ async function extractDocxText(file: File): Promise<string> {
  * - If a field is not detected, it remains an empty string or empty array.
  * - NO fake companies (Premier Engineering Org), NO fake bullets, NO fake degrees, NO fake certifications.
  */
-function normalizeExplicitSkillLines(skillLines: string[]): string[] {\nundefinedexport function parseRawResumeToStructured(
+function normalizeExplicitSkillLines(skillLines: string[]): string[] {
+  const hasDelimitedList = skillLines.some((line) => /[,;|•]/.test(line));
+  const unwrapped: string[] = [];
+
+  for (const rawLine of skillLines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const nextStartsBullet = /^[•*\-]+\s*/.test(line);
+    const cleanedLine = line.replace(/^[•*\-]+\s*/, '').trim();
+    if (!cleanedLine) continue;
+
+    if (unwrapped.length > 0) {
+      const previous = unwrapped[unwrapped.length - 1];
+      const openParentheses = (previous.match(/\(/g) || []).length - (previous.match(/\)/g) || []).length;
+      const previousEndsBoundary = /[,;|.]$/.test(previous);
+      if (openParentheses > 0 || (hasDelimitedList && !previousEndsBoundary && !nextStartsBullet)) {
+        unwrapped[unwrapped.length - 1] = previous + ' ' + cleanedLine;
+        continue;
+      }
+    }
+    unwrapped.push(cleanedLine);
+  }
+
+  const chips: string[] = [];
+  for (const line of unwrapped) {
+    let token = '';
+    let parenthesisDepth = 0;
+    const pushToken = () => {
+      const value = token.trim().replace(/\.+$/, '').trim();
+      if (value.length >= 2 && value.length <= 60 && !chips.some((existing) => existing.toLowerCase() === value.toLowerCase())) {
+        chips.push(value);
+      }
+      token = '';
+    };
+
+    for (const character of line) {
+      if (character === '(') parenthesisDepth += 1;
+      if (character === ')') parenthesisDepth = Math.max(0, parenthesisDepth - 1);
+      if (parenthesisDepth === 0 && /[,;|•]/.test(character)) {
+        pushToken();
+      } else {
+        token += character;
+      }
+    }
+    pushToken();
+  }
+  return chips;
+}
+
+export function parseRawResumeToStructured(
   rawText: string,
   fileName: string = 'Uploaded_Resume.pdf',
   wordCount: number = 0,
