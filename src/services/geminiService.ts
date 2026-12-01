@@ -335,7 +335,8 @@ function isFallbackStatus(status: number | undefined): boolean {
 }
 
 async function generateWithModelFallback<T>(
-  generate: (model: string) => Promise<T>
+  generate: (model: string) => Promise<T>,
+  options: { retryRateLimits?: boolean } = {}
 ): Promise<{ result: T; model: string }> {
   const failures: Array<{ error: unknown; status?: number }> = [];
   for (const model of GEMINI_MODELS) {
@@ -344,6 +345,10 @@ async function generateWithModelFallback<T>(
     } catch (error: unknown) {
       const status = getGeminiErrorStatus(error);
       failures.push({ error, status });
+      if (status === 429 && options.retryRateLimits === false) {
+        const message = error instanceof Error ? error.message : 'Gemini quota or rate limit exceeded.';
+        throw new GeminiApiError(message, 429, 'RATE_LIMITED', 'Check your Gemini API quota and retry later.');
+      }
       if (!isFallbackStatus(status)) throw error;
     }
   }
@@ -366,13 +371,17 @@ export async function getAvailableGeminiModels(apiKey: string): Promise<string[]
   }
   try {
     const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: apiKey.trim(), httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
+    const ai = new GoogleGenAI({
+      apiKey: apiKey.trim(),
+      httpOptions: { timeout: GEMINI_TIMEOUT_MS, retryOptions: { attempts: 1 } }
+    });
     const { result, model } = await generateWithModelFallback((candidate) =>
       withGeminiTimeout(ai.models.generateContent({
         model: candidate,
         contents: 'Reply with the single word OK.',
         config: { temperature: 0, maxOutputTokens: 8 }
-      }))
+      })),
+    { retryRateLimits: false }
     );
     if (!result.text?.trim()) {
       throw new GeminiApiError('Gemini returned an empty connectivity response.', 502, 'EMPTY_RESPONSE');
@@ -413,7 +422,10 @@ export async function callGeminiChat(
   const request = (async () => {
     try {
       const { GoogleGenAI } = await import('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: apiKey.trim(), httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
+      const ai = new GoogleGenAI({
+      apiKey: apiKey.trim(),
+      httpOptions: { timeout: GEMINI_TIMEOUT_MS, retryOptions: { attempts: 1 } }
+    });
       const { result: response } = await generateWithModelFallback((model) =>
         withGeminiTimeout(ai.models.generateContent({
           model,
