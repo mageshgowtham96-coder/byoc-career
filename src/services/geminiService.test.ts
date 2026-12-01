@@ -124,17 +124,21 @@ describe('Gemini service', () => {
         .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.6-flash']);
     });
 
-    it('returns the friendly busy message when every model is capacity limited', async () => {
+    it('surfaces HTTP 429 as a recoverable quota error without continuing fallback', async () => {
       generateContent
-        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 503 }))
-        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 429 }))
-        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 503 }));
+        .mockRejectedValueOnce(Object.assign(new Error('primary unavailable'), { status: 503 }))
+        .mockRejectedValueOnce(Object.assign(new Error('Quota exceeded'), { status: 429 }))
+        .mockResolvedValueOnce({ text: 'OK' });
 
       await expect(getAvailableGeminiModels('test-api-key')).rejects.toMatchObject({
-        message: 'Google Gemini servers are temporarily busy. Your API key is valid—please try again in a minute.',
-        code: 'GEMINI_TEMPORARILY_BUSY'
+        message: 'Quota exceeded',
+        status: 429,
+        code: 'RATE_LIMITED',
+        recoveryHint: 'Check your Gemini API quota and retry later.'
       });
-      expect(generateContent).toHaveBeenCalledTimes(3);
+      expect(generateContent).toHaveBeenCalledTimes(2);
+      expect(generateContent.mock.calls.map(([request]) => request.model))
+        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
     });
   });
 
