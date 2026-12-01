@@ -70,7 +70,8 @@ describe('SettingsTab Test Connection', () => {
     expect(testButton).not.toBeNull();
 
     await act(async () => {
-      keyInput!.value = 'test-api-key';
+      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      valueSetter?.call(keyInput, 'test-api-key');
       keyInput!.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(async () => {
