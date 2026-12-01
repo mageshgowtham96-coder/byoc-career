@@ -92,7 +92,7 @@ describe('Gemini service', () => {
         contents: 'Reply with the single word OK.',
         config: { temperature: 0, maxOutputTokens: 8 }
       });
-      expect(JSON.stringify(generateContent.mock.calls)).not.toContain('gemini-2.5-flash');
+      expect(generateContent.mock.calls.every(([request]) => request.model === 'gemini-3.8-flash')).toBe(true);
     });
   });
 
