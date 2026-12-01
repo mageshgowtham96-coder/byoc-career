@@ -409,7 +409,7 @@ async function extractDocxText(file: File): Promise<string> {
  * - If a field is not detected, it remains an empty string or empty array.
  * - NO fake companies (Premier Engineering Org), NO fake bullets, NO fake degrees, NO fake certifications.
  */
-export function parseRawResumeToStructured(
+function normalizeExplicitSkillLines(skillLines: string[]): string[] {\nundefinedexport function parseRawResumeToStructured(
   rawText: string,
   fileName: string = 'Uploaded_Resume.pdf',
   wordCount: number = 0,
@@ -495,18 +495,6 @@ export function parseRawResumeToStructured(
     }
   });
 
-  // Explicitly listed skills are evidence even when they are not in the built-in keyword catalog.
-  const skillsHeaderIndex = lines.findIndex(line => /^(technical skills|skills|core skills|key skills|competencies|core competencies)$/i.test(line.replace(/[:：]$/, '').trim()));
-  if (skillsHeaderIndex >= 0) {
-    const sectionStop = /^(experience|work experience|professional experience|employment history|career history|education|projects|certifications|awards|summary|professional summary|languages)$/i;
-    for (let i = skillsHeaderIndex + 1; i < lines.length && !sectionStop.test(lines[i].replace(/[:：]$/, '').trim()); i += 1) {
-      const line = lines[i].replace(/^[•*\-]+\s*/, '').trim();
-      if (!line || line.length > 120) continue;
-      for (const item of line.split(/[,;|•]/).map(value => value.trim()).filter(Boolean)) {
-        if (item.length > 1 && item.length <= 60 && !technicalSkills.some(existing => existing.toLowerCase() === item.toLowerCase())) technicalSkills.push(item);
-      }
-    }
-  }
 
   const commonTools = ['Figma', 'Jira', 'Postman', 'VS Code', 'GitHub Actions', 'Datadog', 'Jest', 'Playwright', 'Git', 'Vite', 'Webpack', 'Docker', 'Terraform'];
   commonTools.forEach((tool) => {
@@ -536,19 +524,21 @@ export function parseRawResumeToStructured(
     }
   });
 
-  // Pull explicit skills lists from common resume section heading variants.
-  const skillHeading = /^(skills|core competencies|key competencies|areas of expertise|domain expertise|functional skills|technical skills|tools & technologies|tools and technologies|competencies)$/i;
-  const sectionEnd = /^(experience|work experience|employment|education|projects|certifications|summary|professional summary|profile|awards|publications)$/i;
+  // Extract explicit skills across supported heading variants; visual wraps are normalized
+  // before splitting so multi-column PDF/DOCX line breaks don't fragment skill phrases.
+  const skillHeading = /^(skills|technical skills|core skills|key skills|competencies|core competencies|key competencies|areas of expertise|domain expertise|functional skills|tools & technologies|tools and technologies)$/i;
+  const sectionEnd = /^(experience|work experience|professional experience|employment|employment history|career history|education|projects|certifications|summary|professional summary|profile|awards|publications|languages|volunteer|interests|references)$/i;
   const skillHeadingIndex = lines.findIndex((line) => skillHeading.test(line.replace(/[:：]$/, '').trim()));
   if (skillHeadingIndex >= 0) {
-    for (let index = skillHeadingIndex + 1; index < Math.min(lines.length, skillHeadingIndex + 12); index += 1) {
-      const line = lines[index];
-      if (sectionEnd.test(line.replace(/[:：]$/, '').trim())) break;
-      const tokens = line.replace(/^[•*\-]+\s*/, '').split(/[|,;•]/).map((token) => token.trim()).filter((token) => token.length >= 2 && token.length <= 60);
-      for (const token of tokens) {
-        if (!technicalSkills.includes(token) && !tools.includes(token) && !softSkills.includes(token) && !domains.includes(token)) {
-          technicalSkills.push(token);
-        }
+    const explicitSkillLines: string[] = [];
+    for (let index = skillHeadingIndex + 1; index < lines.length; index += 1) {
+      const line = lines[index].replace(/[:：]$/, '').trim();
+      if (sectionEnd.test(line)) break;
+      explicitSkillLines.push(lines[index]);
+    }
+    for (const token of normalizeExplicitSkillLines(explicitSkillLines)) {
+      if (!technicalSkills.includes(token) && !tools.includes(token) && !softSkills.includes(token) && !domains.includes(token)) {
+        technicalSkills.push(token);
       }
     }
   }
