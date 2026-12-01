@@ -429,7 +429,7 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
     const openParentheses = (buffer.match(/\(/g) || []).length - (buffer.match(/\)/g) || []).length;
     const bufferEndsBoundary = /[,;|.]$/.test(buffer);
     if (openParentheses > 0 || (hasDelimitedList && !bufferEndsBoundary && !nextStartsBullet)) {
-      buffer = `${buffer} ${cleanedLine}`;
+      buffer = `${buffer} ${line.trim()}`;
       continue;
     }
 
@@ -445,7 +445,7 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
     let token = '';
     let parenthesisDepth = 0;
     const pushToken = () => {
-      const value = token.trim().replace(/\\.+$/, '').trim();
+      const value = token.trim().replace(/\.+$/, '').trim();
       if (value.length >= 2 && value.length <= 60 && !chips.some((existing) => existing.toLowerCase() === value.toLowerCase())) {
         chips.push(value);
       }
