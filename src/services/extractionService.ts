@@ -412,32 +412,40 @@ async function extractDocxText(file: File): Promise<string> {
 function normalizeExplicitSkillLines(skillLines: string[]): string[] {
   const hasDelimitedList = skillLines.some((line) => /[,;|•]/.test(line));
   const unwrapped: string[] = [];
+  let buffer = '';
 
   for (const rawLine of skillLines) {
     const line = rawLine.trim();
     if (!line) continue;
-    const nextStartsBullet = /^[•*\-]+\s*/.test(line);
-    const cleanedLine = line.replace(/^[•*\-]+\s*/, '').trim();
+    const nextStartsBullet = /^[•*\\-]+\\s*/.test(line);
+    const cleanedLine = line.replace(/^[•*\\-]+\\s*/, '').trim();
     if (!cleanedLine) continue;
 
-    if (unwrapped.length > 0) {
-      const previous = unwrapped[unwrapped.length - 1];
-      const openParentheses = (previous.match(/\(/g) || []).length - (previous.match(/\)/g) || []).length;
-      const previousEndsBoundary = /[,;|.]$/.test(previous);
-      if (openParentheses > 0 || (hasDelimitedList && !previousEndsBoundary && !nextStartsBullet)) {
-        unwrapped[unwrapped.length - 1] = previous + ' ' + cleanedLine;
-        continue;
-      }
+    if (!buffer) {
+      buffer = cleanedLine;
+      continue;
     }
-    unwrapped.push(cleanedLine);
+
+    const openParentheses = (buffer.match(/\\(/g) || []).length - (buffer.match(/\\)/g) || []).length;
+    const bufferEndsBoundary = /[,;|.]$/.test(buffer);
+    if (openParentheses > 0 || (hasDelimitedList && !bufferEndsBoundary && !nextStartsBullet)) {
+      buffer = `${buffer} ${cleanedLine}`;
+      continue;
+    }
+
+    unwrapped.push(buffer);
+    buffer = cleanedLine;
   }
+
+  // Flush the final buffered line; otherwise a trailing wrapped skill is lost.
+  if (buffer) unwrapped.push(buffer);
 
   const chips: string[] = [];
   for (const line of unwrapped) {
     let token = '';
     let parenthesisDepth = 0;
     const pushToken = () => {
-      const value = token.trim().replace(/\.+$/, '').trim();
+      const value = token.trim().replace(/\\.+$/, '').trim();
       if (value.length >= 2 && value.length <= 60 && !chips.some((existing) => existing.toLowerCase() === value.toLowerCase())) {
         chips.push(value);
       }
@@ -457,7 +465,6 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
   }
   return chips;
 }
-
 export function parseRawResumeToStructured(
   rawText: string,
   fileName: string = 'Uploaded_Resume.pdf',
