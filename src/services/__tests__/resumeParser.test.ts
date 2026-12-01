@@ -67,7 +67,7 @@ describe('offline resume parsing', () => {
       'Data Analysis (Excel,',
       'Power BI), Reporting.',
       'team leadership.'
-    ].join('\\n'));
+    ].join('\n'));
 
     expect(parsed.skills.technical).toEqual(expect.arrayContaining([
       'Customer Service',
