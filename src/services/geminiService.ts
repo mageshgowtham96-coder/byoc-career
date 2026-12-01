@@ -423,9 +423,9 @@ export async function callGeminiChat(
     try {
       const { GoogleGenAI } = await import('@google/genai');
       const ai = new GoogleGenAI({
-      apiKey: apiKey.trim(),
-      httpOptions: { timeout: GEMINI_TIMEOUT_MS, retryOptions: { attempts: 1 } }
-    });
+        apiKey: apiKey.trim(),
+        httpOptions: { timeout: GEMINI_TIMEOUT_MS, retryOptions: { attempts: 1 } }
+      });
       const { result: response } = await generateWithModelFallback((model) =>
         withGeminiTimeout(ai.models.generateContent({
           model,
