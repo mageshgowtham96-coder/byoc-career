@@ -426,7 +426,7 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
       continue;
     }
 
-    const openParentheses = (buffer.match(/\\(/g) || []).length - (buffer.match(/\\)/g) || []).length;
+    const openParentheses = (buffer.match(/\(/g) || []).length - (buffer.match(/\)/g) || []).length;
     const bufferEndsBoundary = /[,;|.]$/.test(buffer);
     if (openParentheses > 0 || (hasDelimitedList && !bufferEndsBoundary && !nextStartsBullet)) {
       buffer = `${buffer} ${cleanedLine}`;
