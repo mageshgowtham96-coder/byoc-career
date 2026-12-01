@@ -81,18 +81,47 @@ describe('Gemini service', () => {
   });
 
 
-  describe('Settings Test Connection model', () => {
-    it('validates connectivity with Gemini 3.8 Flash and never requests the retired model', async () => {
+  describe('Settings Test Connection model fallback', () => {
+    it('uses Flash-Lite as the primary model', async () => {
       generateContent.mockResolvedValueOnce({ text: 'OK' });
 
-      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.8-flash']);
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.5-flash-lite']);
+      expect(generateContent).toHaveBeenCalledTimes(1);
+      expect(generateContent.mock.calls[0][0].model).toBe('gemini-3.5-flash-lite');
+    });
 
-      expect(generateContent).toHaveBeenCalledWith({
-        model: 'gemini-3.8-flash',
-        contents: 'Reply with the single word OK.',
-        config: { temperature: 0, maxOutputTokens: 8 }
+    it.each([503, 429, 404])('falls back in order after primary HTTP %i', async (status) => {
+      generateContent
+        .mockRejectedValueOnce(Object.assign(new Error('primary unavailable'), { status }))
+        .mockResolvedValueOnce({ text: 'OK' });
+
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-4-hydrogen']);
+      expect(generateContent.mock.calls.map(([request]) => request.model))
+        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+    });
+
+    it('tries the final fallback when both earlier models are unavailable', async () => {
+      generateContent
+        .mockRejectedValueOnce(Object.assign(new Error('primary unavailable'), { status: 503 }))
+        .mockRejectedValueOnce(Object.assign(new Error('fallback unavailable'), { status: 404 }))
+        .mockResolvedValueOnce({ text: 'OK' });
+
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.6-flash']);
+      expect(generateContent.mock.calls.map(([request]) => request.model))
+        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.6-flash']);
+    });
+
+    it('returns the friendly busy message when every model is capacity limited', async () => {
+      generateContent
+        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 503 }))
+        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 429 }))
+        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 503 }));
+
+      await expect(getAvailableGeminiModels('test-api-key')).rejects.toMatchObject({
+        message: 'Google Gemini servers are temporarily busy. Your API key is valid—please try again in a minute.',
+        code: 'GEMINI_TEMPORARILY_BUSY'
       });
-      expect(generateContent.mock.calls.every(([request]) => request.model === 'gemini-3.8-flash')).toBe(true);
+      expect(generateContent).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -126,14 +155,14 @@ describe('Gemini service', () => {
       expect(generateContent).not.toHaveBeenCalled();
     });
 
-    it('sends the system and user prompts to Gemini 3.8 Flash and returns its text', async () => {
+    it('sends the system and user prompts to Gemini Flash-Lite and returns its text', async () => {
       generateContent.mockResolvedValueOnce({ text: '  {"answer":"grounded"}  ' });
 
       const result = await callGeminiChat('Use only evidence.', 'Candidate evidence.', '  test-api-key  ');
 
       expect(result).toBe('{"answer":"grounded"}');
       expect(generateContent).toHaveBeenCalledWith({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-3.5-flash-lite',
         contents: 'Candidate evidence.',
         config: {
           systemInstruction: 'Use only evidence.',
@@ -142,6 +171,38 @@ describe('Gemini service', () => {
           responseMimeType: 'application/json'
         }
       });
+    });
+
+    it.each([503, 429, 404])('retries on HTTP %i and succeeds on the next Free-Tier model', async (status) => {
+      generateContent
+        .mockRejectedValueOnce(Object.assign(new Error('model unavailable'), { status }))
+        .mockResolvedValueOnce({ text: '{"answer":"fallback"}' });
+
+      await expect(callGeminiChat('Use only evidence.', 'Candidate evidence.', 'test-api-key'))
+        .resolves.toBe('{"answer":"fallback"}');
+      expect(generateContent.mock.calls.map(([request]) => request.model))
+        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+    });
+
+    it('tries all three models in order and shows the friendly busy message for repeated 503/429 errors', async () => {
+      generateContent
+        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 503 }))
+        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 429 }))
+        .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 503 }));
+
+      await expect(callGeminiChat('system', 'user', 'test-api-key')).rejects.toMatchObject({
+        message: 'Google Gemini servers are temporarily busy. Your API key is valid—please try again in a minute.',
+        code: 'GEMINI_TEMPORARILY_BUSY'
+      });
+      expect(generateContent.mock.calls.map(([request]) => request.model))
+        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.6-flash']);
+    });
+
+    it('does not retry authentication or unrelated server errors', async () => {
+      generateContent.mockRejectedValueOnce(Object.assign(new Error('unauthorized'), { status: 401 }));
+
+      await expect(callGeminiChat('system', 'user', 'test-api-key')).rejects.toMatchObject({ status: 401 });
+      expect(generateContent).toHaveBeenCalledTimes(1);
     });
 
     it('compacts whitespace and truncates payloads at the 6,000-character guard', () => {
