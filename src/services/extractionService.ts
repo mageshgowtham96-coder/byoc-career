@@ -593,7 +593,7 @@ export function parseRawResumeToStructured(
       explicitSkillLines.push(lines[index]);
     }
     for (const token of normalizeExplicitSkillLines(explicitSkillLines)) {
-      if (!technicalSkills.includes(token) && !tools.includes(token) && !softSkills.includes(token) && !domains.includes(token)) {
+      if (!technicalSkills.includes(token)) {
         technicalSkills.push(token);
       }
     }
