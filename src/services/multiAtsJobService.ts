@@ -159,7 +159,7 @@ function decodeHtmlEntities(value:string):string {
     return Number.isFinite(code)&&code>=0&&code<=0x10ffff?String.fromCodePoint(code):match;
   });
 }
-function htmlToPlainText(value:string):string {
+export function htmlToPlainText(value:string):string {
   let decoded=value;
   for(let pass=0;pass<3;pass++){
     const next=decodeHtmlEntities(decoded);
