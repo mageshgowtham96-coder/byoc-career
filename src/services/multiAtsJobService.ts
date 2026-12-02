@@ -1,5 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { JobPosting, MasterResume } from '../types';
+import { isIndiaLocation } from './citySuggestions';
 
 export type AtsWave = 'wave1' | 'wave2';
 export interface MultiAtsProgress {
@@ -191,7 +192,7 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
         }catch{/* Keep the available Workday summary when detail endpoints reject the request. */}
       }));
     }
-    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()];
+    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw));
     const scored=unique.map(job=>{
       const roleScore=matchAtsRole(job,query),hasFullDescription=job.jobDescriptionRaw.trim().length>=180;
       const resumeText=(resume?.rawText||'').toLowerCase();
@@ -203,7 +204,7 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
   };
   await runWave(WAVE1,'wave1');
   await runWave([...WORKDAY,ORACLE],'wave2');
-  const jobs=rankAtsJobs([...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()],query,city);
+  const jobs=rankAtsJobs([...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)),query,city);
   const result={jobs,loadedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,sources};
   cache.set(key,{at:Date.now(),result});return result;
 }
