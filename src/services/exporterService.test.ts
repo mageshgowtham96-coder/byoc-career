@@ -304,7 +304,7 @@ describe('Export Service', () => {
   describe('previewPdfOnDevice', () => {
     it('writes the PDF to native cache and opens the device share sheet', async () => {
       vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
-      const blob = new Blob(['pdf-content'], { type: 'application/pdf' });
+      const blob = { arrayBuffer: vi.fn().mockResolvedValue(new TextEncoder().encode('pdf-content').buffer) } as unknown as Blob;
       const result = await previewPdfOnDevice(blob, 'BYOC-Test-Resume.pdf');
       expect(Filesystem.writeFile).toHaveBeenCalledWith({
         path: 'BYOC-Test-Resume.pdf', data: btoa('pdf-content'), directory: Directory.Cache
