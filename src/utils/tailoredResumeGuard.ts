@@ -5,8 +5,8 @@ export interface TailoredStructureCheck {
   issues: string[];
 }
 
-const normalize = (value: string): string => value.trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
-const numbers = (value: string): string[] => value.match(/\\b\\d+(?:[.,]\\d+)?%?\\b/g) || [];
+const normalize = (value: string): string => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+const numbers = (value: string): string[] => value.match(/\b\d+(?:[.,]\d+)?%?\b/g) || [];
 const CLICHES = [
   'results-driven', 'dynamic professional', 'synergy', 'rockstar',
   'ninja', 'guru', 'thought leader', 'leverage my expertise'
