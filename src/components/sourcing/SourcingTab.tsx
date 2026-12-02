@@ -282,10 +282,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       return;
     }
     const fullJob = await ensureFullJobDescription(job);
-    const existing = applications.find((item) => item.jobId === fullJob.id ||
-      (item.company.trim().toLowerCase() === fullJob.company.trim().toLowerCase() &&
-       item.role.trim().toLowerCase() === fullJob.title.trim().toLowerCase()));
-    if (existing) {
+    const existing = applications.find((item) => item.jobId === fullJob.id);
+    if (existing || isJobPreviouslyTracked(fullJob.company, fullJob.title)) {
       addToast({ type: 'info', message: 'This role is already in your tracker.' });
       return;
     }
