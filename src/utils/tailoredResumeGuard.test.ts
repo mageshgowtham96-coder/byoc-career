@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateTailoredResumeStructure } from './tailoredResumeGuard';
+import { filterVerifiedTailoredSkills, sanitizeTailoredResumeBullets, validateTailoredResumeStructure } from './tailoredResumeGuard';
 import type { MasterResume, TailoredBullet } from '../types';
 
 const resume: MasterResume = {
@@ -57,5 +57,33 @@ describe('tailored resume structure guard', () => {
     expect(result.valid).toBe(false);
     expect(result.issues.join(' ')).toMatch(/numeric claim/);
     expect(result.issues.join(' ')).toMatch(/cliché/);
+  });
+});
+
+describe('tailored resume evidence gate', () => {
+  it('reverts bullets that introduce unsupported tools or numerical claims', () => {
+    const sanitized = sanitizeTailoredResumeBullets(resume, [
+      bullet('Prepared monthly reports for 12 teams.', 'Prepared monthly reports for 12 teams using Microsoft Access and improved accuracy by 40%.'),
+      bullet('Automated spreadsheet checks.', 'Automated spreadsheet checks using Salesforce.')
+    ]);
+    expect(sanitized.map(item => item.tailoredBullet)).toEqual(resume.experiences[0].bullets);
+  });
+
+  it('filters JD-only skills and rejects unverified skill output', () => {
+    const source = { ...resume, skills: { technical: ['Excel', 'SQL'], soft: ['Communication'], tools: [], domains: ['Banking Operations'] } };
+    expect(filterVerifiedTailoredSkills(source, ['SQL', 'Microsoft Access', 'Chargebacks', 'Excel', 'SQL'])).toEqual(['SQL', 'Excel']);
+    const result = validateTailoredResumeStructure(source, sanitizeTailoredResumeBullets(source, []), [], ['Microsoft Access']);
+    expect(result.valid).toBe(false);
+    expect(result.issues.join(' ')).toContain('unverified skill');
+  });
+
+  it('accepts supported domain-language bridging without adding tools or metrics', () => {
+    const source = { ...resume, experiences: [{ ...resume.experiences[0], bullets: ['Monitored customer transactions and account activity.', 'Automated spreadsheet checks.'] }] };
+    const sanitized = sanitizeTailoredResumeBullets(source, [
+      bullet('Monitored customer transactions and account activity.', 'Identified early fraud trends through transaction and account monitoring.'),
+      bullet('Automated spreadsheet checks.', 'Automated spreadsheet checks.')
+    ]);
+    expect(sanitized[0].tailoredBullet).toBe('Identified early fraud trends through transaction and account monitoring.');
+    expect(validateTailoredResumeStructure(source, sanitized).valid).toBe(true);
   });
 });
