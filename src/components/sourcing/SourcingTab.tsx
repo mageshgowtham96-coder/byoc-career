@@ -154,7 +154,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
   const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.experiences?.map(experience=>experience.role)||[],jobs.map(j=>j.title)),[searchQuery,masterResume?.experiences,jobs]);
   const handleDiscoverJobs=async(title=searchQuery)=>{
     const role=title.trim();
-    if(!role){addToast({type:'info',message:'Enter a job title before searching.'});return;}
+    if(!role){addToast({type:'info',message:t('Enter a job title before searching.')});return;}
     setIsDiscoveringJobs(true);
     setSearchPage(1);
     setSearchQuery(role);
@@ -175,7 +175,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
       setJobs(merged);
       setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:'Preferred-city matches are ranked first, followed by India-wide and remote opportunities.',lastUpdated:new Date().toISOString()});
       addToast({type:result.jobs.length?'success':'info',title:result.jobs.length?'Employer Jobs Loaded':'No Live Roles Found',message:`Loaded ${result.loadedBoards}/${MULTI_ATS_BOARD_COUNT} employer boards · Found ${result.jobs.length} live roles.`});
-    }catch(err){addToast({type:'warning',message:err instanceof Error?err.message:'Employer-board search unavailable.'});}
+    }catch(err){addToast({type:'warning',message:err instanceof Error?err.message:t('Employer-board search unavailable.')});}
     finally{setIsDiscoveringJobs(false);}
   };
   const handleAutoImportUrl=async(url=jobUrlInput)=>{
@@ -183,15 +183,15 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
     try{
       const cleanUrl=sanitizeExternalHttpUrl(url);
       const cached=cleanUrl?jobs.find(j=>sanitizeExternalHttpUrl(j.url)===cleanUrl&&(j.jobDescriptionRaw||'').trim().length>=500):undefined;
-      if(cached){setSelectedJobId(cached.id);setJobUrlInput('');setJobImportStatus('Job already imported. Reused the locally cached description.');addToast({type:'info',title:'Already Imported',message:'Reusing the locally cached job description; no page fetch was needed.'});return;}
+      if(cached){setSelectedJobId(cached.id);setJobUrlInput('');setJobImportStatus(t('Job already imported. Reused the locally cached description.'));addToast({type:'info',title:'Already Imported',message:'Reusing the locally cached job description; no page fetch was needed.'});return;}
       const extracted=await fetchAndExtractJobFromUrl(url);
       const match=calculateHonestMatch(extracted,masterResume);
       const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
-      addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');setJobImportStatus('Job imported successfully. Full description is available for on-device matching.');
+      addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
     }catch(err){
       const message=err instanceof Error?err.message:'This site could not be read automatically. Paste the full job description to continue.';
-      setJobImportStatus(message);
+      setJobImportStatus(t('Automatic reading failed. Paste the full job description below.'));
       addToast({type:'info',title:'Manual Description Needed',message});
       setCustomUrl(url);
       setFocusPasteOnOpen(true);
@@ -201,7 +201,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
   };
 
   const filteredJobs = React.useMemo(() => {
-    const roleTokens=searchQuery.toLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ').split(/\\s+/).filter(token=>token.length>1&&!['senior','junior','sr','jr','lead','associate','manager','and','of','for','in','the','a','an','to','with'].includes(token));
+    const roleTokens=searchQuery.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').split(/\s+/).filter(token=>token.length>1&&!['senior','junior','sr','jr','lead','associate','manager','and','of','for','in','the','a','an','to','with'].includes(token));
     const scored=jobs.map(job=>{
       const match=calculateHonestMatch(job,masterResume);
       const roleScore=matchAtsRole(job,searchQuery);
@@ -410,7 +410,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
             placeholder={t('Enter preferred city')} autoComplete="off" className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
           {locationSuggestionsOpen&&locationSuggestions.length>0&&<div role="listbox" aria-label="City suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map((city,i)=><button type="button" role="option" aria-selected={false} key={city} id={'city-option-'+i} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
         </div>
-        <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||!searchQuery.trim()} className="w-full sm:col-span-2 px-4 py-3 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-sm font-extrabold shadow-lg shadow-amber-500/20 disabled:opacity-50">{isDiscoveringJobs?'Loading employer boards…':'Search Jobs'}</button>
+        <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||!searchQuery.trim()} className="w-full sm:col-span-2 px-4 py-3 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-sm font-extrabold shadow-lg shadow-amber-500/20 disabled:opacity-50">{isDiscoveringJobs?t('Loading employer boards…'):t('Search Jobs')}</button>
         <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for city suggestions. Search includes preferred-city, All-India and Remote employer roles.</p>
       </div>
 
@@ -573,8 +573,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
             </span>
           </div>
           <p className="text-[11px] text-slate-400">{liveSearchReport.locationNotice}</p>
-          <p className="text-[10px] text-slate-400">Loaded {atsLoadedBoards}/{MULTI_ATS_BOARD_COUNT} employer boards · Found {liveSearchReport.totalFound} live roles</p>
-          <p className="text-[10px] text-slate-400">Preferred-city matches first · All-India and Remote opportunities included below</p>
+          <p className="text-[10px] text-slate-400">{t('Loaded')} {atsLoadedBoards}/{MULTI_ATS_BOARD_COUNT} {t('employer boards')} · {t('Found')} {liveSearchReport.totalFound} {t('live roles')}</p>
+          <p className="text-[10px] text-slate-400">{t('Preferred-city matches first; India-wide and Remote opportunities are included below.')}</p>
         </div>
       )}
 
@@ -926,9 +926,9 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
           })
         )}
         {filteredJobs.length>0&&<div className="flex items-center justify-center gap-4 py-3 border-t border-slate-800">
-          <button type="button" disabled={pagedJobs.page<=1} onClick={()=>setSearchPage(page=>Math.max(1,page-1))} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 disabled:opacity-40">Previous</button>
-          <span className="text-xs text-slate-300">Page {pagedJobs.page} of {pagedJobs.totalPages}</span>
-          <button type="button" disabled={pagedJobs.page>=pagedJobs.totalPages} onClick={()=>setSearchPage(page=>Math.min(pagedJobs.totalPages,page+1))} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 disabled:opacity-40">Next</button>
+          <button type="button" disabled={pagedJobs.page<=1} onClick={()=>setSearchPage(page=>Math.max(1,page-1))} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 disabled:opacity-40">{t('Previous')}</button>
+          <span className="text-xs text-slate-300">{t('Page')} {pagedJobs.page} {t('of')} {pagedJobs.totalPages}</span>
+          <button type="button" disabled={pagedJobs.page>=pagedJobs.totalPages} onClick={()=>setSearchPage(page=>Math.min(pagedJobs.totalPages,page+1))} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 disabled:opacity-40">{t('Next')}</button>
         </div>}
       </div>
 
