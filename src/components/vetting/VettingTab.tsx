@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
 import { vetJobWithGemini, formatGeminiError } from '../../services/geminiService';
+import { TailorResumeView } from '../tailoring/TailorResumeView';
 import {
   ShieldCheck,
   AlertTriangle,
@@ -26,6 +27,7 @@ export const VettingTab: React.FC = () => {
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
   const [isVettingLoading, setIsVettingLoading] = useState(false);
+  const [showTailorResume, setShowTailorResume] = useState(false);
   const [vettingError, setVettingError] = useState<string | null>(null);
 
   const runVetting = async () => {
@@ -66,6 +68,7 @@ export const VettingTab: React.FC = () => {
   if (!selectedJob) {
     return (
       <div className="space-y-6 pb-8">
+        <button type="button" onClick={() => setActiveTab('sourcing')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">← Back to Find Jobs</button>
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <ShieldCheck className="w-6 h-6 text-sky-400" />
@@ -103,6 +106,7 @@ export const VettingTab: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-8">
+      <button type="button" onClick={() => setActiveTab('sourcing')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">← Back to Find Jobs</button>
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -132,11 +136,11 @@ export const VettingTab: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setActiveTab('customization')}
+            onClick={() => setShowTailorResume(true)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Tailor Kit</span>
+            <span>Tailor Resume</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -339,6 +343,7 @@ export const VettingTab: React.FC = () => {
           </button>
         </div>
       ) : null}
+      {showTailorResume && selectedJob && <TailorResumeView job={selectedJob} onClose={() => { setShowTailorResume(false); setActiveTab('sourcing'); }} />}
     </div>
   );
 };
