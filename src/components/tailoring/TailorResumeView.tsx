@@ -5,7 +5,7 @@ import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { tailorResumeWithGemini } from '../../services/geminiService';
 import { calculateHonestMatch, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
-import { dispatchExportFile, generateDocxResume, generatePdfResume } from '../../services/exporterService';
+import { dispatchExportFile, generateDocxResume, generatePdfResume, previewPdfOnDevice } from '../../services/exporterService';
 import { validateTailoredResumeStructure } from '../../utils/tailoredResumeGuard';
 
 interface TailorResumeViewProps {
@@ -25,6 +25,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [nativePreviewOpened, setNativePreviewOpened] = useState(false);
   const [showCoverLetter, setShowCoverLetter] = useState(false);
 
   const onCloseRef = useRef(onClose);
@@ -82,6 +83,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
     }
     setIsGenerating(true);
     setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
+    setNativePreviewOpened(false);
     try {
       const generated = await tailorResumeWithGemini(job, masterResume, geminiApiKey);
       const checks = generated.variants.map((item) => ({
@@ -112,6 +114,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const chooseVariant = (id: string) => {
     setSelectedVariantId(id);
     setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
+    setNativePreviewOpened(false);
     if (artifact) {
       const next = { ...artifact, selectedVariantId: id };
       setArtifact(next);
@@ -124,7 +127,15 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
     setIsExporting(true);
     try {
       const blob = await generatePdfResume(exportArtifact, masterResume);
-      setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return URL.createObjectURL(blob); });
+      const fileName = `BYOC-${job.company.replace(/[^a-z0-9]+/gi, '-')}-Resume.pdf`;
+      const preview = await previewPdfOnDevice(blob, fileName);
+      if (preview.mode === 'native') {
+        setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
+        setNativePreviewOpened(true);
+      } else {
+        setNativePreviewOpened(false);
+        setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return preview.blobUrl; });
+      }
     } catch (error) {
       addToast({ type: 'warning', message: error instanceof Error ? error.message : t('PDF preview could not be created.') });
     } finally {
@@ -256,10 +267,15 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void handlePreview()} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100 disabled:opacity-50"><FileText className="h-4 w-4" />{t('Preview PDF')}</button>
               </div>
-              {pdfUrl && (
+              {nativePreviewOpened && (
+                <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm leading-relaxed text-emerald-200">
+                  {t('PDF opened in your device viewer. Confirm below once you have reviewed every section.')}
+                </p>
+              )}
+              {pdfUrl && <p className="text-xs text-emerald-300">{t('Review the full PDF below. Confirm only after checking that every section is correct.')}</p>}
+              {pdfUrl && <iframe title={t('Full-screen PDF preview')} src={pdfUrl} className="h-[72vh] w-full rounded-xl border border-slate-700 bg-white" />}
+              {(pdfUrl || nativePreviewOpened) && (
                 <>
-                  <p className="text-xs text-emerald-300">{t('Review the full PDF below. Confirm only after checking that every section is correct.')}</p>
-                  <iframe title={t('Full-screen PDF preview')} src={pdfUrl} className="h-[72vh] w-full rounded-xl border border-slate-700 bg-white" />
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => void handleExport('pdf')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50"><Share2 className="h-4 w-4" />{t('Confirm & Save / Share PDF')}</button>
                     <button type="button" onClick={() => void handleExport('docx')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50"><Download className="h-4 w-4" />{t('Download DOCX')}</button>
@@ -270,7 +286,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
               )}
             </section>
 
-            {pdfUrl && (
+            {(pdfUrl || nativePreviewOpened) && (
               <section className="flex flex-col gap-2 rounded-2xl border border-amber-500/20 bg-[#0B0F24] p-4 sm:flex-row">
                 {safeApplyUrl && <a href={safeApplyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812]">{t('Apply on Company Site')} <ExternalLink className="h-4 w-4" /></a>}
                 <button type="button" onClick={handleApplied} className="min-h-12 flex-1 rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100">{t('Mark as Applied')}</button>
