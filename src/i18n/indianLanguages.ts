@@ -59,7 +59,7 @@ const MULTI_ATS_ACTION_DICTIONARY: Record<IndianLanguage, Record<string, string>
  te: {'Save to Tracker':'ట్రాకర్‌లో సేవ్ చేయండి','Apply on Company Site':'కంపెనీ వెబ్‌సైట్‌లో దరఖాస్తు చేయండి','ATS Match %':'ATS సరిపోలిక %'},
  kn: {'Save to Tracker':'ಟ್ರ್ಯಾಕರ್‌ನಲ್ಲಿ ಉಳಿಸಿ','Apply on Company Site':'ಕಂಪನಿಯ ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ','ATS Match %':'ATS ಹೊಂದಾಣಿಕೆ %'},
  ml: {'Save to Tracker':'ട്രാക്കറിൽ സേവ് ചെയ്യുക','Apply on Company Site':'കമ്പനി വെബ്‌സൈറ്റിൽ അപേക്ഷിക്കുക','ATS Match %':'ATS പൊരുത്തം %'},
- bn: {'Save to Tracker':'ট্র্যাকারに সংরক্ষণ করুন','Apply on Company Site':'কোম্পানির সাইটে আবেদন করুন','ATS Match %':'ATS মিল %'},
+ bn: {'Save to Tracker':'ট্র্যাকার সংরক্ষণ করুন','Apply on Company Site':'কোম্পানির সাইটে আবেদন করুন','ATS Match %':'ATS মিল %'},
  mr: {'Save to Tracker':'ट्रॅकरमध्ये जतन करा','Apply on Company Site':'कंपनीच्या साइटवर अर्ज करा','ATS Match %':'ATS जुळणी %'}
 };
 type LanguageContextValue = { language: IndianLanguage; setLanguage: (language: IndianLanguage) => void; t: (label: string) => string };
