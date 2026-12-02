@@ -78,7 +78,11 @@ jobs:
             echo "Legacy job-feed references remain in src/."
             exit 1
           fi
-          echo "Verified: no legacy job-feed references in src/."
+          if grep -ri "JobsEveryHour" src/; then
+            echo "The retired JobsEveryHour feed still has references in src/."
+            exit 1
+          fi
+          echo "Verified: no retired JobsEveryHour or legacy job-feed references in src/."
 
       - name: TypeScript check
         run: npx tsc --noEmit
