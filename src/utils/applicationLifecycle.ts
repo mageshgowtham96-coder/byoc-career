@@ -1,6 +1,6 @@
 import type { ApplicationRecord } from '../types';
 export type ApplicationCheckInStage = 7 | 14 | null;
-const normalizeApplicationIdentityPart=(value:string):string=>value.normalize('NFKC').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,' ').trim().replace(/\\s+/g,' ');
+const normalizeApplicationIdentityPart=(value:string):string=>value.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
 export function canonicalApplicationKey(company:string,role:string):string {
  return normalizeApplicationIdentityPart(company)+'::'+normalizeApplicationIdentityPart(role);
 }
