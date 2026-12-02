@@ -271,7 +271,9 @@ function extractParagraphsFromDocumentXml(xml: string): string {
     // Preserve tabs/line breaks within a paragraph while collecting <w:t> runs
     const normalizedBlock = block
       .replace(/<w:tab(?:\s[^>]*)?\/>/gi, ' ')
-      .replace(/<w:br(?:\s[^>]*)?\/>/gi, '\n');
+      .replace(/<w:br(?:\s[^>]*)?\/>/gi, '\n')
+      .replace(/<w:tc(?:\s[^>]*)?>/gi, '\n')
+      .replace(/<\/w:tc>/gi, '\n');
 
     const wtRegex = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/gi;
     const pieces: string[] = [];
@@ -410,11 +412,15 @@ async function extractDocxText(file: File): Promise<string> {
  * - NO fake companies (Premier Engineering Org), NO fake bullets, NO fake degrees, NO fake certifications.
  */
 function normalizeExplicitSkillLines(skillLines: string[]): string[] {
-  const hasDelimitedList = skillLines.some((line) => /[,;|•]/.test(line));
+  const sourceLines = skillLines.map(line => line.trim()).filter(Boolean);
+  const filteredLines = sourceLines.filter((line, index) => {
+    const next = sourceLines[index + 1] || '';
+    return !(line.split(/\s+/).length <= 5 && !/[,;|•.!?:]$/.test(line) && !/[,;|•]/.test(line) && /[,;|•]/.test(next));
+  });
   const unwrapped: string[] = [];
   let buffer = '';
 
-  for (const rawLine of skillLines) {
+  for (const rawLine of filteredLines) {
     const line = rawLine.trim();
     if (!line) continue;
     const nextStartsBullet = /^[•*\-]+\s*/.test(line);
@@ -434,7 +440,7 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
 
     const openParentheses = (buffer.match(/\(/g) || []).length - (buffer.match(/\)/g) || []).length;
     const bufferEndsBoundary = /[,;|.]$/.test(buffer);
-    if (openParentheses > 0 || (hasDelimitedList && !bufferEndsBoundary && !nextStartsBullet)) {
+    if (openParentheses > 0 || (!bufferEndsBoundary && !nextStartsBullet)) {
       buffer = `${buffer} ${line.trim()}`;
       continue;
     }
@@ -483,10 +489,12 @@ export function parseRawResumeToStructured(
 
   // 1. Contact Info Extraction (strictly from regex matches)
   const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-  const phoneMatch = rawText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+  const phoneSource = rawText.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ');
+  const phoneMatch = phoneSource.match(/(?:\+?\s?91[-.\s]?)?(?:0[-.\s]?)?[6-9]\d{4}[-.\s]?\d{5}|(?:\+?\d{1,3}[-.\s]?)?\(?\d{2,5}\)?[-.\s]?\d{3,5}[-.\s]?\d{4,6}/);
   const linkedinMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
   const githubMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_-]+/i);
-  const portfolioMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.(?:dev|me|io|com)/i);
+  const portfolioSource = rawText.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ');
+  const portfolioMatch = portfolioSource.match(/(?:https?:\/\/|www\.)?[a-zA-Z0-9-]+\.(?:dev|me|io|com|in|org|net)(?:\/[a-zA-Z0-9._~:/?#\[\]@!  const portfolioMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.(?:dev|me|io|com)/i);'()*+,;=%-]*)?/i);
 
   // Name extraction: inspect top lines for a standalone personal name
   let detectedName = '';
