@@ -10,8 +10,8 @@ export const NavigationShell: React.FC = () => {
  const {t}=useIndianLanguage();
  const hasResume=Boolean(masterResume&&(masterResume.rawText.length>20||masterResume.experiences.length>0));
  const navItems:NavItem[]=[
-  {id:'intake',label:t('NavResume'),ariaLabel:'My Resume',icon:FileText},
-  {id:'sourcing',label:t('NavJobs'),ariaLabel:'Find Jobs',icon:Search},
+  {id:'intake',label:t('My Resume'),ariaLabel:'My Resume',icon:FileText},
+  {id:'sourcing',label:t('Find Jobs'),ariaLabel:'Find Jobs',icon:Search},
   {id:'tracking',label:t('Tracker'),ariaLabel:'Tracker',icon:BriefcaseBusiness},
   {id:'settings',label:t('Settings'),ariaLabel:'Settings',icon:Settings}
  ];
