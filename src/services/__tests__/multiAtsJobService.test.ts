@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearMultiAtsCache,
   extractQualificationPills,
+  htmlToPlainText,
   matchAtsRole,
   MULTI_ATS_BOARD_COUNT,
   paginateAtsJobs,
@@ -27,6 +28,11 @@ describe('multi ATS employer search',()=>{
 
   it('defines the requested 31 employer boards',()=>{
     expect(MULTI_ATS_BOARD_COUNT).toBe(31);
+  });
+
+  it('decodes nested HTML entities across multiple passes and preserves list breaks',()=>{
+    expect(htmlToPlainText('&amp;lt;p&amp;gt;Required&amp;nbsp;skills&amp;lt;/p&amp;gt;&amp;lt;ul&amp;gt;&amp;lt;li&amp;gt;Payroll&amp;lt;/li&amp;gt;&amp;lt;/ul&amp;gt;'))
+      .toBe('Required skills\\n• Payroll');
   });
 
   it('extracts concise qualification phrases instead of generic description words',()=>{
