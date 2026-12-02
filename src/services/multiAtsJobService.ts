@@ -107,15 +107,7 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
       const host='https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com';
       const base=host+'/wday/cxs/'+board.tenant+'/'+board.site;
       data=await request(base+'/jobs','POST',{appliedFacets:{},limit:20,offset:0,searchText:query});
-      const jobs=(data.jobPostings||[]).map((raw:any)=>({
-        job:mapJob({...raw,url:host+'/'+board.site+basePath(raw.externalPath),location:raw.locationsText||raw.location,description:raw.jobDescription||raw.bulletFields?.join(' ')},board),
-        externalPath:text(raw.externalPath)
-      })).filter((entry:any):entry is {job:JobPosting;externalPath:string}=>Boolean(entry.job));
-      jobs.sort((a:any,b:any)=>matchAtsRole(b.job,query)-matchAtsRole(a.job,query));
-      const details=await Promise.all(jobs.slice(0,5).map(async(entry:any)=>{
-        try{const detail=await request(base+basePath(entry.externalPath));const desc=text(detail.jobPostingInfo?.jobDescription||detail.jobDescription||detail.description);return desc?{...entry.job,jobDescriptionRaw:htmlToPlainText(desc)}:entry.job;}catch{return entry.job;}
-      }));
-      return [...details,...jobs.slice(5).map((entry:any)=>entry.job)];
+      return (data.jobPostings||[]).map((raw:any)=>mapJob({...raw,url:host+'/'+board.site+basePath(raw.externalPath),location:raw.locationsText||raw.location,description:raw.jobDescription||raw.bulletFields?.join(' ')},board)).filter(Boolean);
     }
     case 'oracle': {
       const url='https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,flexFieldsFacet.values&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS%3BWORK_LOCATIONS%3BTITLES%3BCATEGORIES%3BORGANIZATIONS%3BPOSTING_DATES%3BFLEX_FIELDS,limit=25,keyword='+encodeURIComponent(query)+',locationId=300000000289360';
@@ -133,6 +125,19 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
   const runWave=async(boards:Board[],wave:AtsWave)=>{
     const settled=await Promise.allSettled(boards.map(board=>fetchBoard(board,query)));
     settled.forEach((result,index)=>{completed++;if(result.status==='fulfilled'){collected.push(...result.value);sources.push(boards[index].ats+':'+boards[index].company);}});
+    if(wave==='wave2'){
+      const topWorkday=collected.filter(job=>job.source.startsWith('workday · ')).sort((a,b)=>matchAtsRole(b,query)-matchAtsRole(a,query)).slice(0,5);
+      await Promise.allSettled(topWorkday.map(async job=>{
+        const board=WORKDAY.find(item=>job.source==='workday · '+item.company);
+        if(!board?.tenant||!board.site)return;
+        try{
+          const parsed=new URL(job.url),externalPath=parsed.pathname.replace('/'+board.site,'')||'/';
+          const detail=await request('https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com/wday/cxs/'+board.tenant+'/'+board.site+externalPath);
+          const description=text(detail.jobPostingInfo?.jobDescription||detail.jobDescription||detail.description);
+          if(description){const index=collected.findIndex(item=>item.id===job.id);if(index>=0)collected[index]={...collected[index],jobDescriptionRaw:htmlToPlainText(description)};}
+        }catch{/* Keep the available Workday summary when detail endpoints reject the request. */}
+      }));
+    }
     const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()];
     const scored=unique.map(job=>{const roleScore=matchAtsRole(job,query);return {...job,fitScore:resume?Math.min(100,Math.round(roleScore*0.6+(job.skillsRequired.filter(skill=>(resume.rawText||'').toLowerCase().includes(skill.toLowerCase())).length/Math.max(1,job.skillsRequired.length))*40)):null,fitStatusText:resume?'On-device ATS match':'Add a resume to calculate ATS match'};});
     const ranked=rankAtsJobs(scored,query,city);
