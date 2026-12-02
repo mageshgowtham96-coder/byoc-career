@@ -494,7 +494,7 @@ export function parseRawResumeToStructured(
   const linkedinMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
   const githubMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_-]+/i);
   const portfolioSource = rawText.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ');
-  const portfolioMatch = portfolioSource.match(/(?:https?:\/\/|www\.)?[a-zA-Z0-9-]+\.(?:dev|me|io|com|in|org|net)(?:\/[a-zA-Z0-9._~:/?#\[\]@!  const portfolioMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.(?:dev|me|io|com)/i);'()*+,;=%-]*)?/i);
+  const portfolioMatch = portfolioSource.match(/(?:https?:\/\/|www\.)?[a-zA-Z0-9-]+\.(?:dev|me|io|com|in|org|net)(?:\/[a-zA-Z0-9._~:/?#-]*)?/i);
 
   // Name extraction: inspect top lines for a standalone personal name
   let detectedName = '';
@@ -614,6 +614,13 @@ export function parseRawResumeToStructured(
     }
   }
 
+  const labelledEvidence = lines.filter(line => /^[^:：]{2,40}[:：]\s*\S/.test(line) &&
+    !/^(email|phone|mobile|address|location|linkedin|github|website)\s*[:：]/i.test(line));
+  const evidencePhrases = labelledEvidence.map(line => line.replace(/^[^:：]{2,40}[:：]\s*/, ''));
+  for (const phrase of normalizeExplicitSkillLines(evidencePhrases)) {
+    if (!technicalSkills.some(skill => skill.toLowerCase() === phrase.toLowerCase())) technicalSkills.push(phrase);
+  }
+
   commonSoft.forEach((soft) => {
     if (new RegExp(`\\b${soft}\\b`, 'i').test(rawText) && !softSkills.includes(soft)) {
       softSkills.push(soft);
@@ -658,7 +665,7 @@ export function parseRawResumeToStructured(
       if (otherSection.test(line.replace(/[:：]$/, '').trim())) break;
       const isBullet = /^[•*\-]|^\d+[.)]/.test(line);
       const range = line.match(dateRange);
-      const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|\s[|•]\s|\s+[—–-]\s)/i.test(line));
+      const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|\s[|•,]\s|\s+[—–-]\s)/i.test(line));
       if (range) {
         // Dates may follow a separate title/company line, or share the same line.
         const dateText = range[0].replace(/\s+/g, ' ').trim();
