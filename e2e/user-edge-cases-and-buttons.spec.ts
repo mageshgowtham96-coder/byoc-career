@@ -62,7 +62,7 @@ async function saveResumeFromManualPaste(page: Page, resumeText = sampleResume) 
   const paste = page.getByPlaceholder(/Paste full resume text here/i);
   await paste.fill(resumeText);
   await page.getByRole('button', { name: 'Parse Pasted Content' }).click();
-  await expect(page.getByText('Mandatory Review Gate — Confirm Before Saving')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Review Your Extracted Resume')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Approve & Save to Master Profile' }).click();
   await expect(page.getByText('Master Resume Saved ✓')).toBeVisible({ timeout: 10_000 });
 }
