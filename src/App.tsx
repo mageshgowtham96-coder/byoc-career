@@ -48,6 +48,14 @@ export default function App() {
   pushShellEntry();
   const handleAndroidBack = () => {
    if (document.querySelector('[data-byoc-tailor-resume="true"]')) return;
+   const modal = document.querySelector('[data-byoc-modal="true"]');
+   if (modal) {
+    const closeButton = modal.querySelector('[data-byoc-modal-close="true"]') as HTMLElement | null;
+    if (closeButton) closeButton.click();
+    else modal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    pushShellEntry();
+    return;
+   }
    const store = useWizardStore.getState();
    if (store.activeTab !== 'intake') {
     store.setActiveTab('intake');
