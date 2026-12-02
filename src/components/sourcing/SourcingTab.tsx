@@ -162,7 +162,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
     try{
       const result=await searchMultiAtsJobs(role,optionalLocation,masterResume,progress=>{
         setAtsLoadedBoards(progress.completedBoards);
-        setLiveSearchReport({jobs:progress.jobs,totalFound:progress.jobs.length,sourcesQueried:progress.sources,locationNotice:progress.wave==='wave1'?'Fast employer boards loaded. Enterprise boards are loading in the background.':'All employer-board waves completed. Preferred-city roles are ranked first; India-wide and remote roles follow.',lastUpdated:new Date().toISOString()});
+        setLiveSearchReport({jobs:progress.jobs,totalFound:progress.jobs.length,sourcesQueried:progress.sources,locationNotice:progress.wave==='wave1'?t('Fast employer boards loaded. Enterprise boards are loading in the background.'):t('All employer-board waves completed. Preferred-city roles are ranked first; India-wide and remote roles follow.'),lastUpdated:new Date().toISOString()});
         const merged=[...jobs];
         const indexed=new Set(merged.map(job=>job.company.trim().toLowerCase()+'::'+job.title.trim().toLowerCase()));
         for(const job of progress.jobs){const key=job.company.trim().toLowerCase()+'::'+job.title.trim().toLowerCase();if(!indexed.has(key)){indexed.add(key);merged.push(job);}else{const at=merged.findIndex(existing=>existing.company.trim().toLowerCase()+'::'+existing.title.trim().toLowerCase()===key);if(at>=0)merged[at]=job;}}
@@ -173,8 +173,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
       const indexed=new Set(merged.map(job=>job.company.trim().toLowerCase()+'::'+job.title.trim().toLowerCase()));
       for(const job of result.jobs){const key=job.company.trim().toLowerCase()+'::'+job.title.trim().toLowerCase();if(!indexed.has(key)){indexed.add(key);merged.push(job);}else{const at=merged.findIndex(existing=>existing.company.trim().toLowerCase()+'::'+existing.title.trim().toLowerCase()===key);if(at>=0)merged[at]=job;}}
       setJobs(merged);
-      setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:'Preferred-city matches are ranked first, followed by India-wide and remote opportunities.',lastUpdated:new Date().toISOString()});
-      addToast({type:result.jobs.length?'success':'info',title:result.jobs.length?'Employer Jobs Loaded':'No Live Roles Found',message:`Loaded ${result.loadedBoards}/${MULTI_ATS_BOARD_COUNT} employer boards · Found ${result.jobs.length} live roles.`});
+      setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:t('Preferred-city matches are ranked first, followed by India-wide and remote opportunities.'),lastUpdated:new Date().toISOString()});
+      addToast({type:result.jobs.length?'success':'info',title:result.jobs.length?t('Employer Jobs Loaded'):t('No Live Roles Found'),message:`${t('Loaded')} ${result.loadedBoards}/${MULTI_ATS_BOARD_COUNT} ${t('employer boards')} · ${t('Found')} ${result.jobs.length} ${t('live roles')}`});
     }catch(err){addToast({type:'warning',message:err instanceof Error?err.message:t('Employer-board search unavailable.')});}
     finally{setIsDiscoveringJobs(false);}
   };
@@ -411,7 +411,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
           {locationSuggestionsOpen&&locationSuggestions.length>0&&<div role="listbox" aria-label="City suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map((city,i)=><button type="button" role="option" aria-selected={false} key={city} id={'city-option-'+i} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
         </div>
         <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||!searchQuery.trim()} className="w-full sm:col-span-2 px-4 py-3 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-sm font-extrabold shadow-lg shadow-amber-500/20 disabled:opacity-50">{isDiscoveringJobs?t('Loading employer boards…'):t('Search Jobs')}</button>
-        <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for city suggestions. Search includes preferred-city, All-India and Remote employer roles.</p>
+        <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for city suggestions. {t('Search includes preferred-city, All-India and Remote employer roles.')}</p>
       </div>
 
       {/* Mandatory Resume Ingestion Warning Banner */}
@@ -716,7 +716,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                         </svg>
                         <span title={t('ATS Match %')} aria-label={t('ATS Match %')} className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums" style={{color}}>{score}%</span>
                       </div>;
-                    })() : <div className="text-right text-xs text-amber-300 max-w-28">{job.fitStatusText || 'Score not available yet'}</div>}
+                    })() : <div className="text-right text-xs text-amber-300 max-w-28">{t(job.fitStatusText || 'Score not available yet')}</div>}
                   </div>
                 </div>
                 {matchWarning && (
