@@ -15,6 +15,7 @@
 import type { CareerApplicationFormState, EmailInteraction } from '../types';
 
 export const VAULT_STORAGE_KEY = 'byoc_secure_vault_envelope';
+export const ACTIVE_MVK_SESSION_STORAGE_KEY = 'byoc_active_mvk_session';
 export const DEMO_WORKSPACE_NAME = 'alex mercer';
 export const DEMO_WORKSPACE_EMAIL = 'alex.mercer@leaddev.io';
 
@@ -90,8 +91,19 @@ interface ActiveVaultSession {
   recoveryVerifier?: string;
 }
 
-// Volatile memory-only vault session handle (never persisted to disk)
+// The raw MVK is persisted locally only to preserve an explicitly unlocked session across Android WebView reloads.
+// Passwords and password-derived KEKs are never persisted.
 let activeVaultSession: ActiveVaultSession | null = null;
+
+interface PersistedMvkSession {
+  version: 1;
+  rawMvk: string;
+  kdf: VaultEnvelope['kdf'];
+  passphraseWrappedVaultKey: string;
+  wrappedVaultKey?: string;
+  recoverySalt?: string;
+  recoveryVerifier?: string;
+}
 
 function getSubtleCrypto(): Crypto {
   if (typeof globalThis !== 'undefined' && globalThis.crypto && globalThis.crypto.subtle) {
@@ -104,8 +116,84 @@ export function hasActiveVaultKey(): boolean {
   return activeVaultSession !== null;
 }
 
+export async function persistActiveMvkSession(mvk: CryptoKey): Promise<boolean> {
+  if (!activeVaultSession) return false;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const rawMvk = bufferToBase64(await getSubtleCrypto().subtle.exportKey('raw', mvk));
+    const persisted: PersistedMvkSession = {
+      version: 1,
+      rawMvk,
+      kdf: activeVaultSession.kdf,
+      passphraseWrappedVaultKey: activeVaultSession.passphraseWrappedVaultKey,
+      wrappedVaultKey: activeVaultSession.wrappedVaultKey,
+      recoverySalt: activeVaultSession.recoverySalt,
+      recoveryVerifier: activeVaultSession.recoveryVerifier
+    };
+    const serialized = JSON.stringify(persisted);
+    window.localStorage.setItem(ACTIVE_MVK_SESSION_STORAGE_KEY, serialized);
+    return window.localStorage.getItem(ACTIVE_MVK_SESSION_STORAGE_KEY) === serialized;
+  } catch {
+    return false;
+  }
+}
+
+export async function restorePersistedMvkSession(): Promise<boolean> {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem(ACTIVE_MVK_SESSION_STORAGE_KEY);
+    if (!raw) return false;
+    const persisted = JSON.parse(raw) as Partial<PersistedMvkSession>;
+    const valid =
+      persisted.version === 1 &&
+      typeof persisted.rawMvk === 'string' &&
+      typeof persisted.passphraseWrappedVaultKey === 'string' &&
+      persisted.kdf?.algorithm === 'PBKDF2' &&
+      persisted.kdf.iterations === 100000 &&
+      persisted.kdf.hash === 'SHA-256' &&
+      typeof persisted.kdf.salt === 'string' &&
+      persisted.kdf.salt.length > 0 &&
+      base64ToBuffer(persisted.rawMvk).byteLength === 32;
+    if (!valid) {
+      window.localStorage.removeItem(ACTIVE_MVK_SESSION_STORAGE_KEY);
+      return false;
+    }
+
+    const rawKey = base64ToBuffer(persisted.rawMvk!);
+    const keyBuffer = new ArrayBuffer(rawKey.byteLength);
+    new Uint8Array(keyBuffer).set(rawKey);
+    const mvk = await getSubtleCrypto().subtle.importKey(
+      'raw',
+      keyBuffer,
+      { name: 'AES-GCM' },
+      true,
+      ['encrypt', 'decrypt']
+    );
+    activeVaultSession = {
+      mvk,
+      kdf: persisted.kdf!,
+      passphraseWrappedVaultKey: persisted.passphraseWrappedVaultKey!,
+      wrappedVaultKey: persisted.wrappedVaultKey,
+      recoverySalt: persisted.recoverySalt,
+      recoveryVerifier: persisted.recoveryVerifier
+    };
+    return true;
+  } catch {
+    try { if (typeof window !== 'undefined') window.localStorage.removeItem(ACTIVE_MVK_SESSION_STORAGE_KEY); } catch { /* storage unavailable */ }
+    activeVaultSession = null;
+    return false;
+  }
+}
+
 export function lockVaultSession(): void {
   activeVaultSession = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(ACTIVE_MVK_SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Always clear the in-memory key even when browser storage is unavailable.
+  }
 }
 
 // Utility: ArrayBuffer <-> Base64
@@ -437,6 +525,7 @@ export async function encryptVault(
     recoverySalt: envelope.recoverySalt,
     recoveryVerifier
   };
+  await persistActiveMvkSession(mvk);
 
   return {
     envelope,
@@ -498,6 +587,7 @@ export async function decryptVault(
       recoverySalt: envelope.recoverySalt,
       recoveryVerifier: envelope.recoveryVerifier
     };
+    await persistActiveMvkSession(mvk);
 
     return parsed;
   } catch {
@@ -562,6 +652,7 @@ export async function recoverVaultWithSecret(
     recoverySalt: envelope.recoverySalt,
     recoveryVerifier: envelope.recoveryVerifier
   };
+  await persistActiveMvkSession(mvk);
 
   return parsed;
 }

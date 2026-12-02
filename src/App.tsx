@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useWizardStore } from './store/useWizardStore';
 import { LocalAuthGate } from './components/LocalAuthGate';
 import { BiometricSecurityGate } from './components/BiometricSecurityGate';
@@ -22,9 +22,10 @@ import { IndianLanguageProvider } from './i18n/indianLanguages';
 declare global { interface Window { __BYOC_SHARED_TEXT__?: string } }
 
 export default function App() {
- const {activeTab,setActiveTab}=useWizardStore();
+ const {activeTab,setActiveTab,isAuthenticated,user}=useWizardStore();
  const [isOffline,setIsOffline]=React.useState(!navigator.onLine);
  const [sharedPayload,setSharedPayload]=React.useState<string|null>(null);
+ const consumeSharedPayload=useCallback(()=>setSharedPayload(null),[]);
  useEffect(()=>{
   const initial=window.__BYOC_SHARED_TEXT__;
   if(initial){setSharedPayload(initial);window.__BYOC_SHARED_TEXT__=undefined;}
@@ -82,7 +83,7 @@ export default function App() {
    <div className="flex-1 flex w-full max-w-[1440px] mx-auto"><NavigationShell/>
     <main style={{paddingBottom:'calc(5rem + env(safe-area-inset-bottom,0px))'}} className="flex-1 min-w-0 px-4 pt-5 sm:px-6 lg:px-8 md:pb-10">
      <div className={activeTab==='intake'?'block animate-in fade-in duration-150':'hidden'}><ResumeHub/></div>
-     <div className={activeTab==='sourcing'?'block animate-in fade-in duration-150':'hidden'}><SourcingTab sharedPayload={sharedPayload}/></div>
+     <div className={activeTab==='sourcing'?'block animate-in fade-in duration-150':'hidden'}><SourcingTab sharedPayload={isAuthenticated && user ? sharedPayload : null} onSharedPayloadConsumed={consumeSharedPayload}/></div>
      <div className={activeTab==='vetting'?'block animate-in fade-in duration-150':'hidden'}><VettingTab/></div>
 
      <div className={activeTab==='tracking'?'block animate-in fade-in duration-150':'hidden'}><TrackingTab/></div>

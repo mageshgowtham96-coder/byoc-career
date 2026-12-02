@@ -83,6 +83,27 @@ async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Cas
 }
 
 test.describe('BYOC user-facing edge cases and interactive controls', () => {
+  test('Android share event opens a prefilled custom job description for plain shared text', async ({ page }) => {
+    await register(page);
+    const sharedDescription = [
+      'Job Title: QA Analyst',
+      'Company: Shared Opportunity Ltd',
+      'Location: Chennai',
+      'Responsibilities: Plan and execute software tests, create regression coverage, and report defects.',
+      'Requirements: Playwright, TypeScript, SQL, and API testing.'
+    ].join('\n');
+
+    await page.evaluate((text) => {
+      window.dispatchEvent(new CustomEvent('byoc-shared-text', { detail: { text } }));
+    }, sharedDescription);
+
+    const addJobDialog = page.locator('[data-byoc-modal="true"]');
+    await expect(addJobDialog.getByRole('heading', { name: 'Add Custom Job Description' })).toBeVisible({ timeout: 10_000 });
+    await expect(addJobDialog.getByPlaceholder('Enter job title')).toHaveValue('QA Analyst');
+    await expect(addJobDialog.getByPlaceholder('Enter company name')).toHaveValue('Shared Opportunity Ltd');
+    await expect(addJobDialog.getByPlaceholder('Or paste job description text')).toHaveValue(sharedDescription);
+  });
+
   test('external API-key links are safe; Settings link and language control work', async ({ page, diagnostics }) => {
     await register(page);
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
