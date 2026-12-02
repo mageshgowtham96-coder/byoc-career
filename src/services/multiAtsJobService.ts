@@ -94,7 +94,7 @@ function mapJob(raw:any,board:Board):JobPosting|null{
   const url=text(raw?.absolute_url||raw?.hostedUrl||raw?.applyUrl||raw?.url||raw?.externalPath);
   if(!title||!url)return null;
   const location=text(raw?.location?.name||raw?.categories?.location||raw?.location||raw?.locations?.[0]?.name||raw?.primaryLocation||'India / Remote');
-  const description=text(raw?.content||raw?.description||raw?.jobDescription||raw?.jobPostingDescription||raw?.externalDescription||'');
+  const description=htmlToPlainText(text(raw?.content||raw?.description||raw?.descriptionHtml||raw?.jobDescription||raw?.jobPostingDescription||raw?.externalDescription||''));
   const workplaceType=/remote/i.test(location+' '+description)?'Remote':/hybrid/i.test(location+' '+description)?'Hybrid':/on.?site|office/i.test(location+' '+description)?'On-site':'Unspecified';
   const skills=[...new Set(tokens(description).filter(t=>t.length>2))].slice(0,40);
   return {id:'ats-'+board.ats+'-'+board.slug+'-'+text(raw?.id||raw?.jobId||title).replace(/[^a-z0-9-]/gi,'-'),title,company:text(raw?.company?.name||raw?.companyName||board.company),location,workplaceType,salary:text(raw?.compensation?.summary||raw?.salary||'Undisclosed'),postedDate:text(raw?.updatedAt||raw?.createdAt||raw?.postedOn||'Current listing'),jobDescriptionRaw:description,url,source:board.ats+' · '+board.company,skillsRequired:skills,fitScore:null,matchedKeywords:[],missingKeywords:[],experienceLevel:'Unspecified'};
