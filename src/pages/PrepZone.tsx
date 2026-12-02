@@ -23,8 +23,11 @@ import {
 } from 'lucide-react';
 import { tailorResumeWithGemini, formatGeminiError } from '../services/geminiService';
 import type { PracticeQuestion } from '../types';
+import { TailorResumeView } from '../components/tailoring/TailorResumeView';
+import { useIndianLanguage } from '../i18n/indianLanguages';
 
 export const PrepZone: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     masterResume,
     selectedJobId,
@@ -44,6 +47,7 @@ export const PrepZone: React.FC = () => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isGeneratingPrep, setIsGeneratingPrep] = useState(false);
   const [prepError, setPrepError] = useState<string | null>(null);
+  const [showTailorResume, setShowTailorResume] = useState(false);
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
   const currentTailored = selectedJob ? tailoredArtifacts[selectedJob.id] || null : null;
@@ -563,10 +567,10 @@ export const PrepZone: React.FC = () => {
                     Change Target Job
                   </button>
                   <button
-                    onClick={() => setActiveTab('customization')}
+                    onClick={() => selectedJob ? setShowTailorResume(true) : setActiveTab('sourcing')}
                     className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-1.5"
                   >
-                    <span>View Tailored Kit</span>
+                    <span>{t('Open Tailor Resume')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -860,6 +864,7 @@ export const PrepZone: React.FC = () => {
           )}
         </div>
       )}
+      {showTailorResume && selectedJob && <TailorResumeView job={selectedJob} onClose={() => { setShowTailorResume(false); setActiveTab('sourcing'); }} />}
     </div>
   );
 };

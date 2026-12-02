@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, Download, ExternalLink, FileText, Loader2, RefreshCw, Share2 } from 'lucide-react';
 import type { JobPosting, TailoredArtifact } from '../../types';
 import { useWizardStore } from '../../store/useWizardStore';
@@ -26,6 +27,8 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const [isExporting, setIsExporting] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [nativePreviewOpened, setNativePreviewOpened] = useState(false);
+  const [hasClickedApply, setHasClickedApply] = useState(false);
+  const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [showCoverLetter, setShowCoverLetter] = useState(false);
 
   const onCloseRef = useRef(onClose);
@@ -265,7 +268,8 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
 
             <section className="space-y-3 rounded-2xl border border-slate-700 bg-[#0B0F24] p-4">
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void handlePreview()} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100 disabled:opacity-50"><FileText className="h-4 w-4" />{t('Preview PDF')}</button>
+                <button type="button" onClick={() => void handlePreview()} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100 disabled:opacity-50"><FileText className="h-4 w-4" />{t(isNativeAndroid ? 'Open PDF to Review' : 'Preview PDF')}</button>
+                {isNativeAndroid && <p className="basis-full text-xs leading-relaxed text-slate-400">{t('Select Drive PDF Viewer or Chrome to inspect your resume layout, then return here to confirm.')}</p>}
               </div>
               {nativePreviewOpened && (
                 <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm leading-relaxed text-emerald-200">
@@ -288,8 +292,11 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
 
             {(pdfUrl || nativePreviewOpened) && (
               <section className="flex flex-col gap-2 rounded-2xl border border-amber-500/20 bg-[#0B0F24] p-4 sm:flex-row">
-                {safeApplyUrl && <a href={safeApplyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812]">{t('Apply on Company Site')} <ExternalLink className="h-4 w-4" /></a>}
-                <button type="button" onClick={handleApplied} className="min-h-12 flex-1 rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100">{t('Mark as Applied')}</button>
+                {safeApplyUrl && <a href={safeApplyUrl} onClick={() => setHasClickedApply(true)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812]">{t('Apply on Company Site')} <ExternalLink className="h-4 w-4" /></a>}
+                <div className="flex flex-1 flex-col gap-2">
+                  {hasClickedApply && <p role="status" className="text-xs leading-relaxed text-amber-200">{t('Finished applying on the company site? Tap Mark as Applied to track it.')}</p>}
+                  <button type="button" onClick={handleApplied} className="min-h-12 w-full rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100">{t('Mark as Applied')}</button>
+                </div>
               </section>
             )}
           </>

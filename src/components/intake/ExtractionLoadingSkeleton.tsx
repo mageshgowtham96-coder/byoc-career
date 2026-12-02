@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ChakraLogo } from '../ChakraLogo';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { Sparkles, FileText, Cpu, CheckCircle2 } from 'lucide-react';
 
 interface ExtractionLoadingSkeletonProps {
@@ -9,10 +10,10 @@ interface ExtractionLoadingSkeletonProps {
 }
 
 const EXTRACTION_STAGES = [
-  { label: 'Ingesting binary document stream & font tables', progress: 25 },
-  { label: 'Reconstructing text coordinates & layout bounding boxes', progress: 55 },
-  { label: 'Parsing career milestones, skills & contact metadata', progress: 85 },
-  { label: 'Auto-filling structured application schema', progress: 98 }
+  { label: 'Reading your resume file', progress: 25 },
+  { label: 'Reading resume text and layout', progress: 55 },
+  { label: 'Finding your experience, skills, and contact details', progress: 85 },
+  { label: 'Organizing your resume details', progress: 98 }
 ];
 
 export const ExtractionLoadingSkeleton: React.FC<ExtractionLoadingSkeletonProps> = ({
@@ -20,6 +21,7 @@ export const ExtractionLoadingSkeleton: React.FC<ExtractionLoadingSkeletonProps>
   isProcessing,
   stageMessage
 }) => {
+  const { t } = useIndianLanguage();
   const [currentStageIdx, setCurrentStageIdx] = useState(0);
 
   useEffect(() => {

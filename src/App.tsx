@@ -37,7 +37,7 @@ export default function App() {
   return()=>window.removeEventListener('byoc-shared-text',receive);
  },[]);
  useEffect(()=>{window.scrollTo({top:0,behavior:'instant' as ScrollBehavior})},[activeTab]);
- useEffect(()=>{if(activeTab==='dashboard'||activeTab==='customization')setActiveTab('intake')},[activeTab,setActiveTab]);
+ useEffect(()=>{if(activeTab==='dashboard')setActiveTab('intake')},[activeTab,setActiveTab]);
  useEffect(()=>{
   const online=()=>setIsOffline(false),offline=()=>setIsOffline(true);
   window.addEventListener('online',online);window.addEventListener('offline',offline);
@@ -58,6 +58,11 @@ export default function App() {
     return;
    }
    const store = useWizardStore.getState();
+   if (store.activeTab === 'vetting') {
+    store.setActiveTab('sourcing');
+    pushShellEntry();
+    return;
+   }
    if (store.activeTab !== 'intake') {
     store.setActiveTab('intake');
     pushShellEntry();
