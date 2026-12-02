@@ -191,9 +191,26 @@ export async function hydrateMultiAtsJobDescription(job:JobPosting):Promise<JobP
     const description=htmlToPlainText(text(info.jobDescription||info.description||detail.description));
     return description.length>(job.jobDescriptionRaw||'').length?{...job,jobDescriptionRaw:description,extractionSource:'hydrated-json'}:job;
   }
+  if(job.source.toLowerCase().startsWith('smartrecruiters')){
+    try{
+      const board=WAVE1.find(item=>item.ats==='smartrecruiters'&&job.source.toLowerCase().includes(item.company.toLowerCase()));
+      const postingId=new URL(job.url).pathname.split('/').filter(Boolean).pop();
+      if(!board?.slug||!postingId)return job;
+      const detail=await request('https://api.smartrecruiters.com/v1/companies/'+board.slug+'/postings/'+encodeURIComponent(postingId));
+      const sections=detail.jobAd?.sections||{};
+      const description=htmlToPlainText([
+        text(sections.jobDescription?.text),
+        text(sections.qualifications?.text)
+      ].filter(Boolean).join('\n\n'));
+      return description.length>(job.jobDescriptionRaw||'').length?{...job,jobDescriptionRaw:description,extractionSource:'hydrated-json'}:job;
+    }catch{return job;}
+  }
   if(job.source.toLowerCase().startsWith('oracle')){
     try{
-      const detail=await request(job.url);
+      const requisitionId=job.id.replace(/^ats-oracle-jpmc-/,'');
+      if(!requisitionId||requisitionId===job.id)return job;
+      const url='https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?onlyData=true&expand=all&finder=findReqDetails;Id='+encodeURIComponent(requisitionId)+',siteNumber=CX_1001';
+      const detail=await request(url);
       const item=detail.items?.[0]||detail;
       const description=htmlToPlainText(text(item.ExternalDescriptionText||item.ExternalDescription||item.externalDescription||item.Description||item.description));
       return description.length>(job.jobDescriptionRaw||'').length?{...job,jobDescriptionRaw:description,extractionSource:'hydrated-json'}:job;
