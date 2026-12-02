@@ -293,7 +293,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByRole('button', { name: 'Log In' }).last().click();
     await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible({ timeout: 30_000 });
 
-    for (const tabName of ['Home', 'My Resume', 'Find Jobs', 'My Applications']) {
+    for (const tabName of ['My Resume', 'Find Jobs', 'Tracker', 'Settings']) {
       await page.getByRole('button', { name: tabName, exact: true }).first().click();
       await expect(page.locator('main')).toBeVisible();
     }
