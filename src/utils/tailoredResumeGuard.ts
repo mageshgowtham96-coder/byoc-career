@@ -55,7 +55,7 @@ export function validateTailoredResumeStructure(
     issues.push('The tailored output contains bullets that do not map to an original experience bullet.');
   }
 
-  const sourceNumbers = new Set(numbers(masterResume.rawText || ''));
+  const sourceNumbers = new Set(numbers(JSON.stringify(masterResume)));
   for (const narrative of narratives) {
     for (const value of numbers(narrative)) {
       if (!sourceNumbers.has(value)) issues.push(`A new numeric claim (${value}) was introduced in the summary or cover letter.`);
