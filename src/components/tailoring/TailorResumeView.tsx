@@ -151,6 +151,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
           variantId: variant?.id,
           variantName: variant?.name
         });
+        addToast({ type: 'success', message: format === 'pdf' ? t('PDF saved and ready to share.') : t('DOCX saved and ready to share.') });
       } else {
         addToast({ type: 'warning', message: t('The file could not be shared or downloaded.') });
       }
