@@ -59,8 +59,8 @@ export function rankAtsJobs(jobs:JobPosting[], query:string, city:string):JobPos
     const ac=preferred && tokens(a.location).includes(preferred)?1:0;
     const bc=preferred && tokens(b.location).includes(preferred)?1:0;
     if(ac!==bc)return bc-ac;
-    const aBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\\s*\\/\\s*remote/i.test(a.location);
-    const bBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\\s*\\/\\s*remote/i.test(b.location);
+    const aBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(a.location);
+    const bBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(b.location);
     if(aBroad!==bBroad)return aBroad?1:-1;
     const am=matchAtsRole(a,query),bm=matchAtsRole(b,query);
     if(am!==bm)return bm-am;
