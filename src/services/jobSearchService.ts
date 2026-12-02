@@ -132,7 +132,7 @@ export function deduplicateJobs(jobs: JobPosting[]): JobPosting[] {
 
 /**
  * Calculates authentic match score strictly from verifiable profile facts vs job criteria.
- * Returns null if master resume is missing or profile data is insufficient.
+ * Returns null only when the master resume is unavailable; sparse profiles score conservatively.
  */
 const MATCH_STOP_WORDS = new Set(['the','and','for','with','from','that','this','you','your','our','are','will','have','has','been','being','into','about','their','they','them','who','what','when','where','while','which','must','should','can','able','ability','years','year','work','working','role','team','job','position','experience','responsibilities','requirements','preferred','required','including','such','across','using','use','all','any','more','other','also','not','but','per','etc']);
 function matchTokens(value: string): string[] {
@@ -150,7 +150,7 @@ export function calculateHonestMatch(
   matchedKeywords: string[];
   missingKeywords: string[];
 } {
-  if (!masterResume || (!masterResume.rawText && !(masterResume.experiences || []).length && !masterResume.summary && !masterResume.headline)) {
+  if (!masterResume) {
     return { score: null, statusText: 'Insufficient profile data', matchedKeywords: [], missingKeywords: job.skillsRequired || [] };
   }
 
