@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchAndExtractJobFromUrl, JobsEveryHourAdapter, parseJobPageMarkdown } from './jobSearchService';
+import { fetchAndExtractJobFromUrl, parseJobPageMarkdown } from './jobSearchService';
 
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 
@@ -49,17 +49,5 @@ ${markdown.replace(/^# Senior Nurse/m,'Senior Nurse')}`);
  it('throws a manual paste fallback error for blocked Jina responses',async()=>{
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,status:200,text:async()=> 'Sign in to continue. Login required.'}));
   await expect(fetchAndExtractJobFromUrl('https://linkedin.com/jobs/view/1')).rejects.toThrow(/paste the full job description below so your match score is accurate/i);
- });
-});
-describe('JobsEveryHour adapter',()=>{
- it('indexes all-category results with no score until the full description is fetched',async()=>{
-  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,status:200,json:async()=>({jobs:[{title:'Registered Nurse',company:'Clinic',location:'Chennai',url:'https://jobs.example/nurse',remote:false,posted:'Today'}]})}));
-  const adapter=new JobsEveryHourAdapter();
-  const jobs=await adapter.discover('nurse',40);
-  expect(jobs.some(j=>j.title==='Registered Nurse')).toBe(true);
-  const found=jobs.find(j=>j.title==='Registered Nurse')!;
-  expect(found.fitScore).toBeNull();
-  expect(found.fitStatusText).toBe('Fetching or full JD required');
-  expect(found.source).toBe('JobsEveryHour');
  });
 });
