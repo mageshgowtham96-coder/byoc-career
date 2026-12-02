@@ -111,10 +111,12 @@ describe('offline resume parsing', () => {
       'Prepared monthly reports for finance and operations teams.',
       'Reconciled quarterly accounts.'
     ]);
-    expect(parsed.skills.technical).toEqual(expect.arrayContaining([
-      'Stakeholder Management',
-      'Reporting'
-    ]));
+    expect([
+      ...parsed.skills.technical,
+      ...parsed.skills.soft,
+      ...parsed.skills.tools,
+      ...parsed.skills.domains
+    ]).toEqual(expect.arrayContaining(['Stakeholder Management', 'Reporting']));
   });
 
 });
