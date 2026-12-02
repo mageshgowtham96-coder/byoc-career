@@ -237,11 +237,11 @@ export function parsePastedJobDescription(text: string): ParsedPastedJobDescript
   // Prefer explicit remote/hybrid phrases before on-site synonyms because postings
   // often mention an office address alongside a remote or hybrid work arrangement.
   const workplaceType: JobPosting['workplaceType'] =
-    /\\b(remote(?:[- ]first)?|fully remote|100\\s*%\\s*remote|work(?:ing)? from home|wfh|telecommut(?:e|ing)|home[- ]based)\\b/i.test(normalized)
+    /\b(remote(?:[- ]first)?|fully remote|100\s*%\s*remote|work(?:ing)? from home|wfh|telecommut(?:e|ing)|home[- ]based)\b/i.test(normalized)
       ? 'Remote'
-      : /\\bhybrid(?:[- ](?:work|schedule|model))?\\b/i.test(normalized)
+      : /\bhybrid(?:[- ](?:work|schedule|model))?\b/i.test(normalized)
         ? 'Hybrid'
-        : /\\b(on[- ]?site|in[- ]office|office[- ]based|in person|work(?:ing)? at (?:the )?office)\\b/i.test(normalized)
+        : /\b(on[- ]?site|in[- ]office|office[- ]based|in person|work(?:ing)? at (?:the )?office)\b/i.test(normalized)
           ? 'On-site'
           : 'Unspecified';
   return { title, company, location, skills, workplaceType };
