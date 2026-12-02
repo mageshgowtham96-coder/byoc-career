@@ -160,7 +160,8 @@ export async function restorePersistedMvkSession(): Promise<boolean> {
     }
 
     const rawKey = base64ToBuffer(persisted.rawMvk!);
-    const keyBuffer = rawKey.buffer.slice(rawKey.byteOffset, rawKey.byteOffset + rawKey.byteLength);
+    const keyBuffer = new ArrayBuffer(rawKey.byteLength);
+    new Uint8Array(keyBuffer).set(rawKey);
     const mvk = await getSubtleCrypto().subtle.importKey(
       'raw',
       keyBuffer,
