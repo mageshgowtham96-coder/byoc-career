@@ -709,12 +709,15 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                       const score=job.fitScore;
                       const color=score>=70?'#10B981':'#F59E0B';
                       const circumference=144.51;
-                      return <div className="relative w-[58px] h-[58px]">
+                      return <div className="flex flex-col items-center gap-1">
+                        <div className="relative w-[58px] h-[58px]">
                         <svg viewBox="0 0 58 58" className="w-full h-full -rotate-90">
                           <circle cx="29" cy="29" r="23" fill="none" stroke="rgba(203,213,225,.15)" strokeWidth="5"/>
                           <circle cx="29" cy="29" r="23" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference*(1-score/100)}/>
                         </svg>
                         <span title={t('ATS Match %')} aria-label={t('ATS Match %')} className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums" style={{color}}>{score}%</span>
+                        </div>
+                        <span className="text-[9px] text-slate-400">{t('ATS Match %')}</span>
                       </div>;
                     })() : <div className="text-right text-xs text-amber-300 max-w-28">{t(job.fitStatusText || 'Score not available yet')}</div>}
                   </div>
