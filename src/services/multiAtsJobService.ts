@@ -45,7 +45,10 @@ const tokens = (value:string):string[] => value.toLowerCase().replace(/[^\p{L}\p
 export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, query:string): number {
   const terms=tokens(query);
   if(!terms.length)return 0;
-  const title=new Set(tokens(job.title)), body=new Set(tokens(job.jobDescriptionRaw));
+  const titleTokens=tokens(job.title),title=new Set(titleTokens),body=new Set(tokens(job.jobDescriptionRaw));
+  const normalizedQuery=terms.join(' '),normalizedTitle=titleTokens.join(' ');
+  if(normalizedTitle===normalizedQuery)return 100;
+  if(normalizedTitle.includes(normalizedQuery))return 95;
   const titleHits=terms.filter(t=>title.has(t)).length;
   const bodyHits=terms.filter(t=>body.has(t)).length;
   return Math.round((titleHits/terms.length)*75+(bodyHits/terms.length)*25);
