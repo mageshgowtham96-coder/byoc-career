@@ -271,20 +271,20 @@ function extractParagraphsFromDocumentXml(xml: string): string {
     // Preserve tabs/line breaks within a paragraph while collecting <w:t> runs
     const normalizedBlock = block
       .replace(/<w:tab(?:\s[^>]*)?\/>/gi, ' ')
-      .replace(/<w:br(?:\s[^>]*)?\/>/gi, '\n')
-      .replace(/<w:tc(?:\s[^>]*)?>/gi, '\n')
-      .replace(/<\/w:tc>/gi, '\n');
+      .replace(/<w:br(?:\s[^>]*)?\/>/gi, '\n');
 
-    const wtRegex = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/gi;
+    const wtRegex = /<w:tc(?:\s[^>]*)?>|<\/w:tc>|<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/gi;
     const pieces: string[] = [];
     let match: RegExpExecArray | null;
     while ((match = wtRegex.exec(normalizedBlock)) !== null) {
-      if (match[1]) {
+      if (/^<\/?w:tc/i.test(match[0])) {
+        pieces.push('\n');
+      } else if (match[1]) {
         pieces.push(decodeXmlEntities(match[1]));
       }
     }
 
-    const line = pieces.join('').replace(/[ \t]+/g, ' ').trim();
+    const line = pieces.join('').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
     if (line) {
       lines.push(line);
     }
