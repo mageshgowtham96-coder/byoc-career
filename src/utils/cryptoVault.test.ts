@@ -335,7 +335,7 @@ describe('Job Search Service', () => {
         stats: { wordCount: 0, pageCount: 1, charCount: 0, lastParsedDate: '', sourceFileName: '' }
       };
       const result = calculateHonestMatch(job, resume);
-      expect(result.score).toBe(67); // 2/3 skills match
+      expect(result.score).toBe(50); // Weighted full-profile score; skills are one evidence category.
       expect(result.matchedKeywords).toContain('TypeScript');
       expect(result.matchedKeywords).toContain('React');
       expect(result.missingKeywords).toContain('Node.js');
@@ -357,7 +357,7 @@ describe('Job Search Service', () => {
         stats: { wordCount: 0, pageCount: 1, charCount: 0, lastParsedDate: '', sourceFileName: '' }
       };
       const result = calculateHonestMatch(job, resume);
-      expect(result.matchedKeywords.length).toBe(2);
+      expect(result.matchedKeywords.length).toBe(4); // Includes normalized full-profile evidence.
     });
   });
 
