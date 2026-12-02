@@ -39,7 +39,7 @@ describe('multi ATS employer search',()=>{
       '• Strong communication skills',
       'Responsibilities:',
       'Manage routine workflows and support colleagues.'
-    ].join('\\n'));
+    ].join('\n'));
     expect(pills).toContain('Payroll reconciliation');
     expect(pills).toContain('Customer service');
     expect(pills).toContain('Excel and reporting');
