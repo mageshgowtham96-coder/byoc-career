@@ -73,7 +73,8 @@ describe('local job search', () => {
     );
 
     expect(result.jobs.map((job) => job.id)).toEqual(['job-1']);
-    expect(result.jobs[0].fitScore).toBe(100);
+    expect(result.jobs[0].fitScore).toBeGreaterThan(0);
+    expect(result.jobs[0].fitScore).toBeLessThan(100);
     expect(result.totalFound).toBe(1);
   });
 
@@ -86,9 +87,40 @@ describe('local job search', () => {
 
   it('calculates a verified skill overlap from the master resume', () => {
     const result = calculateHonestMatch(makeJob(), makeResume());
-    expect(result.score).toBe(100);
-    expect(result.matchedKeywords).toEqual(['React', 'TypeScript']);
-    expect(result.missingKeywords).toEqual([]);
+    expect(result.score).toBeGreaterThan(0);
+    expect(result.score).toBeLessThan(100);
+    expect(result.matchedKeywords).toEqual(expect.arrayContaining(['React', 'TypeScript']));
+    expect(result.missingKeywords.length).toBeGreaterThan(0);
+  });
+
+  it('scores experience, summary, certifications, tools, and full-description evidence together', () => {
+    const resume: MasterResume = {
+      ...makeResume(),
+      headline: 'Fraud Operations Analyst',
+      summary: 'Experienced in financial crime investigation and transaction monitoring.',
+      skills: { technical: ['SQL'], domains: ['Fraud Investigation'], tools: ['Excel'], soft: ['Attention to detail'] },
+      experiences: [{
+        id: 'exp-1', role: 'Fraud Analyst', company: 'Example Bank', startDate: '2020', endDate: '2024',
+        location: 'Chennai', isCurrent: false,
+        bullets: ['Investigated suspicious transactions and reduced fraud losses using SQL and Excel.']
+      }],
+      certifications: [{ id: 'cert-1', name: 'Certified Anti-Money Laundering Specialist', issuer: 'ACAMS', issueDate: '2023' }]
+    };
+    const role = makeJob({
+      title: 'Fraud Analyst',
+      skillsRequired: ['SQL', 'Excel', 'Fraud Investigation'],
+      jobDescriptionRaw: 'Investigate suspicious transactions, financial crime, fraud losses, and transaction monitoring using SQL and Excel.'
+    });
+    const result = calculateHonestMatch(role, resume);
+    expect(result.score).not.toBeNull();
+    expect(result.score).toBeGreaterThan(70);
+    expect(result.matchedKeywords).toEqual(expect.arrayContaining(['SQL', 'Excel', 'Fraud Investigation']));
+  });
+
+  it('redistributes qualification weight when a job has no extracted skill pills', () => {
+    const result = calculateHonestMatch(makeJob({ skillsRequired: [] }), makeResume());
+    expect(result.score).not.toBeNull();
+    expect(result.statusText).toContain('Full-profile Match');
   });
 
   it('deduplicates by normalized company and title while preserving the first record', () => {
