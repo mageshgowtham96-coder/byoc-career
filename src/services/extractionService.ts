@@ -413,14 +413,20 @@ async function extractDocxText(file: File): Promise<string> {
  */
 function normalizeExplicitSkillLines(skillLines: string[]): string[] {
   const sourceLines = skillLines.map(line => line.trim()).filter(Boolean);
-  const filteredLines = sourceLines.filter((line, index) => {
+  const filteredLines = sourceLines.map((line, index) => {
     const next = sourceLines[index + 1] || '';
-    return !(line.split(/\s+/).length <= 5 && !/[,;|•.!?:]$/.test(line) && !/[,;|•]/.test(line) && /[,;|•]/.test(next));
+    const isCategoryHeading = line.split(/\s+/).length <= 5 && !/[,;|•.!?:]$/.test(line) && !/[,;|•]/.test(line) && /[,;|•]/.test(next);
+    return isCategoryHeading ? '\u0000' : line;
   });
   const unwrapped: string[] = [];
   let buffer = '';
 
   for (const rawLine of filteredLines) {
+    if (rawLine === '\u0000') {
+      if (buffer) unwrapped.push(buffer);
+      buffer = '';
+      continue;
+    }
     const line = rawLine.trim();
     if (!line) continue;
     const nextStartsBullet = /^[•*\-]+\s*/.test(line);
