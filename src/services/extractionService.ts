@@ -424,10 +424,39 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
     return !isCategoryHeading;
   });
 
-  // PDF/DOCX extraction often wraps the last word of one comma-separated
-  // skill item onto the next line. Join lowercase-to-lowercase wraps only;
-  // an uppercase next line remains a distinct skill group.
-  const normalizedText = contentLines.join('\n')
+  // PDF/DOCX extraction can wrap a phrase at any capitalization boundary
+  // (e.g. "Stakeholder\nManagement") or inside parentheses. Rejoin an open
+  // parenthetical unconditionally; also rejoin adjacent delimited columns when
+  // the prior row ends in a standalone title-cased word and the next starts
+  // with its continuation. Keep ordinary standalone skill lines separate.
+  const wrappedLines: string[] = [];
+  for (const line of contentLines) {
+    const previous = wrappedLines[wrappedLines.length - 1];
+    if (!previous) {
+      wrappedLines.push(line);
+      continue;
+    }
+
+    let depth = 0;
+    for (const character of previous) {
+      if (character === '(') depth += 1;
+      if (character === ')') depth = Math.max(0, depth - 1);
+    }
+    const isParentheticalWrap = depth > 0;
+    const isDelimitedPhraseWrap =
+      /[,;|•]/.test(previous) &&
+      /[,;|•]/.test(line) &&
+      /[,;|•]\s*[A-Z][a-z]+$/.test(previous) &&
+      /^[A-Z][a-z]+(?:\s|[,;|•])/.test(line);
+
+    if (isParentheticalWrap || isDelimitedPhraseWrap) {
+      wrappedLines[wrappedLines.length - 1] = previous + ' ' + line;
+    } else {
+      wrappedLines.push(line);
+    }
+  }
+
+  const normalizedText = wrappedLines.join('\n')
     .replace(/([A-Za-z])-\s*\n\s*([a-z])/g, '$1$2')
     .replace(/([a-z])\s*\n\s*([a-z])/g, '$1 $2');
 
