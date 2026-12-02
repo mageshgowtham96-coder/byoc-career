@@ -83,16 +83,20 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
     setIsGenerating(true);
     try {
       const generated = await tailorResumeWithGemini(job, masterResume, geminiApiKey);
-      const selected = generated.variants.find((item) => item.id === generated.selectedVariantId) || generated.variants[0];
-      const check = validateTailoredResumeStructure(masterResume, selected.optimizedBullets);
-      if (!check.valid) {
+      const checks = generated.variants.map((item) => ({
+        variant: item.name,
+        result: validateTailoredResumeStructure(masterResume, item.optimizedBullets)
+      }));
+      const failed = checks.find((item) => !item.result.valid);
+      if (failed) {
         addToast({
           type: 'warning',
           title: t('Review required'),
-          message: check.issues.slice(0, 2).join(' ')
+          message: failed.result.issues.slice(0, 2).join(' ')
         });
         return;
       }
+      const selected = generated.variants.find((item) => item.id === generated.selectedVariantId) || generated.variants[0];
       setArtifact(generated);
       setSelectedVariantId(selected.id);
       saveTailoredArtifact(job.id, generated);
@@ -176,7 +180,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   };
 
   return (
-    <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#060812] text-slate-100">
+    <div data-byoc-tailor-resume="true" className="fixed inset-0 z-[100] overflow-y-auto bg-[#060812] text-slate-100">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-amber-500/20 bg-[#060812]/95 px-4 py-3 backdrop-blur-xl">
         <button type="button" onClick={close} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-amber-200 hover:bg-white/5">
           <ArrowLeft className="h-4 w-4" /> {t('Back')}
