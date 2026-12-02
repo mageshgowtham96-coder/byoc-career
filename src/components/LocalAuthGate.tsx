@@ -36,6 +36,9 @@ import {
   readStoredVaultEnvelope,
   writeStoredVaultEnvelope,
   verifyActiveSessionEnvelopeRestorable,
+  restorePersistedMvkSession,
+  decryptActiveSessionEnvelope,
+  lockVaultSession,
   isValidVaultEnvelope,
   hasDemoWorkspaceIdentity,
   sanitizeStoredVaultEnvelopeMetadata,
@@ -185,6 +188,53 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [isAuthenticated, envelopeVersion]);
 
   const backupImportRef = useRef<HTMLInputElement>(null);
+  const autoRestoreAttempted = useRef(false);
+
+  useEffect(() => {
+    if (isAuthenticated || autoRestoreAttempted.current) return;
+    autoRestoreAttempted.current = true;
+    const envelope = readStoredVaultEnvelope();
+    if (!envelope) {
+      lockVaultSession();
+      return;
+    }
+
+    let cancelled = false;
+    setIsProcessing(true);
+    void (async () => {
+      const restored = await restorePersistedMvkSession();
+      if (!restored) return;
+      const decrypted = await decryptActiveSessionEnvelope(envelope);
+      if (cancelled) return;
+
+      const meta = sanitizeVaultMeta(envelope.meta);
+      const currentUser = useWizardStore.getState().user;
+      const restoredUser = sanitizeUserMetadata({
+        id: currentUser?.id || meta.id,
+        name: stripDemoWorkspaceName(currentUser?.name) || meta.name,
+        email: stripDemoWorkspaceEmail(currentUser?.email) || meta.email,
+        isEmailVerified: Boolean(currentUser?.isEmailVerified),
+        biometricEnabled: Boolean(currentUser?.biometricEnabled ?? meta.biometricEnabled),
+        biometricCredentialId: currentUser?.biometricCredentialId ?? meta.biometricCredentialId,
+        lastBiometricAuth: currentUser?.lastBiometricAuth,
+        hasEncryptedVault: true,
+        createdAt: currentUser?.createdAt || meta.updatedAt,
+        lastActive: new Date().toISOString()
+      })!;
+
+      restoreVaultDataToStore(decrypted, restoredUser);
+      useWizardStore.setState({ isAuthenticated: true, isBiometricLocked: false });
+      if (hasDemoWorkspaceIdentity(envelope.meta)) sanitizeStoredVaultEnvelopeMetadata();
+    })().catch(() => {
+      lockVaultSession();
+      setStep('unlock');
+    }).finally(() => {
+      if (!cancelled) setIsProcessing(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [isAuthenticated]);
+
 
   useEffect(() => {
     if (isAuthenticated) return;

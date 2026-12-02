@@ -44,7 +44,7 @@ import {
 const citySuggestionCache = new Map<string, NominatimCityResult[]>();
 
 
-export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ sharedPayload }) => {
+export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayloadConsumed?: () => void }> = ({ sharedPayload, onSharedPayloadConsumed }) => {
   const { t } = useIndianLanguage();
   const {
     jobs,
@@ -180,7 +180,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
     }catch(err){addToast({type:'warning',message:err instanceof Error?err.message:t('Employer-board search unavailable.')});}
     finally{setIsDiscoveringJobs(false);}
   };
-  const handleAutoImportUrl=async(url=jobUrlInput)=>{
+  const handleAutoImportUrl=async(url=jobUrlInput,fallback?:{title?:string;company?:string})=>{
     setIsAutoImporting(true);
     try{
       const cleanUrl=sanitizeExternalHttpUrl(url);
@@ -196,6 +196,10 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
       setJobImportStatus(t('Automatic reading failed. Paste the full job description below.'));
       addToast({type:'info',title:'Manual Description Needed',message});
       setCustomUrl(url);
+      if (fallback) {
+        setCustomTitle(fallback.title || '');
+        setCustomCompany(fallback.company || '');
+      }
       setFocusPasteOnOpen(true);
       setShowAddJobModal(true);
     }
@@ -309,24 +313,39 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
   React.useEffect(() => {
     if (!sharedPayload?.trim()) return;
     const payload = sharedPayload.trim();
-    const urlMatch = payload.match(/https?:\/\/[^\s<>()]+/i);
-    if (urlMatch) {
-      setActiveTab('sourcing');
-      setJobUrlInput(urlMatch[0].replace(/[.,;!?]+$/, ''));
+    const parsed = parsePastedJobDescription(payload);
+    const urlMatch = payload.match(/https?:\/\/[^\s<>"']+/i);
+    const cleanUrl = urlMatch
+      ? sanitizeExternalHttpUrl(urlMatch[0].replace(/[),.;!?]+$/, ''))
+      : null;
+    setActiveTab('sourcing');
+
+    if (cleanUrl) {
+      const sharedTextWithoutUrl = payload.replace(urlMatch?.[0] || '', ' ').trim();
+      const firstUsefulLine = sharedTextWithoutUrl.split(/\r?\n/).map(line => line.trim()).find(Boolean) || '';
+      const fallbackTitle = parsed.title || firstUsefulLine.replace(/^(job\s*title|position)\s*:\s*/i, '').slice(0, 120);
+      if (fallbackTitle) setCustomTitle(fallbackTitle);
+      if (parsed.company) setCustomCompany(parsed.company);
+      setCustomUrl(cleanUrl);
+      setJobUrlInput(cleanUrl);
       setShowAddJobModal(false);
-      addToast({ type: 'info', title: 'Shared Job Link Received', message: 'The shared URL is ready for job-description import.' });
+      void handleAutoImportUrl(cleanUrl, { title: fallbackTitle, company: parsed.company });
+      onSharedPayloadConsumed?.();
       return;
     }
-    const parsed = parsePastedJobDescription(payload);
-    setActiveTab('sourcing');
+
     setCustomRawJD(payload);
-    if (parsed.title) setCustomTitle(parsed.title);
+    const firstLine = payload.split(/\r?\n/).map(line => line.trim()).find(Boolean) || '';
+    const fallbackTitle = parsed.title || firstLine.replace(/^(job\s*title|position)\s*:\s*/i, '').slice(0, 120);
+    if (fallbackTitle) setCustomTitle(fallbackTitle);
     if (parsed.company) setCustomCompany(parsed.company);
     if (parsed.location) setCustomLocation(parsed.location);
     if (parsed.skills.length) setCustomSkills(parsed.skills.join(', '));
+    setFocusPasteOnOpen(true);
     setShowAddJobModal(true);
     addToast({ type: 'success', title: 'Shared Job Text Received', message: 'Details were parsed locally. Review and save the job description.' });
-  }, [sharedPayload]);
+    onSharedPayloadConsumed?.();
+  }, [sharedPayload, onSharedPayloadConsumed]);
 
   const handleCreateCustomJob = (e: React.FormEvent) => {
     e.preventDefault();

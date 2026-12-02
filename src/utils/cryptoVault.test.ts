@@ -2,6 +2,9 @@ import { createHash, webcrypto } from 'node:crypto';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import {
   VAULT_STORAGE_KEY,
+  ACTIVE_MVK_SESSION_STORAGE_KEY,
+  restorePersistedMvkSession,
+  decryptActiveSessionEnvelope,
   encryptVault,
   decryptVault,
   recoverVaultWithSecret,
@@ -177,6 +180,72 @@ describe('Crypto Vault Core', () => {
       lockVaultSession();
       Object.defineProperty(global, 'crypto', { value: previousCrypto, writable: true });
     }
+  });
+
+
+  describe('Persistent unlocked MVK session', () => {
+    it('persists only the raw MVK and wrapping metadata, restores it, and clears it on explicit lock', async () => {
+      const previousCrypto = global.crypto;
+      Object.defineProperty(global, 'crypto', { value: webcrypto, writable: true });
+      try {
+        const data = {
+          masterResume: null, jobs: [], selectedJobId: null, tailoredArtifacts: {},
+          applications: [], unsavedQueue: [], candidatePreferences: {}
+        } as DecryptedVaultData;
+        const meta: VaultEnvelope['meta'] = {
+          id: 'persistent-session-test', name: 'Test User', email: 'test@example.com',
+          biometricEnabled: false, updatedAt: new Date().toISOString()
+        };
+        const password = 'never-persist-this-password';
+        const { envelope } = await encryptVault(data, password, meta, 'BYOC-TEST-RECOVERY');
+        const persistedRaw = mockLocalStorage[ACTIVE_MVK_SESSION_STORAGE_KEY];
+        expect(persistedRaw).toBeTruthy();
+        expect(persistedRaw).not.toContain(password);
+        const persisted = JSON.parse(persistedRaw);
+        expect(persisted.version).toBe(1);
+        expect(persisted.rawMvk).toMatch(/^[A-Za-z0-9+/]+=*$/);
+        expect(persisted.kdf.algorithm).toBe('PBKDF2');
+
+        expect(await restorePersistedMvkSession()).toBe(true);
+        expect(await decryptActiveSessionEnvelope(envelope)).toEqual(data);
+
+        lockVaultSession();
+        expect(mockLocalStorage[ACTIVE_MVK_SESSION_STORAGE_KEY]).toBeUndefined();
+        expect(hasActiveVaultKey()).toBe(false);
+      } finally {
+        lockVaultSession();
+        Object.defineProperty(global, 'crypto', { value: previousCrypto, writable: true });
+      }
+    });
+
+    it('clears a malformed persisted session instead of restoring it', async () => {
+      mockLocalStorage[ACTIVE_MVK_SESSION_STORAGE_KEY] = JSON.stringify({ version: 1, rawMvk: 'bad-key' });
+      expect(await restorePersistedMvkSession()).toBe(false);
+      expect(mockLocalStorage[ACTIVE_MVK_SESSION_STORAGE_KEY]).toBeUndefined();
+      expect(hasActiveVaultKey()).toBe(false);
+    });
+
+    it('persists the active MVK after recovery-phrase decryption', async () => {
+      const previousCrypto = global.crypto;
+      Object.defineProperty(global, 'crypto', { value: webcrypto, writable: true });
+      try {
+        const data = {
+          masterResume: null, jobs: [], selectedJobId: null, tailoredArtifacts: {},
+          applications: [], unsavedQueue: [], candidatePreferences: {}
+        } as DecryptedVaultData;
+        const meta: VaultEnvelope['meta'] = {
+          id: 'recovery-session-test', name: 'Test User', email: 'test@example.com',
+          biometricEnabled: false, updatedAt: new Date().toISOString()
+        };
+        const { envelope } = await encryptVault(data, 'session-password', meta, 'BYOC-TEST-RECOVERY');
+        lockVaultSession();
+        expect(await recoverVaultWithSecret(envelope, 'BYOC-TEST-RECOVERY')).toEqual(data);
+        expect(mockLocalStorage[ACTIVE_MVK_SESSION_STORAGE_KEY]).toBeTruthy();
+      } finally {
+        lockVaultSession();
+        Object.defineProperty(global, 'crypto', { value: previousCrypto, writable: true });
+      }
+    });
   });
 
 });
