@@ -417,8 +417,8 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
   for (const rawLine of skillLines) {
     const line = rawLine.trim();
     if (!line) continue;
-    const nextStartsBullet = /^[•*\\-]+\\s*/.test(line);
-    const cleanedLine = line.replace(/^[•*\\-]+\\s*/, '').trim();
+    const nextStartsBullet = /^[•*\-]+\s*/.test(line);
+    const cleanedLine = line.replace(/^[•*\-]+\s*/, '').trim();
     if (!cleanedLine) continue;
 
     // Rejoin words split by a line-ending hyphen before tokenizing skill lists.
