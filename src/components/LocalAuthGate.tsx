@@ -297,7 +297,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     setApiKeyTestResult(null);
     try {
       await getAvailableGeminiModels(key);
-      setApiKeyTestResult({ success: true, message: 'Connection verified — Gemini is ready' });
+      setApiKeyTestResult({ success: true, message: t('Connection verified — Gemini is ready') });
     } catch (testError) {
       setApiKeyTestResult({ success: false, message: formatGeminiError(testError, 'Could not connect to Gemini. Check your API key and try again.') });
     } finally { setIsTestingApiKey(false); }
@@ -1023,7 +1023,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     </button>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => void handleTestApiKey()} disabled={isTestingApiKey || !apiKeyInput.trim()} className="rounded-lg border border-amber-500/40 px-3 py-2 text-xs font-semibold text-amber-200 disabled:opacity-50">{isTestingApiKey ? 'Testing…' : 'Test Connection'}</button>
+                    <button type="button" onClick={() => void handleTestApiKey()} disabled={isTestingApiKey || !apiKeyInput.trim()} className="rounded-lg border border-amber-500/40 px-3 py-2 text-xs font-semibold text-amber-200 disabled:opacity-50">{isTestingApiKey ? t('Testing…') : t('Test Connection')}</button>
                     {apiKeyTestResult && <span role="status" className={`text-xs ${apiKeyTestResult.success ? 'text-emerald-300' : 'text-rose-300'}`}>{apiKeyTestResult.message}</span>}
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
