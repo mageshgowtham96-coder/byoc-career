@@ -221,11 +221,11 @@ describe('Gemini service', () => {
       expect(generateContent).toHaveBeenCalledTimes(1);
     });
 
-    it('compacts whitespace and truncates payloads at the 6,000-character guard', () => {
+    it('compacts whitespace and truncates payloads at the 24,000-character guard', () => {
       const compact = compactGeminiInput('  one   two   three  ');
       expect(compact).toBe('one two three');
-      const capped = compactGeminiInput('x'.repeat(7000));
-      expect(capped.length).toBeLessThanOrEqual(6000);
+      const capped = compactGeminiInput('x'.repeat(25000));
+      expect(capped.length).toBeLessThanOrEqual(24000);
       expect(capped).toContain('Input shortened');
     });
 
