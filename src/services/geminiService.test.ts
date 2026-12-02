@@ -359,6 +359,22 @@ describe('Gemini service', () => {
       expect(result.authenticityGuaranteed).toBe(false);
     });
 
+    it('filters JD-only skills and reverts tailored bullets with invented tools or metrics', () => {
+      const resume = createMasterResume();
+      const result = validateTailoredOutput({
+        variants: [
+          { tailoredSummary: resume.summary, highlightedSkills: ['TypeScript', 'Microsoft Access'], optimizedBullets: [
+            { experienceId: 'exp-1', company: 'Acme', role: 'Engineer', originalBullet: resume.experiences[0].bullets[0], tailoredBullet: 'Built reliable services with TypeScript using Microsoft Access and improved speed by 40%.' }
+          ], interviewPrepQuestions: [] },
+          { tailoredSummary: resume.summary, highlightedSkills: ['Chargebacks'], interviewPrepQuestions: [] },
+          { tailoredSummary: resume.summary, highlightedSkills: ['React'], interviewPrepQuestions: [] }
+        ]
+      }, createJob(), resume);
+      expect(result.variants[0].highlightedSkills).toEqual(['TypeScript']);
+      expect(result.variants[1].highlightedSkills).toEqual(resume.skills.technical.slice(0, 8));
+      expect(result.variants[0].optimizedBullets[0].tailoredBullet).toBe(resume.experiences[0].bullets[0]);
+    });
+
     it('rejects fewer than three variants', () => {
       expect(() => validateTailoredOutput({ variants: [{}] }, createJob(), createMasterResume()))
         .toThrow(GeminiApiError);
