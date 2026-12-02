@@ -98,7 +98,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await language.click();
     await page.getByRole('menuitem', { name: 'தமிழ்' }).click();
     await expect(page.getByRole('heading', { name: 'அமைப்புகள்' })).toBeVisible();
-    await expect(page.locator('button:visible').filter({ hasText: 'வேலைகள்' }).first()).toBeVisible();
+    // The visible label is localized; the navigation aria-label remains stable across languages.
+    await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible();
     await language.click();
     await page.getByRole('menuitem', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
