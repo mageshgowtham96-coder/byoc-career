@@ -693,7 +693,7 @@ export function parseRawResumeToStructured(
         } else {
           bullets.push(line);
         }
-      } else if (!current && looksHeader && /(?:\s+(?:at|@)\s+|,|\\s+[|•]\\s+|\s+[—–-]\s+)/.test(line)) {
+      } else if (!current && looksHeader && /(?:\s+(?:at|@)\s+|,|\s+[|•]\s+|\s+[—–-]\s+)/.test(line)) {
         const parsed = parseHeader(line);
         current = { role: parsed.role, company: parsed.company };
       }
