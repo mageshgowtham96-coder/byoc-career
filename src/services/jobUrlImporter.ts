@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { JobPosting } from '../types';
 
 export type JobExtractionSource = 'structured-json-ld' | 'hydrated-json' | 'reader-markdown' | 'manual';
@@ -146,21 +147,56 @@ export function parseReaderMarkdown(markdown: string): ParsedJobDetails | null {
   if (!valid(title, description)) return null;
   return makeDetails(title, company || 'Company not listed', location, description, 'reader-markdown');
 }
+async function fetchText(url: string, accept: string): Promise<string> {
+  if (Capacitor.isNativePlatform()) {
+    const response = await CapacitorHttp.get({ url, headers: { Accept: accept }, connectTimeout: 12000, readTimeout: 12000, responseType: 'text' });
+    if (response.status < 200 || response.status >= 300) throw new Error('HTTP ' + response.status);
+    return typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
+  }
+  const response = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { Accept: accept } });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.text();
+}
+async function fetchAtsPosting(parsed: URL): Promise<ParsedJobDetails | null> {
+  const parts = parsed.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const host = parsed.hostname.toLowerCase();
+  let api = '';
+  let ats: 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | '' = '';
+  if (host.includes('greenhouse.io') && parts.length >= 3) { ats = 'greenhouse'; api = 'https://boards-api.greenhouse.io/v1/boards/' + encodeURIComponent(parts[0]) + '/jobs/' + encodeURIComponent(parts[2]) + '?content=true'; }
+  else if (host === 'jobs.lever.co' && parts.length >= 2) { ats = 'lever'; api = 'https://api.lever.co/v0/postings/' + encodeURIComponent(parts[0]) + '/' + encodeURIComponent(parts[1]) + '?mode=json'; }
+  else if (host === 'jobs.ashbyhq.com' && parts.length >= 2) { ats = 'ashby'; api = 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(parts[0]); }
+  else if (host.includes('smartrecruiters.com') && parts.length >= 2) { ats = 'smartrecruiters'; api = 'https://api.smartrecruiters.com/v1/companies/' + encodeURIComponent(parts[0]) + '/postings/' + encodeURIComponent(parts[1]); }
+  if (!ats) return null;
+  try {
+    const payload = JSON.parse(await fetchText(api, 'application/json'));
+    const item = ats === 'ashby'
+      ? (payload.jobs || []).find((job: Record<string, unknown>) => String(job.jobUrl || job.applyUrl || job.id || '').includes(parts[1]))
+      : payload;
+    if (!item) return null;
+    const title = String(item.title || item.text || item.name || '');
+    const company = String(item.company?.name || item.companyName || item.organization?.name || '');
+    const location = String(item.location?.name || item.categories?.location || item.location || item.location?.fullLocation || 'Location unspecified');
+    const description = ats === 'greenhouse' ? String(item.content || '')
+      : ats === 'lever' ? [item.description, item.descriptionPlain, ...(item.lists || []).map((list: { text?: string; content?: string }) => [list.text, list.content].filter(Boolean).join('\n'))].filter(Boolean).join('\n\n')
+      : ats === 'ashby' ? String(item.descriptionHtml || item.description || '')
+      : String(item.jobAd?.sections?.jobDescription?.text || item.jobAd?.sections?.qualifications?.text || item.jobAd?.sections?.responsibilities?.text || '');
+    return makeDetails(title, company, location, htmlToReadableText(description), 'hydrated-json');
+  } catch { return null; }
+}
 export async function importJobFromUrl(url: string): Promise<JobPosting> {
   const parsedUrl = new URL(url);
   if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Please enter a valid HTTP(S) job listing URL.');
-  let details: ParsedJobDetails | null = null;
+  let details: ParsedJobDetails | null = await fetchAtsPosting(parsedUrl);
   try {
-    const direct = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { Accept: 'text/html' } });
-    if (direct.ok) details = extractJobPostingFromHtml(await direct.text());
-  } catch { /* Cross-origin restrictions are expected; use the reader fallback. */ }
+    const html = await fetchText(url, 'text/html');
+    const htmlDetails = extractJobPostingFromHtml(html);
+    if (htmlDetails && (!details || htmlDetails.jobDescriptionRaw.length > details.jobDescriptionRaw.length)) details = htmlDetails;
+  } catch { /* Cross-origin restrictions are expected on web; Android uses CapacitorHttp. */ }
   if (!details || details.jobDescriptionRaw.length < MIN_DESCRIPTION_LENGTH) {
     try {
-      const reader = await fetch('https://r.jina.ai/' + encodeURIComponent(url), {
-        signal: AbortSignal.timeout(20000), headers: { Accept: 'text/plain' }
-      });
-      if (reader.ok) {
-        const readerDetails = parseReaderMarkdown(await reader.text());
+      const readerText = await fetchText('https://r.jina.ai/' + encodeURIComponent(url), 'text/plain');
+      {
+        const readerDetails = parseReaderMarkdown(readerText);
         if (readerDetails && (!details || readerDetails.jobDescriptionRaw.length > details.jobDescriptionRaw.length)) details = readerDetails;
       }
     } catch { /* Preserve embedded metadata and let the manual-paste gate explain the limitation. */ }
