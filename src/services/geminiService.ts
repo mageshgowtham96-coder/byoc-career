@@ -408,7 +408,7 @@ export async function callGeminiChat(
   targetLanguage?: string
 ): Promise<string> {
   if (!apiKey || !apiKey.trim()) {
-    throw new GeminiApiError('Gemini API key is missing. Configure your BYOK credential in Settings.', 401, 'API_KEY_REQUIRED');
+    throw new GeminiApiError('Gemini API key is missing. Add your free Gemini API key in Settings to unlock AI tailoring.', 401, 'API_KEY_REQUIRED');
   }
   const compactSystem = systemPrompt.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const compactUser = compactGeminiInput(userPrompt);
