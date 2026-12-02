@@ -672,12 +672,12 @@ export function parseRawResumeToStructured(
       bullets = [];
     };
     const parseHeader = (header: string): { role: string; company: string } => {
-      const cleaned = header.replace(/^[•*\\-]+\\s*/, '').trim()
-        .replace(/\\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.?\\s*(?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])\\/(?:19|20)\\d{2}|(?:19|20)\\d{2})\\s*(?:[-–—]|to)\\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.?\\s*(?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])\\/(?:19|20)\\d{2}|(?:19|20)\\d{2}|present|current).*$/i, '')
+      const cleaned = header.replace(/^[•*\-]+\s*/, '').trim()
+        .replace(/\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2})\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2}|present|current).*$/i, '')
         .trim();
-      const at = cleaned.match(/^(.+?)\\s+(?:at|@)\\s+(.+)$/i);
+      const at = cleaned.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
       if (at) return { role: at[1].trim(), company: at[2].trim() };
-      const parts = cleaned.split(/\\s*[|•,]\\s*|\\s+[—–-]\\s+/).map(part => part.trim()).filter(Boolean);
+      const parts = cleaned.split(/\s*[|•,]\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean);
       if (parts.length >= 2) return { role: parts[0], company: parts.slice(1).join(' | ') };
       return { role: cleaned, company: '' };
     };
