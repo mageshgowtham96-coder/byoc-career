@@ -32,7 +32,7 @@ describe('multi ATS employer search',()=>{
 
   it('decodes nested HTML entities across multiple passes and preserves list breaks',()=>{
     expect(htmlToPlainText('&amp;lt;p&amp;gt;Required&amp;nbsp;skills&amp;lt;/p&amp;gt;&amp;lt;ul&amp;gt;&amp;lt;li&amp;gt;Payroll&amp;lt;/li&amp;gt;&amp;lt;/ul&amp;gt;'))
-      .toBe('Required skills\\n• Payroll');
+      .toBe('Required skills\n• Payroll');
   });
 
   it('extracts concise qualification phrases instead of generic description words',()=>{
