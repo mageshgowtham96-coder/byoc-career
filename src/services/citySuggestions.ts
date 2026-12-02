@@ -73,10 +73,10 @@ const indianStateNames = new Set(State.getStatesOfCountry('IN').map(state => nor
 export function isIndiaLocation(location: string, description = ''): boolean {
   const cleanLocation = normalize(location);
   const cleanDescription = normalize(description);
-  if (/\\b(india|bharat)\\b/i.test(cleanLocation)) return true;
+  if (/\b(india|bharat)\b/i.test(cleanLocation)) return true;
   const parts = cleanLocation.split(/[,/|;()–—-]+/).map(normalize).filter(Boolean);
   if (parts.some(part => indianCityNames.has(part) || indianStateNames.has(part))) return true;
-  return /\\b(remote|anywhere)\\b/i.test(cleanLocation) && /\\bindia\\b/i.test(cleanDescription);
+  return /\b(remote|anywhere)\b/i.test(cleanLocation) && /\bindia\b/i.test(cleanDescription);
 }
 
 export function getCitySuggestions(query: string, savedLocations: string[] = [], geocodedResults: NominatimCityResult[] = []): string[] {
