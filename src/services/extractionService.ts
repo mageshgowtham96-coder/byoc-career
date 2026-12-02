@@ -418,7 +418,7 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
     // Skip short category labels without resetting the buffer: wrapped skill
     // phrases can continue across visual category headings in extracted PDFs.
     const isCategoryHeading =
-      line.split(/\\s+/).length <= 5 &&
+      line.split(/\s+/).length <= 5 &&
       !/[,;|•.!?:]/.test(line) &&
       /[,;|•]/.test(next);
     return !isCategoryHeading;
@@ -657,7 +657,7 @@ export function parseRawResumeToStructured(
   const expIndex = lines.findIndex((line) => expHeader.test(line.replace(/[:：]$/, '').trim()));
   if (expIndex >= 0) {
     const expSlice = lines.slice(expIndex + 1);
-    const dateRange = /((?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.?\\s*(?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])\\/(?:19|20)\\d{2}|(?:19|20)\\d{2})\\s*(?:[-–—]|to)\\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.?\\s*(?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])\\/(?:19|20)\\d{2}|(?:19|20)\\d{2}|present|current)|\\b(?:present|current)\\b|\\b\\d+\\+?\\s+years?\\b)/i;
+    const dateRange = /((?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2})\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2}|present|current)|\b(?:present|current)\b|\b\d+\+?\s+years?\b)/i;
     let current: Partial<ExperienceItem> | null = null;
     let bullets: string[] = [];
     const flush = () => {
@@ -690,7 +690,7 @@ export function parseRawResumeToStructured(
       if (otherSection.test(line.replace(/[:：]$/, '').trim())) break;
       const isBullet = /^[•*\-]|^\d+[.)]/.test(line);
       const range = line.match(dateRange);
-      const looksHeader = !isBullet && line.length <= 110 && (/(?:\\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\\b|,\\s*[^,]+$|\\s*[|•]\\s*|\\s+[—–-]\\s)/i.test(line));
+      const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|,\s*[^,]+$|\s*[|•]\s*|\s+[—–-]\s)/i.test(line));
       if (range) {
         // Dates may follow a separate title/company line, or share the same line.
         const dateText = range[0].replace(/\s+/g, ' ').trim();
