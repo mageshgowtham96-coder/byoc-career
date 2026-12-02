@@ -9,7 +9,6 @@ import { BiometricSecurityGate } from './components/BiometricSecurityGate';
 import { HeaderBar } from './components/HeaderBar';
 import { NavigationShell } from './components/NavigationShell';
 import { ToastContainer } from './components/ToastContainer';
-import { DashboardTab } from './components/dashboard/DashboardTab';
 import { ResumeHub } from './components/resume/ResumeHub';
 import { SourcingTab } from './components/sourcing/SourcingTab';
 import { VettingTab } from './components/vetting/VettingTab';
@@ -37,7 +36,7 @@ export default function App() {
   return()=>window.removeEventListener('byoc-shared-text',receive);
  },[]);
  useEffect(()=>{window.scrollTo({top:0,behavior:'instant' as ScrollBehavior})},[activeTab]);
- useEffect(()=>{if(activeTab==='dashboard')setActiveTab('intake')},[activeTab,setActiveTab]);
+ useEffect(()=>{if(activeTab==='dashboard'||activeTab==='customization')setActiveTab('intake')},[activeTab,setActiveTab]);
  useEffect(()=>{
   const online=()=>setIsOffline(false),offline=()=>setIsOffline(true);
   window.addEventListener('online',online);window.addEventListener('offline',offline);
@@ -82,8 +81,7 @@ export default function App() {
    <ToastContainer/><HeaderBar/>
    <div className="flex-1 flex w-full max-w-[1440px] mx-auto"><NavigationShell/>
     <main style={{paddingBottom:'calc(5rem + env(safe-area-inset-bottom,0px))'}} className="flex-1 min-w-0 px-4 pt-5 sm:px-6 lg:px-8 md:pb-10">
-     <div className={activeTab==='dashboard'?'block animate-in fade-in duration-150':'hidden'}><DashboardTab/></div>
-     <div className={activeTab==='intake'||activeTab==='customization'?'block animate-in fade-in duration-150':'hidden'}><ResumeHub/></div>
+     <div className={activeTab==='intake'?'block animate-in fade-in duration-150':'hidden'}><ResumeHub/></div>
      <div className={activeTab==='sourcing'?'block animate-in fade-in duration-150':'hidden'}><SourcingTab sharedPayload={sharedPayload}/></div>
      <div className={activeTab==='vetting'?'block animate-in fade-in duration-150':'hidden'}><VettingTab/></div>
 
