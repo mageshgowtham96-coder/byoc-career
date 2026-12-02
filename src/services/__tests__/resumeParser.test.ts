@@ -105,7 +105,7 @@ describe('offline resume parsing', () => {
       'Skills',
       'Stakeholder Manage-',
       'ment, Reporting'
-    ].join('\\n'));
+    ].join('\n'));
 
     expect(parsed.experiences[0].bullets).toEqual([
       'Prepared monthly reports for finance and operations teams.',
