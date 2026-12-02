@@ -81,11 +81,12 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       return;
     }
     setIsGenerating(true);
+    setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
     try {
       const generated = await tailorResumeWithGemini(job, masterResume, geminiApiKey);
       const checks = generated.variants.map((item) => ({
         variant: item.name,
-        result: validateTailoredResumeStructure(masterResume, item.optimizedBullets)
+        result: validateTailoredResumeStructure(masterResume, item.optimizedBullets, [item.tailoredSummary, item.coverLetter])
       }));
       const failed = checks.find((item) => !item.result.valid);
       if (failed) {
