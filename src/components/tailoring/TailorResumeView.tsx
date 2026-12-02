@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, ExternalLink, FileText, Loader2, RefreshCw, Share2 } from 'lucide-react';
 import type { JobPosting, TailoredArtifact } from '../../types';
 import { useWizardStore } from '../../store/useWizardStore';
@@ -27,20 +27,26 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [showCoverLetter, setShowCoverLetter] = useState(false);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    const handleBack = () => onClose();
+    const handleBack = () => onCloseRef.current();
     window.history.pushState({ ...(window.history.state || {}), byocTailorResume: true }, '');
     window.addEventListener('popstate', handleBack);
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', handleKey);
     return () => {
       window.removeEventListener('popstate', handleBack);
       window.removeEventListener('keydown', handleKey);
-      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     };
-  }, [onClose, pdfUrl]);
+  }, []);
+
+  useEffect(() => () => {
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  }, [pdfUrl]);
 
   const variant = useMemo(
     () => artifact?.variants.find((item) => item.id === selectedVariantId) || artifact?.variants[0] || null,
