@@ -31,6 +31,11 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.getByRole('button',{name:'My Resume',exact:true})).toBeVisible({timeout:30_000});
  await expect(page.getByRole('button',{name:'Find Jobs',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Tracker',exact:true})).toBeVisible();
+ const persistedSession = await page.evaluate(() => localStorage.getItem('byoc_active_mvk_session'));
+ expect(persistedSession).toBeTruthy();
+ expect(persistedSession).not.toContain('E2E-test-password-123');
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Find Jobs',exact:true})).toBeVisible({timeout:30_000});
  await expect(page.getByRole('heading',{name:'My Resume',exact:true})).toBeVisible({timeout:10_000});
  const resumeUpload = page.getByLabel('Upload resume file');
  await expect(resumeUpload).toBeVisible();
@@ -43,6 +48,7 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.getByText(/File size exceeds the 10MB limit/i)).toBeVisible({timeout:10_000});
  await page.getByRole('button',{name:'Log Out'}).click();
  await expect(page.getByPlaceholder('Enter your password')).toBeVisible();
+ expect(await page.evaluate(() => localStorage.getItem('byoc_active_mvk_session'))).toBeNull();
  await expect(page.getByText('E2E Candidate',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Create Account',exact:true})).toHaveCount(0);
  const separateAccount=page.getByRole('button',{name:'Create a separate account',exact:true});
