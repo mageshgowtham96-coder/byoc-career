@@ -148,9 +148,12 @@ export const ExtractionLoadingSkeleton: React.FC<ExtractionLoadingSkeletonProps>
         <div className="space-y-2">
           <div className="h-3 w-24 bg-slate-700/60 rounded-md" />
           <div className="flex flex-wrap gap-2">
-            {['w-20', 'w-24', 'w-16', 'w-28', 'w-20', 'w-24'].map((width, idx) => (
-              <div key={idx} className={`h-6 ${width} bg-slate-700/50 rounded-lg`} />
-            ))}
+            <div className="h-6 w-20 bg-slate-700/50 rounded-lg" />
+            <div className="h-6 w-24 bg-slate-700/50 rounded-lg" />
+            <div className="h-6 w-16 bg-slate-700/50 rounded-lg" />
+            <div className="h-6 w-28 bg-slate-700/50 rounded-lg" />
+            <div className="h-6 w-20 bg-slate-700/50 rounded-lg" />
+            <div className="h-6 w-24 bg-slate-700/50 rounded-lg" />
           </div>
         </div>
       </div>
