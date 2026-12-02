@@ -33,7 +33,9 @@
     "vite": "^8.3.0",
     "zustand": "^5.1.0",
     "pdfjs-dist": "^6.5.438",
-    "country-state-city": "^3.2.1"
+    "country-state-city": "^3.2.1",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
