@@ -325,7 +325,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       body: JSON.stringify({ error: { message: simulatedStatus === 401 ? 'API key not valid' : 'Quota exceeded', status: simulatedStatus === 401 ? 'UNAUTHENTICATED' : 'RESOURCE_EXHAUSTED' } })
     }));
 
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByPlaceholder('AIza...').fill('invalid-test-key');
     await page.getByRole('button', { name: 'Test Connection' }).click();
     await expect(page.getByText(/Verify the API key and network connection|API key not valid|invalid/i)).toBeVisible({ timeout: 15_000 });
