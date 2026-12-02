@@ -17,7 +17,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const { t } = useIndianLanguage();
   const {
     masterResume, geminiApiKey, tailoredArtifacts, saveTailoredArtifact,
-    applyForJob, updateApplicationStatus, applications, addToast, recordExportedMaterial
+    applyForJob, updateApplicationStatus, applications, addToast, recordExportedMaterial, setActiveTab
   } = useWizardStore();
   const [artifact, setArtifact] = useState<TailoredArtifact | null>(() => tailoredArtifacts[job.id] || null);
   const [selectedVariantId, setSelectedVariantId] = useState(() => tailoredArtifacts[job.id]?.selectedVariantId || 'variant-a');
@@ -174,6 +174,8 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       if (created) updateApplicationStatus(created.id, 'Applied');
     }
     addToast({ type: 'success', title: t('Application updated'), message: t('Your application is now in the tracker.') });
+    close();
+    setActiveTab('tracking');
   };
 
   const close = () => {
