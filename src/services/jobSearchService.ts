@@ -136,10 +136,10 @@ export function deduplicateJobs(jobs: JobPosting[]): JobPosting[] {
  */
 const MATCH_STOP_WORDS = new Set(['the','and','for','with','from','that','this','you','your','our','are','will','have','has','been','being','into','about','their','they','them','who','what','when','where','while','which','must','should','can','able','ability','years','year','work','working','role','team','job','position','experience','responsibilities','requirements','preferred','required','including','such','across','using','use','all','any','more','other','also','not','but','per','etc']);
 function matchTokens(value: string): string[] {
-  return value.toLocaleLowerCase().match(/[\\p{L}\\p{N}][\\p{L}\\p{N}+#.-]{1,}/gu)?.filter(token => token.length > 1 && !MATCH_STOP_WORDS.has(token)) || [];
+  return value.toLocaleLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]{1,}/gu)?.filter(token => token.length > 1 && !MATCH_STOP_WORDS.has(token)) || [];
 }
 function normalizeMatchText(value: string): string {
-  return value.toLocaleLowerCase().replace(/[()\\[\\]{}]/g, ' ').replace(/[\\/|]/g, ' ').replace(/[^\\p{L}\\p{N}+#.-]+/gu, ' ').replace(/\\s+/g, ' ').trim();
+  return value.toLocaleLowerCase().replace(/[()\[\]{}]/g, ' ').replace(/[\/|]/g, ' ').replace(/[^\p{L}\p{N}+#.-]+/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 export function calculateHonestMatch(
   job: JobPosting,
