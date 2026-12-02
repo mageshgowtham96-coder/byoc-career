@@ -115,7 +115,7 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
     case 'oracle': {
       const url='https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,flexFieldsFacet.values&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS%3BWORK_LOCATIONS%3BTITLES%3BCATEGORIES%3BORGANIZATIONS%3BPOSTING_DATES%3BFLEX_FIELDS,limit=25,keyword='+encodeURIComponent(query)+',locationId=300000000289360';
       data=await request(url);
-      return (data.items||data.requisitionList||[]).map((x:any)=>mapJob({...x,title:x.Title||x.RequisitionTitle,company:'JPMorgan Chase',location:x.PrimaryLocation||x.LocationName,description:x.ExternalDescriptionText||x.ExternalDescription,url:x.ExternalUrl||x.ExternalApplyUrl||x.RequisitionUrl},board)).filter(Boolean);
+      return (data.items||data.requisitionList||[]).map((x:any)=>mapJob({...x,title:x.Title||x.RequisitionTitle,company:'JPMorgan Chase',location:x.PrimaryLocation||x.LocationName,description:x.ExternalDescriptionText||x.ExternalDescription,url:x.ExternalUrl||x.ExternalApplyUrl||x.RequisitionUrl},board)).filter((job):job is JobPosting=>job!==null);
     }
   }
 }
@@ -141,7 +141,7 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
         }catch{/* Keep the available Workday summary when detail endpoints reject the request. */}
       }));
     }
-    const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()];
+    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()];
     const scored=unique.map(job=>{
       const roleScore=matchAtsRole(job,query),hasFullDescription=job.jobDescriptionRaw.trim().length>=180;
       const resumeText=(resume?.rawText||'').toLowerCase();
