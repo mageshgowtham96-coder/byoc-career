@@ -751,7 +751,7 @@ export const useWizardStore = create<WizardState>()(
         }));
         get().addToast({
           type: 'info',
-          message: 'Application archived from tracking board.'
+          message: 'Application permanently deleted.'
         });
       },
 
