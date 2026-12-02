@@ -24,8 +24,10 @@ import {
 import { tailorResumeWithGemini, formatGeminiError } from '../services/geminiService';
 import type { PracticeQuestion } from '../types';
 import { TailorResumeView } from '../components/tailoring/TailorResumeView';
+import { useIndianLanguage } from '../i18n/indianLanguages';
 
 export const PrepZone: React.FC = () => {
+  const { t } = useIndianLanguage();
   const {
     masterResume,
     selectedJobId,
@@ -568,7 +570,7 @@ export const PrepZone: React.FC = () => {
                     onClick={() => selectedJob ? setShowTailorResume(true) : setActiveTab('sourcing')}
                     className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-1.5"
                   >
-                    <span>Open Tailor Resume</span>
+                    <span>{t('Open Tailor Resume')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
