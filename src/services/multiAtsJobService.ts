@@ -142,7 +142,12 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
       }));
     }
     const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()];
-    const scored=unique.map(job=>{const roleScore=matchAtsRole(job,query);return {...job,fitScore:resume?Math.min(100,Math.round(roleScore*0.6+(job.skillsRequired.filter(skill=>(resume.rawText||'').toLowerCase().includes(skill.toLowerCase())).length/Math.max(1,job.skillsRequired.length))*40)):null,fitStatusText:resume?'On-device ATS match':'Add a resume to calculate ATS match'};});
+    const scored=unique.map(job=>{
+      const roleScore=matchAtsRole(job,query),hasFullDescription=job.jobDescriptionRaw.trim().length>=180;
+      const resumeText=(resume?.rawText||'').toLowerCase();
+      const skillOverlap=job.skillsRequired.filter(skill=>resumeText.includes(skill.toLowerCase())).length/Math.max(1,job.skillsRequired.length);
+      return {...job,fitScore:resume&&hasFullDescription?Math.min(100,Math.round(roleScore*0.6+skillOverlap*40)):null,fitStatusText:!resume?'Add a resume to calculate ATS match':hasFullDescription?'On-device ATS match':'Full job description needed for ATS match'};
+    });
     const ranked=rankAtsJobs(scored,query,city);
     onProgress?.({wave,completedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:ranked,sources:[...sources]});
   };
