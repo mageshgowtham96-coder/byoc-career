@@ -67,8 +67,10 @@ export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, 
   const normalizedQuery=terms.join(' '),normalizedTitle=titleTokens.join(' ');
   if(normalizedTitle===normalizedQuery)return 100;
   if(normalizedTitle.includes(normalizedQuery))return 95;
-  const titleHits=expanded.filter(term=>term.includes(' ')?(' '+job.title.toLowerCase()+' ').includes(' '+term+' '):title.has(term)).length;
-  const bodyHits=expanded.filter(term=>term.includes(' ')?(' '+(job.jobDescriptionRaw||'').toLowerCase()+' ').includes(' '+term+' '):body.has(term)).length;
+  const titleText=' '+job.title.toLowerCase()+' ';
+  const bodyText=' '+(job.jobDescriptionRaw||'').toLowerCase()+' ';
+  const titleHits=expanded.filter(term=>term.includes(' ')?titleText.includes(' '+term+' '):title.has(term)).length;
+  const bodyHits=expanded.filter(term=>term.includes(' ')?bodyText.includes(' '+term+' '):body.has(term)).length;
   return Math.min(100,Math.round((titleHits/expanded.length)*75+(bodyHits/expanded.length)*25));
 }
 export function rankAtsJobs(jobs:JobPosting[], query:string, city:string):JobPosting[] {
@@ -133,7 +135,7 @@ export function cleanQualificationPillList(values:string[]):string[]{
 export function extractQualificationPills(description:string):string[]{
   const start=description.search(/(?:qualifications|requirements|skills|what you bring|what you(?:'|’)ll need|what we(?:'|’)re looking for)/i);
   const source=start>=0?description.slice(start):description;
-  const section=source.split(/(?:benefits\\s*&\\s*perks|benefits|perks|what we offer|about us|equal opportunity|compensation)/i)[0].slice(0,2400);
+  const section=source.split(/(?:benefits\s*&\s*perks|benefits|perks|what we offer|about us|equal opportunity|compensation)/i)[0].slice(0,2400);
   const candidates=section
     .replace(/<[^>]*>/g,' ')
     .split(/\n|•|[;|]+|,(?=\s*[A-Z0-9])/)
@@ -142,8 +144,8 @@ export function extractQualificationPills(description:string):string[]{
     .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase()))
     .filter(value=>!/^(?:required skills|desirable skills|technical skills|preferred skills|benefits|benefits & perks|perks|what we offer|about us|equal opportunity|compensation)$/i.test(value))
     .filter(value=>!/^(?:meal allowance|holidays?|paid time off|life insurance|health coverage|mental health benefits)$/i.test(value))
-    .filter(value=>(value.match(/\\(/g)||[]).length===(value.match(/\\)/g)||[]).length)
-    .filter(value=>!/^(?:and|or|with|to|of|in|for|the|a|an|as|by|from|including|such as)\\b/i.test(value))
+    .filter(value=>(value.match(/\(/g)||[]).length===(value.match(/\)/g)||[]).length)
+    .filter(value=>!/^(?:and|or|with|to|of|in|for|the|a|an|as|by|from|including|such as)\b/i.test(value))
     .filter(value=>!/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must be|ability to)\b/i.test(value))
     .filter(value=>!/\b(?:we are|you will|you must|the successful candidate|equal opportunity)\b/i.test(value));
   return cleanQualificationPillList(candidates);
