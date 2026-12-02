@@ -556,7 +556,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
         </div>
         {jobImportStatus&&<div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">{jobImportStatus}</div>}
         <div className="flex items-center gap-2 text-[11px] text-slate-500"><span className="h-px flex-1 bg-slate-800"/><span>{t('Or paste job description text')}</span><span className="h-px flex-1 bg-slate-800"/></div>
-        <button type="button" onClick={()=>setShowAddJobModal(true)} className="w-full px-3 py-2 rounded-lg border border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10 text-amber-200 text-xs font-semibold">{t('Paste Job Description Text')}</button>
+        <button type="button" onClick={()=>setShowAddJobModal(true)} className="w-full px-3 py-2 rounded-lg border border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10 text-amber-200 text-xs font-semibold">{t('Or paste job description text')}</button>
       </section>
 
       {/* Local Position Search Feedback */}
