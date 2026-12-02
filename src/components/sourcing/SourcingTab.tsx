@@ -192,7 +192,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
       addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
     }catch(err){
-      const message=err instanceof Error?err.message:'This site could not be read automatically. Paste the full job description to continue.';
+      const message='We could only read part of this page. Please paste the full job description below so your match score is accurate.';
       setJobImportStatus(t('Automatic reading failed. Paste the full job description below.'));
       addToast({type:'info',title:'Manual Description Needed',message});
       setCustomUrl(url);
