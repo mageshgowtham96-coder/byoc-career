@@ -122,7 +122,7 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
   }
 }
 function basePath(path:string|undefined):string{return path?path.startsWith('/')?path:'/'+path:'/';}
-function htmlToPlainText(value:string):string{return value.replace(/<\\/p>|<\\/div>|<br\\s*\\/?\s*>/gi,'\\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' ').trim();}
+function htmlToPlainText(value:string):string{return value.replace(/<\/p>|<\/div>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();}
 export async function searchMultiAtsJobs(query:string,city:string,resume:MasterResume|null,onProgress?:(progress:MultiAtsProgress)=>void):Promise<MultiAtsSearchResult>{
   const key=query.trim().toLowerCase()+'|'+city.trim().toLowerCase()+'|'+(resume?.rawText||'').slice(0,500);
   const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS)return cached.result;
