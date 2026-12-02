@@ -41,6 +41,36 @@ import {
 } from 'lucide-react';
 
 
+type LocalJobTextParseResult = {
+  title: string;
+  company: string;
+  location: string;
+  skills: string[];
+  workplaceType: JobPosting['workplaceType'];
+};
+
+/** Parse pasted/shared job text locally, including its work arrangement. */
+function parseJobTextLocally(text: string): LocalJobTextParseResult {
+  const parsed = parsePastedJobDescription(text);
+  const normalized = text.normalize('NFKC').toLocaleLowerCase();
+  const workplaceType: JobPosting['workplaceType'] =
+    /\\b(remote(?:[- ]first)?|fully remote|100\\s*%\\s*remote|work(?:ing)? from home|wfh|telecommut(?:e|ing)|home[- ]based)\\b/i.test(normalized)
+      ? 'Remote'
+      : /\\bhybrid(?:[- ](?:work|schedule|model))?\\b/i.test(normalized)
+        ? 'Hybrid'
+        : /\\b(on[- ]?site|in[- ]office|office[- ]based|in person|work(?:ing)? at (?:the )?office)\\b/i.test(normalized)
+          ? 'On-site'
+          : 'Unspecified';
+
+  return {
+    title: parsed.title,
+    company: parsed.company,
+    location: parsed.location,
+    skills: parsed.skills,
+    workplaceType,
+  };
+}
+
 const citySuggestionCache = new Map<string, NominatimCityResult[]>();
 
 
@@ -305,7 +335,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       const text = await navigator.clipboard.readText();
       if (!text.trim()) { addToast({ type: 'info', title: 'Clipboard Empty', message: 'Copy a job description first.' }); return; }
       setCustomRawJD(text);
-      const parsed = parsePastedJobDescription(text);
+      const parsed = parseJobTextLocally(text);
       if (parsed.title) setCustomTitle(parsed.title);
       if (parsed.company) setCustomCompany(parsed.company);
       if (parsed.location) setCustomLocation(parsed.location);
@@ -319,7 +349,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   React.useEffect(() => {
     if (!sharedPayload?.trim()) return;
     const payload = sharedPayload.trim();
-    const parsed = parsePastedJobDescription(payload);
+    const parsed = parseJobTextLocally(payload);
     const urlMatch = payload.match(/https?:\/\/[^\s<>"']+/i);
     const cleanUrl = urlMatch
       ? sanitizeExternalHttpUrl(urlMatch[0].replace(/[),.;!?]+$/, ''))
