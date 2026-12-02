@@ -73,13 +73,13 @@ const indianStateNames = new Set(State.getStatesOfCountry('IN').map(state => nor
 export function isIndiaLocation(location: string, description = ''): boolean {
   const cleanLocation = normalize(location);
   const cleanDescription = normalize(description);
-  if (/\\b(india|bharat)\\b/i.test(cleanLocation)) return true;
+  if (/\b(india|bharat)\b/i.test(cleanLocation)) return true;
   const parts = cleanLocation.split(/[,/|;()–—-]+/).map(normalize).filter(Boolean);
   if (parts.some(part => indianCityNames.has(part) || indianStateNames.has(part))) return true;
   const posting = cleanLocation + ' ' + cleanDescription;
-  const overseasEligibility = /\\b(?:authorized\\s+to\\s+work\\s+in\\s+the\\s+united\\s+states|authori[sz]ed\\s+to\\s+work\\s+in\\s+the\\s+u\\.?s\\.?|us\\s+citizen(?:ship)?|usa|united\\s+states|united\\s+kingdom|uk|canada|germany|italy|philippines|singapore)\\b/i;
+  const overseasEligibility = /\b(?:authorized\s+to\s+work\s+in\s+the\s+united\s+states|authori[sz]ed\s+to\s+work\s+in\s+the\s+u\.?s\.?|us\s+citizen(?:ship)?|usa|united\s+states|united\s+kingdom|uk|canada|germany|italy|philippines|singapore)\b/i;
   if (overseasEligibility.test(posting)) return false;
-  return /\\b(remote|anywhere)\\b/i.test(cleanLocation) && /\\bindia\\b/i.test(cleanDescription);
+  return /\b(remote|anywhere)\b/i.test(cleanLocation) && /\bindia\b/i.test(cleanDescription);
 }
 
 export function getCitySuggestions(query: string, savedLocations: string[] = [], geocodedResults: NominatimCityResult[] = []): string[] {
