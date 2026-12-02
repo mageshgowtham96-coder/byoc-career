@@ -14,7 +14,7 @@ import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
 import { parsePastedJobDescription } from '../../services/jobUrlImporter';
-import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
+import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, hydrateMultiAtsJobDescription, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
 import { TailorResumeView } from '../tailoring/TailorResumeView';
 
 import {
@@ -230,39 +230,65 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
     addToast({ type: 'info', title: 'Target Position Set', message: `Selected ${job.title} at ${job.company} for Vetting & Customization.` });
   };
 
+  const ensureFullJobDescription = async (job: JobPosting): Promise<JobPosting> => {
+    let resolved = job;
+    if ((resolved.jobDescriptionRaw || '').trim().length < 180) {
+      try {
+        resolved = await hydrateMultiAtsJobDescription(resolved);
+      } catch {
+        // Continue to the general ATS/page importer when a provider-specific detail route is unavailable.
+      }
+    }
+    if ((resolved.jobDescriptionRaw || '').trim().length < 180 && sanitizeExternalHttpUrl(resolved.url)) {
+      try {
+        const hydrated = await fetchAndExtractJobFromUrl(resolved.url);
+        if ((hydrated.jobDescriptionRaw || '').trim().length > (resolved.jobDescriptionRaw || '').trim().length) {
+          resolved = { ...resolved, ...hydrated, id: job.id };
+        }
+      } catch {
+        // The cached posting remains available; the user can paste the complete description manually.
+      }
+    }
+    if (resolved.jobDescriptionRaw !== job.jobDescriptionRaw) {
+      setJobs(jobs.map((item) => item.id === job.id ? resolved : item));
+    }
+    return resolved;
+  };
+
   const handleOpenTailor = async (job: JobPosting) => {
     const collision = checkRejectionCollision(job.company, job.title);
     if (collision.isCollision && collision.pastRecord) {
       addToast({ type: 'warning', title: 'Previous application found', message: 'Review the existing application in your tracker before creating another.' });
       return;
     }
-    let selectedJob = job;
-    if ((job.jobDescriptionRaw || '').trim().length < 180 && sanitizeExternalHttpUrl(job.url)) {
-      try {
-        const hydrated = await fetchAndExtractJobFromUrl(job.url);
-        if ((hydrated.jobDescriptionRaw || '').trim().length > (selectedJob.jobDescriptionRaw || '').trim().length) {
-          selectedJob = { ...job, ...hydrated, id: job.id };
-          setJobs(jobs.map((item) => item.id === job.id ? selectedJob : item));
-          addToast({ type: 'success', title: 'Job description refreshed', message: 'The fuller description is ready for review and matching.' });
-        }
-      } catch {
-        addToast({ type: 'info', title: 'Full description unavailable', message: 'Review See Details or paste the complete job description before tailoring.' });
-      }
+    const selectedJob = await ensureFullJobDescription(job);
+    if ((selectedJob.jobDescriptionRaw || '').trim().length < 180) {
+      addToast({ type: 'info', title: 'Full description needed', message: 'Open See Details or paste the complete job description before generating a tailored resume.' });
     }
     setSelectedJobId(selectedJob.id);
     setTailoringJob(selectedJob);
   };
 
-  const handleSaveJob = (job: JobPosting) => {
-    const existing = applications.find((item) => item.jobId === job.id ||
-      (item.company.trim().toLowerCase() === job.company.trim().toLowerCase() &&
-       item.role.trim().toLowerCase() === job.title.trim().toLowerCase()));
+  const handleSaveJob = async (job: JobPosting) => {
+    const fullJob = await ensureFullJobDescription(job);
+    const existing = applications.find((item) => item.jobId === fullJob.id ||
+      (item.company.trim().toLowerCase() === fullJob.company.trim().toLowerCase() &&
+       item.role.trim().toLowerCase() === fullJob.title.trim().toLowerCase()));
     if (existing) {
       addToast({ type: 'info', message: 'This role is already in your tracker.' });
       return;
     }
-    const saved = applyForJob(job.id, 'Saved from Find Jobs.');
+    const saved = applyForJob(fullJob.id, 'Saved from Find Jobs.');
     if (saved) updateApplicationStatus(saved.id, 'Saved');
+  };
+
+  const handleToggleDetails = async (job: JobPosting) => {
+    if (expandedJobId === job.id) {
+      setExpandedJobId(null);
+      return;
+    }
+    await ensureFullJobDescription(job);
+    setExpandedJobId(job.id);
   };
 
   const handlePasteFromClipboard = async () => {
@@ -818,7 +844,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                   {job.jobDescriptionRaw}
                 </p>}
 
-                <button type="button" onClick={()=>setExpandedJobId(expandedJobId===job.id?null:job.id)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
+                <button type="button" onClick={()=>void handleToggleDetails(job)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
                   <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
                 </button>
                 {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
@@ -844,7 +870,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                     <button type="button" disabled={isPreviouslyTracked} onClick={() => void handleOpenTailor(job)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] px-3 text-xs font-bold text-[#060812] disabled:opacity-40">
                       <Sparkles className="h-3.5 w-3.5" /> {t('Tailor Resume')}
                     </button>
-                    <button type="button" disabled={isPreviouslyTracked} onClick={() => handleSaveJob(job)} className="min-h-11 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-100 disabled:opacity-40">
+                    <button type="button" disabled={isPreviouslyTracked} onClick={() => void handleSaveJob(job)} className="min-h-11 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-100 disabled:opacity-40">
                       {t('Save Job')}
                     </button>
                   </div>
