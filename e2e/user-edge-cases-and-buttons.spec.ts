@@ -91,7 +91,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       'Location: Chennai',
       'Responsibilities: Plan and execute software tests, create regression coverage, and report defects.',
       'Requirements: Playwright, TypeScript, SQL, and API testing.'
-    ].join('\\n');
+    ].join('\n');
 
     await page.evaluate((text) => {
       window.dispatchEvent(new CustomEvent('byoc-shared-text', { detail: { text } }));
