@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearMultiAtsCache,
+  extractQualificationPills,
   matchAtsRole,
   MULTI_ATS_BOARD_COUNT,
   paginateAtsJobs,
@@ -26,6 +27,23 @@ describe('multi ATS employer search',()=>{
 
   it('defines the requested 31 employer boards',()=>{
     expect(MULTI_ATS_BOARD_COUNT).toBe(31);
+  });
+
+  it('extracts concise qualification phrases instead of generic description words',()=>{
+    const pills=extractQualificationPills([
+      'Role overview: Join the team and work with partners.',
+      'Requirements:',
+      '• Payroll reconciliation',
+      '• Customer service',
+      '• Excel and reporting',
+      '• Strong communication skills',
+      'Responsibilities:',
+      'Manage routine workflows and support colleagues.'
+    ].join('\\n'));
+    expect(pills).toContain('Payroll reconciliation');
+    expect(pills).toContain('Customer service');
+    expect(pills).toContain('Excel and reporting');
+    expect(pills).not.toContain('Strong communication skills');
   });
 
   it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
