@@ -124,10 +124,10 @@ function htmlToPlainText(value:string):string{return value.replace(/<\/p>|<\/div
 export async function searchMultiAtsJobs(query:string,city:string,resume:MasterResume|null,onProgress?:(progress:MultiAtsProgress)=>void):Promise<MultiAtsSearchResult>{
   const key=query.trim().toLowerCase()+'|'+city.trim().toLowerCase()+'|'+(resume?.rawText||'').slice(0,500);
   const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS){onProgress?.({wave:'wave2',completedBoards:cached.result.loadedBoards,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:cached.result.jobs,sources:cached.result.sources});return cached.result;}
-  const collected:JobPosting[]=[];const sources:string[]=[];let completed=0;
+  const collected:JobPosting[]=[];const sources:string[]=[];let loaded=0;
   const runWave=async(boards:Board[],wave:AtsWave)=>{
     const settled=await Promise.allSettled(boards.map(board=>fetchBoard(board,query)));
-    settled.forEach((result,index)=>{completed++;if(result.status==='fulfilled'){collected.push(...result.value);sources.push(boards[index].ats+':'+boards[index].company);}});
+    settled.forEach((result,index)=>{if(result.status==='fulfilled'){loaded++;collected.push(...result.value);sources.push(boards[index].ats+':'+boards[index].company);}});
     if(wave==='wave2'){
       const topWorkday=collected.filter(job=>job.source.startsWith('workday · ')).sort((a,b)=>matchAtsRole(b,query)-matchAtsRole(a,query)).slice(0,5);
       await Promise.allSettled(topWorkday.map(async job=>{
@@ -144,12 +144,12 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
     const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()];
     const scored=unique.map(job=>{const roleScore=matchAtsRole(job,query);return {...job,fitScore:resume?Math.min(100,Math.round(roleScore*0.6+(job.skillsRequired.filter(skill=>(resume.rawText||'').toLowerCase().includes(skill.toLowerCase())).length/Math.max(1,job.skillsRequired.length))*40)):null,fitStatusText:resume?'On-device ATS match':'Add a resume to calculate ATS match'};});
     const ranked=rankAtsJobs(scored,query,city);
-    onProgress?.({wave,completedBoards:completed,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:ranked,sources:[...sources]});
+    onProgress?.({wave,completedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:ranked,sources:[...sources]});
   };
   await runWave(WAVE1,'wave1');
   await runWave([...WORKDAY,ORACLE],'wave2');
   const jobs=rankAtsJobs([...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()],query,city);
-  const result={jobs,loadedBoards:completed,totalBoards:MULTI_ATS_BOARD_COUNT,sources};
+  const result={jobs,loadedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,sources};
   cache.set(key,{at:Date.now(),result});return result;
 }
 export function clearMultiAtsCache():void{cache.clear();}
