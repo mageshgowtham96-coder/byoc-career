@@ -53,14 +53,14 @@ const MULTI_ATS_DICTIONARY: Record<IndianLanguage, Record<string, string>> = {
  mr: {'Search Jobs':'नोकऱ्या शोधा','Loading employer boards…':'कंपनी जॉब बोर्ड लोड होत आहेत…','Previous':'मागील','Next':'पुढील','Page':'पृष्ठ','of':'पैकी','Loaded':'लोड झाले','employer boards':'कंपनी जॉब बोर्ड','Found':'आढळल्या','live roles':'सक्रिय नोकऱ्या','Preferred-city matches first; India-wide and Remote opportunities are included below.':'प्राधान्याच्या शहरातील नोकऱ्या प्रथम; भारतभरातील आणि रिमोट नोकऱ्या खाली.','Enter a job title before searching.':'शोधण्यापूर्वी नोकरीचे पद लिहा.','Employer-board search unavailable.':'कंपनी जॉब बोर्ड शोध उपलब्ध नाही.','Paste Job Description Text':'नोकरीचे वर्णन पेस्ट करा','Automatic reading failed. Paste the full job description below.':'स्वयंचलित वाचन अयशस्वी. संपूर्ण नोकरीचे वर्णन खाली पेस्ट करा.','Job imported successfully. Full description is available for on-device matching.':'नोकरी यशस्वीपणे आयात झाली. डिव्हाइसवर जुळणीसाठी संपूर्ण वर्णन उपलब्ध आहे.','Job already imported. Reused the locally cached description.':'नोकरी आधीच आयात झाली आहे. स्थानिकरीत्या जतन केलेले वर्णन पुन्हा वापरले.'}
 };
 const MULTI_ATS_ACTION_DICTIONARY: Record<IndianLanguage, Record<string, string>> = {
- en: {'Save to Tracker':'Save to Tracker','Apply on Company Site':'Apply on Company Site','ATS Match %':'ATS Match %'},
- ta: {'Save to Tracker':'கண்காணிப்பில் சேமிக்கவும்','Apply on Company Site':'நிறுவன இணையதளத்தில் விண்ணப்பிக்கவும்','ATS Match %':'ATS பொருத்தம் %'},
- hi: {'Save to Tracker':'ट्रैकर में सहेजें','Apply on Company Site':'कंपनी की साइट पर आवेदन करें','ATS Match %':'ATS मिलान %'},
- te: {'Save to Tracker':'ట్రాకర్‌లో సేవ్ చేయండి','Apply on Company Site':'కంపెనీ వెబ్‌సైట్‌లో దరఖాస్తు చేయండి','ATS Match %':'ATS సరిపోలిక %'},
- kn: {'Save to Tracker':'ಟ್ರ್ಯಾಕರ್‌ನಲ್ಲಿ ಉಳಿಸಿ','Apply on Company Site':'ಕಂಪನಿಯ ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ','ATS Match %':'ATS ಹೊಂದಾಣಿಕೆ %'},
- ml: {'Save to Tracker':'ട്രാക്കറിൽ സേവ് ചെയ്യുക','Apply on Company Site':'കമ്പനി വെബ്‌സൈറ്റിൽ അപേക്ഷിക്കുക','ATS Match %':'ATS പൊരുത്തം %'},
- bn: {'Save to Tracker':'ট্র্যাকার সংরক্ষণ করুন','Apply on Company Site':'কোম্পানির সাইটে আবেদন করুন','ATS Match %':'ATS মিল %'},
- mr: {'Save to Tracker':'ट्रॅकरमध्ये जतन करा','Apply on Company Site':'कंपनीच्या साइटवर अर्ज करा','ATS Match %':'ATS जुळणी %'}
+ en: {'Save to Tracker':'Save to Tracker','Apply on Company Site':'Apply on Company Site','ATS Match %':'ATS Match %','Preferred City':'Preferred City','India-wide / Remote':'India-wide / Remote','Other City':'Other City'},
+ ta: {'Save to Tracker':'கண்காணிப்பில் சேமிக்கவும்','Apply on Company Site':'நிறுவன இணையதளத்தில் விண்ணப்பிக்கவும்','ATS Match %':'ATS பொருத்தம் %','Preferred City':'விருப்ப நகரம்','India-wide / Remote':'இந்தியா முழுவதும் / தொலைநிலை','Other City':'மற்ற நகரம்'},
+ hi: {'Save to Tracker':'ट्रैकर में सहेजें','Apply on Company Site':'कंपनी की साइट पर आवेदन करें','ATS Match %':'ATS मिलान %','Preferred City':'पसंदीदा शहर','India-wide / Remote':'पूरे भारत में / रिमोट','Other City':'अन्य शहर'},
+ te: {'Save to Tracker':'ట్రాకర్‌లో సేవ్ చేయండి','Apply on Company Site':'కంపెనీ వెబ్‌సైట్‌లో దరఖాస్తు చేయండి','ATS Match %':'ATS సరిపోలిక %','Preferred City':'ప్రాధాన్య నగరం','India-wide / Remote':'భారతదేశమంతటా / రిమోట్','Other City':'ఇతర నగరం'},
+ kn: {'Save to Tracker':'ಟ್ರ್ಯಾಕರ್‌ನಲ್ಲಿ ಉಳಿಸಿ','Apply on Company Site':'ಕಂಪನಿಯ ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ','ATS Match %':'ATS ಹೊಂದಾಣಿಕೆ %','Preferred City':'ಆದ್ಯತೆಯ ನಗರ','India-wide / Remote':'ಭಾರತದಾದ್ಯಂತ / ರಿಮೋಟ್','Other City':'ಇತರೆ ನಗರ'},
+ ml: {'Save to Tracker':'ട്രാക്കറിൽ സേവ് ചെയ്യുക','Apply on Company Site':'കമ്പനി വെബ്‌സൈറ്റിൽ അപേക്ഷിക്കുക','ATS Match %':'ATS പൊരുത്തം %','Preferred City':'മുൻഗണനാ നഗരം','India-wide / Remote':'ഇന്ത്യയിലുടനീളം / റിമോട്ട്','Other City':'മറ്റൊരു നഗരം'},
+ bn: {'Save to Tracker':'ট্র্যাকার সংরক্ষণ করুন','Apply on Company Site':'কোম্পানির সাইটে আবেদন করুন','ATS Match %':'ATS মিল %','Preferred City':'পছন্দের শহর','India-wide / Remote':'সারা ভারত / রিমোট','Other City':'অন্য শহর'},
+ mr: {'Save to Tracker':'ट्रॅकरमध्ये जतन करा','Apply on Company Site':'कंपनीच्या साइटवर अर्ज करा','ATS Match %':'ATS जुळणी %','Preferred City':'प्राधान्याचे शहर','India-wide / Remote':'संपूर्ण भारत / रिमोट','Other City':'इतर शहर'}
 };
 type LanguageContextValue = { language: IndianLanguage; setLanguage: (language: IndianLanguage) => void; t: (label: string) => string };
 const LanguageContext = createContext<LanguageContextValue | null>(null);
