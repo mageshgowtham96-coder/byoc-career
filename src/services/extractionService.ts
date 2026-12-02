@@ -424,11 +424,10 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
     return !isCategoryHeading;
   });
 
-  // PDF/DOCX extraction can wrap a phrase at any capitalization boundary
-  // (e.g. "Stakeholder\nManagement") or inside parentheses. Rejoin an open
-  // parenthetical unconditionally; also rejoin adjacent delimited columns when
-  // the prior row ends in a standalone title-cased word and the next starts
-  // with its continuation. Keep ordinary standalone skill lines separate.
+  // Reconstruct soft-wrapped skill rows before splitting list items. A line
+  // continues the previous row when a parenthetical is still open, or when
+  // both sides of a delimiter boundary are single-word fragments of one item.
+  // This handles wrapped phrases without relying on particular skill names.
   const wrappedLines: string[] = [];
   for (const line of contentLines) {
     const previous = wrappedLines[wrappedLines.length - 1];
@@ -442,14 +441,21 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
       if (character === '(') depth += 1;
       if (character === ')') depth = Math.max(0, depth - 1);
     }
-    const isParentheticalWrap = depth > 0;
-    const isDelimitedPhraseWrap =
-      /[,;|•]/.test(previous) &&
-      /[,;|•]/.test(line) &&
-      /[,;|•]\s*[A-Z][a-z]+$/.test(previous) &&
-      /^[A-Z][a-z]+(?:\s|[,;|•])/.test(line);
 
-    if (isParentheticalWrap || isDelimitedPhraseWrap) {
+    const previousItem = previous.split(/[,;|•]/).pop()?.trim() || '';
+    const nextItem = line.split(/[,;|•]/)[0]?.trim() || '';
+    const previousIsOpenItem = /[,;|•]/.test(previous) &&
+      previousItem.length > 0 &&
+      !/[,;|•.!?:]$/.test(previousItem);
+    const nextLooksLikeContinuation =
+      /^[a-z]/.test(nextItem) ||
+      /^\p{Lu}[\p{L}'’-]*$/u.test(nextItem);
+    const isSoftWrappedDelimitedItem =
+      previousIsOpenItem &&
+      nextLooksLikeContinuation &&
+      !/[,;|•]$/.test(previousItem);
+
+    if (depth > 0 || isSoftWrappedDelimitedItem) {
       wrappedLines[wrappedLines.length - 1] = previous + ' ' + line;
     } else {
       wrappedLines.push(line);
