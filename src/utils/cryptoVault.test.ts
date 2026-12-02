@@ -155,7 +155,8 @@ describe('Crypto Vault Core', () => {
   });
 
   it('decrypts after logout when mobile keyboards add trailing password spaces', async () => {
-    vi.stubGlobal('crypto', webcrypto);
+    const previousCrypto = global.crypto;
+    Object.defineProperty(global, 'crypto', { value: webcrypto, writable: true });
     try {
       const data = {
         masterResume: null, jobs: [], selectedJobId: null, tailoredArtifacts: {},
@@ -174,7 +175,7 @@ describe('Crypto Vault Core', () => {
       expect(hasActiveVaultKey()).toBe(true);
     } finally {
       lockVaultSession();
-      vi.unstubAllGlobals();
+      Object.defineProperty(global, 'crypto', { value: previousCrypto, writable: true });
     }
   });
 
