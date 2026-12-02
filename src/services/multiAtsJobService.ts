@@ -128,7 +128,7 @@ function basePath(path:string|undefined):string{return path?path.startsWith('/')
 function htmlToPlainText(value:string):string{return value.replace(/<\/p>|<\/div>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();}
 export async function searchMultiAtsJobs(query:string,city:string,resume:MasterResume|null,onProgress?:(progress:MultiAtsProgress)=>void):Promise<MultiAtsSearchResult>{
   const key=query.trim().toLowerCase()+'|'+city.trim().toLowerCase()+'|'+(resume?.rawText||'').slice(0,500);
-  const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS)return cached.result;
+  const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS){onProgress?.({wave:'wave2',completedBoards:cached.result.loadedBoards,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:cached.result.jobs,sources:cached.result.sources});return cached.result;}
   const collected:JobPosting[]=[];const sources:string[]=[];let completed=0;
   const runWave=async(boards:Board[],wave:AtsWave)=>{
     const settled=await Promise.allSettled(boards.map(board=>fetchBoard(board,query)));
