@@ -530,18 +530,8 @@ export const useWizardStore = create<WizardState>()(
         });
         return true;
       },
-      isJobPreviouslyTracked: (company: string, role: string) => {
-        const compLower = company.toLowerCase().trim();
-        const roleLower = role.toLowerCase().trim();
-        return get().applications.some((app) => {
-          const aComp = app.company.toLowerCase().trim();
-          const aRole = app.role.toLowerCase().trim();
-          return (
-            (aComp === compLower || aComp.includes(compLower) || compLower.includes(aComp)) &&
-            (aRole === roleLower || aRole.includes(roleLower) || roleLower.includes(aRole))
-          );
-        });
-      },
+      isJobPreviouslyTracked: (company: string, role: string) =>
+        get().applications.some((app) => matchesApplicationIdentity(app, company, role)),
 
       // Candidate Preferences & Portal Shortcuts (Neutral selectable preferences without invented facts)
       candidatePreferences: { ...DEFAULT_CANDIDATE_PREFERENCES },
