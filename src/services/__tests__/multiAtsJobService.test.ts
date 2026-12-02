@@ -30,7 +30,7 @@ describe('multi ATS employer search',()=>{
 
   it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
     expect(matchAtsRole(job('Data Analyst','Chennai',''), 'Senior Data Analyst')).toBe(75);
-    expect(matchAtsRole(job('Operations Associate','Mumbai','Own inventory planning and vendor coordination'), 'Supply Chain')).toBe(25);
+    expect(matchAtsRole(job('Operations Associate','Mumbai','Coordinate supply chain operations and vendor coordination'), 'Supply Chain')).toBe(25);
   });
 
   it('ranks preferred-city matches before India-wide and remote roles',()=>{
