@@ -1,6 +1,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { JobPosting, MasterResume } from '../types';
 import { isIndiaLocation } from './citySuggestions';
+import { calculateHonestMatch } from './jobSearchService';
 
 export type AtsWave = 'wave1' | 'wave2';
 export interface MultiAtsProgress {
@@ -42,7 +43,22 @@ export const MULTI_ATS_BOARD_COUNT = WAVE1.length + WORKDAY.length + 1;
 const CACHE_MS = 10 * 60 * 1000;
 const cache = new Map<string,{at:number,result:MultiAtsSearchResult}>();
 const IGNORE = new Set(['senior','junior','sr','jr','lead','associate','manager','and','of','for','in','the','a','an','to','with','or','ii','iii','iv']);
-const tokens = (value:string):string[] => value.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').split(/\s+/).filter(x=>x.length>1&&!IGNORE.has(x));
+const GENERIC_ROLE_NOUNS = new Set(['analyst','engineer','developer','manager','specialist','associate','consultant','officer','lead','coordinator','executive','intern','director','architect','nurse','accountant','teacher','representative']);
+const tokens = (value:string):string[] => value.toLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ').split(/\\s+/).filter(x=>x.length>1&&!IGNORE.has(x));
+const OCCUPATION_ALIASES: Record<string,string[]> = {fraud:['fraud detection','fraud investigation','financial crime','transaction monitoring'],finance:['financial','accounting','accounts','treasury'],account:['accounting','accounts payable','accounts receivable'],data:['analytics','business intelligence','reporting'],hr:['human resources','people operations','talent acquisition'],human:['hr','people operations','talent acquisition'],sales:['business development','revenue','account executive'],marketing:['digital marketing','brand','growth'],nursing:['nurse','clinical care','patient care'],teacher:['teaching','educator','instruction'],logistics:['supply chain','warehouse','transportation'],compliance:['regulatory','governance','risk controls']};
+export function expandOccupationSearchTermsLocally(query:string):string[]{
+  const qualifiers=tokens(query).filter(token=>!GENERIC_ROLE_NOUNS.has(token));
+  const expanded=new Set<string>();
+  for(const token of qualifiers){expanded.add(token);for(const alias of OCCUPATION_ALIASES[token]||[])expanded.add(alias);}
+  return [...expanded];
+}
+function matchesRequiredOccupationQualifier(job:Pick<JobPosting,'title'|'jobDescriptionRaw'>,query:string):boolean{
+  const required=expandOccupationSearchTermsLocally(query);
+  if(!required.length)return false;
+  const words=new Set(tokens(job.title+' '+(job.jobDescriptionRaw||'')));
+  const normalized=' '+(job.title+' '+(job.jobDescriptionRaw||'')).toLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ')+' ';
+  return required.some(term=>term.includes(' ')?normalized.includes(' '+term+' '):words.has(term));
+}
 export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, query:string): number {
   const terms=tokens(query);
   if(!terms.length)return 0;
@@ -57,6 +73,8 @@ export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, 
 export function rankAtsJobs(jobs:JobPosting[], query:string, city:string):JobPosting[] {
   const preferred=tokens(city)[0]||'';
   return [...jobs].sort((a,b)=>{
+    const scoreA=a.fitScore??-1,scoreB=b.fitScore??-1;
+    if(scoreA!==scoreB)return scoreB-scoreA;
     const ac=preferred && tokens(a.location).includes(preferred)?1:0;
     const bc=preferred && tokens(b.location).includes(preferred)?1:0;
     if(ac!==bc)return bc-ac;
@@ -111,13 +129,19 @@ export function cleanQualificationPillList(values:string[]):string[]{
   ).values()].slice(0,16);
 }
 export function extractQualificationPills(description:string):string[]{
-  const section=description.match(/(?:qualifications|requirements|skills|what you bring|what you(?:'|’)ll need|what we(?:'|’)re looking for)([\s\S]{0,2400})/i)?.[1]||description;
+  const start=description.search(/(?:qualifications|requirements|skills|what you bring|what you(?:'|’)ll need|what we(?:'|’)re looking for)/i);
+  const source=start>=0?description.slice(start):description;
+  const section=source.split(/(?:benefits\\s*&\\s*perks|benefits|perks|what we offer|about us|equal opportunity|compensation)/i)[0].slice(0,2400);
   const candidates=section
     .replace(/<[^>]*>/g,' ')
     .split(/\n|•|[;|]+|,(?=\s*[A-Z0-9])/)
     .map(value=>value.replace(/^[\s*•\-–—]+/,'').replace(/^(?:required|preferred|must have|nice to have)\s*:\s*/i,'').trim().replace(/[.!]+$/,''))
     .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6&&!/:$/.test(value))
     .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase()))
+    .filter(value=>!/^(?:required skills|desirable skills|technical skills|preferred skills|benefits|benefits & perks|perks|what we offer|about us|equal opportunity|compensation)$/i.test(value))
+    .filter(value=>!/^(?:meal allowance|holidays?|paid time off|life insurance|health coverage|mental health benefits)$/i.test(value))
+    .filter(value=>(value.match(/\\(/g)||[]).length===(value.match(/\\)/g)||[]).length)
+    .filter(value=>!/^[a-z]/.test(value))
     .filter(value=>!/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must be|ability to)\b/i.test(value))
     .filter(value=>!/\b(?:we are|you will|you must|the successful candidate|equal opportunity)\b/i.test(value));
   return cleanQualificationPillList(candidates);
@@ -142,11 +166,11 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
     case 'workday': {
       const host='https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com';
       const base=host+'/wday/cxs/'+board.tenant+'/'+board.site;
-      data=await request(base+'/jobs','POST',{appliedFacets:{},limit:20,offset:0,searchText:query});
+      data=await request(base+'/jobs','POST',{appliedFacets:{},limit:20,offset:0,searchText:query+' India'});
       return (data.jobPostings||[]).map((raw:any)=>mapJob({...raw,url:host+'/'+board.site+basePath(raw.externalPath),location:raw.locationsText||raw.location,description:raw.jobDescription||raw.bulletFields?.join(' ')},board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
     }
     case 'oracle': {
-      const url='https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,flexFieldsFacet.values&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS%3BWORK_LOCATIONS%3BTITLES%3BCATEGORIES%3BORGANIZATIONS%3BPOSTING_DATES%3BFLEX_FIELDS,limit=25,keyword='+encodeURIComponent(query)+',locationId=300000000289360';
+      const url='https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,flexFieldsFacet.values&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS%3BWORK_LOCATIONS%3BTITLES%3BCATEGORIES%3BORGANIZATIONS%3BPOSTING_DATES%3BFLEX_FIELDS,limit=25,keyword='+encodeURIComponent(query);
       data=await request(url);
       return (data.items||data.requisitionList||[]).map((x:any)=>mapJob({...x,id:x.RequisitionId||x.Id||x.id||x.RequisitionNumber||x.jobId,title:x.Title||x.RequisitionTitle,company:'JPMorgan Chase',location:x.PrimaryLocation||x.LocationName,description:x.ExternalDescriptionText||x.ExternalDescription,url:x.ExternalUrl||x.ExternalApplyUrl||x.RequisitionUrl},board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
     }
@@ -184,7 +208,7 @@ export async function hydrateMultiAtsJobDescription(job:JobPosting):Promise<JobP
     if(!board?.tenant||!board.site||!board.wd)return job;
     const parsed=new URL(job.url);
     const prefix='/'+board.site;
-    const externalPath=parsed.pathname.startsWith(prefix)?parsed.pathname.slice(prefix.length)||'/':parsed.pathname;
+    const externalPath=parsed.pathname.toLowerCase().startsWith(prefix.toLowerCase())?parsed.pathname.slice(prefix.length)||'/':parsed.pathname;
     const host='https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com';
     const detail=await request(host+'/wday/cxs/'+board.tenant+'/'+board.site+externalPath);
     const info=detail.jobPostingInfo||detail;
@@ -228,19 +252,17 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
         const board=WORKDAY.find(item=>job.source==='workday · '+item.company);
         if(!board?.tenant||!board.site)return;
         try{
-          const parsed=new URL(job.url),externalPath=parsed.pathname.replace('/'+board.site,'')||'/';
+          const parsed=new URL(job.url),prefix='/'+board.site,externalPath=parsed.pathname.toLowerCase().startsWith(prefix.toLowerCase())?parsed.pathname.slice(prefix.length)||'/':parsed.pathname;
           const detail=await request('https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com/wday/cxs/'+board.tenant+'/'+board.site+externalPath);
           const description=text(detail.jobPostingInfo?.jobDescription||detail.jobDescription||detail.description);
           if(description){const index=collected.findIndex(item=>item.id===job.id);if(index>=0)collected[index]={...collected[index],jobDescriptionRaw:htmlToPlainText(description)};}
         }catch{/* Keep the available Workday summary when detail endpoints reject the request. */}
       }));
     }
-    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw));
+    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query));
     const scored=unique.map(job=>{
-      const roleScore=matchAtsRole(job,query),hasFullDescription=job.jobDescriptionRaw.trim().length>=180;
-      const resumeText=(resume?.rawText||'').toLowerCase();
-      const skillOverlap=job.skillsRequired.filter(skill=>resumeText.includes(skill.toLowerCase())).length/Math.max(1,job.skillsRequired.length);
-      return {...job,fitScore:resume&&hasFullDescription?Math.min(100,Math.round(roleScore*0.6+skillOverlap*40)):null,fitStatusText:!resume?'Add a resume to calculate ATS match':hasFullDescription?'On-device ATS match':'Full job description needed for ATS match'};
+      const match=calculateHonestMatch(job,resume);
+      return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
     });
     const ranked=rankAtsJobs(scored,query,city);
     onProgress?.({wave,completedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:ranked,sources:[...sources]});
