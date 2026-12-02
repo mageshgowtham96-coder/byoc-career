@@ -52,6 +52,16 @@ const MULTI_ATS_DICTIONARY: Record<IndianLanguage, Record<string, string>> = {
  bn: {'Search Jobs':'চাকরি খুঁজুন','Loading employer boards…':'কোম্পানির চাকরির বোর্ড লোড হচ্ছে…','Previous':'আগের','Next':'পরের','Page':'পৃষ্ঠা','of':'এর','Loaded':'লোড হয়েছে','employer boards':'কোম্পানির চাকরির বোর্ড','Found':'পাওয়া গেছে','live roles':'সক্রিয় চাকরি','Preferred-city matches first; India-wide and Remote opportunities are included below.':'পছন্দের শহরের চাকরি আগে; ভারতজুড়ে ও রিমোট চাকরি নিচে।','Enter a job title before searching.':'খোঁজার আগে চাকরির পদ লিখুন।','Employer-board search unavailable.':'কোম্পানির চাকরি বোর্ড অনুসন্ধান অনুপলব্ধ।','Paste Job Description Text':'চাকরির বিবরণ পেস্ট করুন','Automatic reading failed. Paste the full job description below.':'স্বয়ংক্রিয়ভাবে পড়া যায়নি। সম্পূর্ণ চাকরির বিবরণ নিচে পেস্ট করুন।','Job imported successfully. Full description is available for on-device matching.':'চাকরি সফলভাবে আমদানি হয়েছে। ডিভাইসেই মিল যাচাইয়ের জন্য সম্পূর্ণ বিবরণ আছে।','Job already imported. Reused the locally cached description.':'চাকরিটি আগেই আমদানি হয়েছে। স্থানীয়ভাবে সংরক্ষিত বিবরণ আবার ব্যবহার হয়েছে।'},
  mr: {'Search Jobs':'नोकऱ्या शोधा','Loading employer boards…':'कंपनी जॉब बोर्ड लोड होत आहेत…','Previous':'मागील','Next':'पुढील','Page':'पृष्ठ','of':'पैकी','Loaded':'लोड झाले','employer boards':'कंपनी जॉब बोर्ड','Found':'आढळल्या','live roles':'सक्रिय नोकऱ्या','Preferred-city matches first; India-wide and Remote opportunities are included below.':'प्राधान्याच्या शहरातील नोकऱ्या प्रथम; भारतभरातील आणि रिमोट नोकऱ्या खाली.','Enter a job title before searching.':'शोधण्यापूर्वी नोकरीचे पद लिहा.','Employer-board search unavailable.':'कंपनी जॉब बोर्ड शोध उपलब्ध नाही.','Paste Job Description Text':'नोकरीचे वर्णन पेस्ट करा','Automatic reading failed. Paste the full job description below.':'स्वयंचलित वाचन अयशस्वी. संपूर्ण नोकरीचे वर्णन खाली पेस्ट करा.','Job imported successfully. Full description is available for on-device matching.':'नोकरी यशस्वीपणे आयात झाली. डिव्हाइसवर जुळणीसाठी संपूर्ण वर्णन उपलब्ध आहे.','Job already imported. Reused the locally cached description.':'नोकरी आधीच आयात झाली आहे. स्थानिकरीत्या जतन केलेले वर्णन पुन्हा वापरले.'}
 };
+const MULTI_ATS_ACTION_DICTIONARY: Record<IndianLanguage, Record<string, string>> = {
+ en: {'Save to Tracker':'Save to Tracker','Apply on Company Site':'Apply on Company Site','ATS Match %':'ATS Match %'},
+ ta: {'Save to Tracker':'கண்காணிப்பில் சேமிக்கவும்','Apply on Company Site':'நிறுவன இணையதளத்தில் விண்ணப்பிக்கவும்','ATS Match %':'ATS பொருத்தம் %'},
+ hi: {'Save to Tracker':'ट्रैकर में सहेजें','Apply on Company Site':'कंपनी की साइट पर आवेदन करें','ATS Match %':'ATS मिलान %'},
+ te: {'Save to Tracker':'ట్రాకర్‌లో సేవ్ చేయండి','Apply on Company Site':'కంపెనీ వెబ్‌సైట్‌లో దరఖాస్తు చేయండి','ATS Match %':'ATS సరిపోలిక %'},
+ kn: {'Save to Tracker':'ಟ್ರ್ಯಾಕರ್‌ನಲ್ಲಿ ಉಳಿಸಿ','Apply on Company Site':'ಕಂಪನಿಯ ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ','ATS Match %':'ATS ಹೊಂದಾಣಿಕೆ %'},
+ ml: {'Save to Tracker':'ട്രാക്കറിൽ സേവ് ചെയ്യുക','Apply on Company Site':'കമ്പനി വെബ്‌സൈറ്റിൽ അപേക്ഷിക്കുക','ATS Match %':'ATS പൊരുത്തം %'},
+ bn: {'Save to Tracker':'ট্র্যাকারに সংরক্ষণ করুন','Apply on Company Site':'কোম্পানির সাইটে আবেদন করুন','ATS Match %':'ATS মিল %'},
+ mr: {'Save to Tracker':'ट्रॅकरमध्ये जतन करा','Apply on Company Site':'कंपनीच्या साइटवर अर्ज करा','ATS Match %':'ATS जुळणी %'}
+};
 type LanguageContextValue = { language: IndianLanguage; setLanguage: (language: IndianLanguage) => void; t: (label: string) => string };
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 export const IndianLanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -59,7 +69,7 @@ export const IndianLanguageProvider: React.FC<{ children: React.ReactNode }> = (
   try { const stored = localStorage.getItem(STORAGE_KEY); return INDIAN_LANGUAGES.some(x=>x.code===stored) ? stored as IndianLanguage : 'en'; } catch { return 'en'; }
  });
  const setLanguage = (next: IndianLanguage) => { setLanguageState(next); try { localStorage.setItem(STORAGE_KEY,next); } catch { /* storage unavailable */ } };
- const value = useMemo(() => ({ language, setLanguage, t: (label: string) => DICTIONARY[language][label] || MULTI_ATS_DICTIONARY[language][label] || EXTRA_DICTIONARY[language][label] || INTAKE_DICTIONARY[language][label] || label }), [language]);
+ const value = useMemo(() => ({ language, setLanguage, t: (label: string) => DICTIONARY[language][label] || MULTI_ATS_DICTIONARY[language][label] || MULTI_ATS_ACTION_DICTIONARY[language][label] || EXTRA_DICTIONARY[language][label] || INTAKE_DICTIONARY[language][label] || label }), [language]);
  return React.createElement(LanguageContext.Provider, { value }, children);
 };
 export const useIndianLanguage = (): LanguageContextValue => {
