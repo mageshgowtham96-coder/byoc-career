@@ -93,6 +93,23 @@ async function request(url:string,method:'GET'|'POST'='GET',data?:unknown):Promi
   })(),8000);
 }
 function text(value:unknown):string{return typeof value==='string'?value:'';}
+const GENERIC_QUALIFICATION_PILLS = new Set([
+  'experience','years of experience','years','skills','qualifications','requirements',
+  'responsibilities','job description','job summary','about us','about the role',
+  'equal opportunity employer','team player','communication skills','problem solving',
+  'strong communication','excellent communication','good communication'
+]);
+export function extractQualificationPills(description:string):string[]{
+  const section=description.match(/(?:qualifications|requirements|skills|what you bring|what you(?:'|’)ll need|what we(?:'|’)re looking for)([\s\S]{0,2400})/i)?.[1]||description;
+  const candidates=section
+    .replace(/<[^>]*>/g,' ')
+    .split(/\n|•|[;|]+|,(?=\s*[A-Z0-9])/)
+    .map(value=>value.replace(/^[\s*•\-–—]+/,'').replace(/^(?:required|preferred|must have|nice to have)\s*:\s*/i,'').trim().replace(/[.!]+$/,''))
+    .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6)
+    .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase()))
+    .filter(value=>!/\b(?:we are|you will|you must|the successful candidate|equal opportunity)\b/i.test(value));
+  return [...new Map(candidates.map(value=>[value.toLowerCase(),value])).values()].slice(0,16);
+}
 function mapJob(raw:any,board:Board):JobPosting|null{
   const title=text(raw?.title||raw?.text||raw?.name||raw?.jobTitle);
   const url=text(raw?.absolute_url||raw?.hostedUrl||raw?.applyUrl||raw?.url||raw?.externalPath);
@@ -100,7 +117,7 @@ function mapJob(raw:any,board:Board):JobPosting|null{
   const location=text(raw?.location?.name||raw?.categories?.location||raw?.location||raw?.locations?.[0]?.name||raw?.primaryLocation||'India / Remote');
   const description=htmlToPlainText(text(raw?.content||raw?.description||raw?.descriptionHtml||raw?.jobDescription||raw?.jobPostingDescription||raw?.externalDescription||''));
   const workplaceType=/remote/i.test(location+' '+description)?'Remote':/hybrid/i.test(location+' '+description)?'Hybrid':/on.?site|office/i.test(location+' '+description)?'On-site':'Unspecified';
-  const skills=[...new Set(tokens(description).filter(t=>t.length>2))].slice(0,40);
+  const skills=extractQualificationPills(description);
   return {id:'ats-'+board.ats+'-'+board.slug+'-'+text(raw?.id||raw?.jobId||title).replace(/[^a-z0-9-]/gi,'-'),title,company:text(raw?.company?.name||raw?.companyName||board.company),location,workplaceType,salary:text(raw?.compensation?.summary||raw?.salary||'Undisclosed'),postedDate:text(raw?.updatedAt||raw?.createdAt||raw?.postedOn||'Current listing'),jobDescriptionRaw:description,url,source:board.ats+' · '+board.company,skillsRequired:skills,fitScore:null,matchedKeywords:[],missingKeywords:[],experienceLevel:'Unspecified'};
 }
 async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
