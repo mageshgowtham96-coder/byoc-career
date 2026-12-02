@@ -90,6 +90,20 @@ describe('multi ATS employer search',()=>{
     expect(ranked.map(item=>item.location)).toEqual(['Chennai, Tamil Nadu','Bengaluru, Karnataka','Remote']);
   });
 
+  it('ranks full-profile fit before preferred-city and role-title tie-breakers',()=>{
+    const ranked=rankAtsJobs([
+      {...job('Fraud Analyst','Chennai','fraud'),fitScore:62},
+      {...job('Fraud Analyst','Remote','fraud'),fitScore:91}
+    ],'Fraud Analyst','Chennai');
+    expect(ranked[0].location).toBe('Remote');
+
+    const tied=rankAtsJobs([
+      {...job('Business Analyst','Chennai','reporting'),fitScore:80},
+      {...job('Fraud Analyst','Chennai','fraud investigation'),fitScore:80}
+    ],'Fraud Analyst','Chennai');
+    expect(tied[0].title).toBe('Fraud Analyst');
+  });
+
   it('paginates at ten jobs per page',()=>{
     const items=Array.from({length:25},(_,index)=>index);
     expect(paginateAtsJobs(items,1,10)).toMatchObject({page:1,totalPages:3,total:25,jobs:items.slice(0,10)});
