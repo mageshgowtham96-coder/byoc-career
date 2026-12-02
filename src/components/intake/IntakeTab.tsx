@@ -412,7 +412,7 @@ export const IntakeTab: React.FC = () => {
         <div className="rounded-2xl border-2 border-amber-500 bg-[#0B0F24]/80 p-5 sm:p-6 shadow-2xl relative overflow-hidden animate-in fade-in slide-in-from-top-4">
           <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase tracking-wider mb-2">
             <ClipboardCheck className="w-4 h-4 text-amber-400" />
-            <span>Mandatory Review Gate — Confirm Before Saving</span>
+            <span>Review Your Extracted Resume</span>
           </div>
 
           <h3 className="text-lg font-bold text-white">
@@ -689,7 +689,7 @@ export const IntakeTab: React.FC = () => {
                     {processingFileName}
                   </p>
                   <p className="text-[11px] text-slate-400 font-mono">
-                    Reconstructing coordinates, milestones & skill vectors
+                    Reading your experience, skills, and contact details...
                   </p>
                 </div>
               </div>
@@ -815,7 +815,7 @@ export const IntakeTab: React.FC = () => {
                 onClick={() => setActiveTab('sourcing')}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition shadow-sm cursor-pointer"
               >
-                <span>Proceed to Sourcing</span>
+                <span>Find Jobs</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
