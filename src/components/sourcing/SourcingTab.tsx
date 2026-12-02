@@ -711,7 +711,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                           <circle cx="29" cy="29" r="23" fill="none" stroke="rgba(203,213,225,.15)" strokeWidth="5"/>
                           <circle cx="29" cy="29" r="23" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference*(1-score/100)}/>
                         </svg>
-                        <span className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums" style={{color}}>{score}%</span>
+                        <span title={t('ATS Match %')} aria-label={t('ATS Match %')} className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums" style={{color}}>{score}%</span>
                       </div>;
                     })() : <div className="text-right text-xs text-amber-300 max-w-28">{job.fitStatusText || 'Score not available yet'}</div>}
                   </div>
@@ -820,6 +820,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                     </button>
                   ))}
 
+                  <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const saved=applyForJob(job.id,'Saved from employer search.');if(saved)updateApplicationStatus(saved.id,'Saved');}} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition disabled:opacity-40">{t('Save to Tracker')}</button>
                   <button
                     onClick={() =>
                     {
@@ -844,7 +845,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>{t('Open Listing')}</span>
+                          <span>{t('Apply on Company Site')}</span>
                         </a>
                       );
                     }
