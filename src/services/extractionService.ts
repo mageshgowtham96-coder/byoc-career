@@ -624,15 +624,18 @@ export function parseRawResumeToStructured(
 
   const labelledEvidence = lines.filter(line => /^[•*\-]?\s*[^:：]{2,40}[:：]\s*\S/.test(line) &&
     !/^(?:[•*\-]\s*)?(email|phone|mobile|address|location|linkedin|github|website)\s*[:：]/i.test(line));
-  const evidencePhrases = labelledEvidence.flatMap(line => {
+  const labelledSkillNames: string[] = [];
+  const labelledDescriptions: string[] = [];
+  for (const line of labelledEvidence) {
     const match = line.match(/^[•*\-]?\s*([^:：]{2,40})[:：]\s*(.*)$/);
-    if (!match) return [];
+    if (!match) continue;
     const label = match[1].trim();
     const description = match[2].trim();
     const genericLabel = /^(summary|profile|objective|work experience|experience|employment|responsibilities|achievements|projects|certifications?|education|skills?|technical skills|soft skills|tools?|languages?|interests?)$/i.test(label);
-    return [...(genericLabel ? [] : [label]), ...(description ? [description] : [])];
-  });
-  for (const phrase of normalizeExplicitSkillLines(evidencePhrases)) {
+    if (!genericLabel) labelledSkillNames.push(label);
+    if (description) labelledDescriptions.push(description);
+  }
+  for (const phrase of [...normalizeExplicitSkillLines(labelledSkillNames), ...normalizeExplicitSkillLines(labelledDescriptions)]) {
     if (!technicalSkills.some(skill => skill.toLowerCase() === phrase.toLowerCase())) technicalSkills.push(phrase);
   }
 
