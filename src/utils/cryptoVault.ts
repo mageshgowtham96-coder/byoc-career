@@ -275,7 +275,7 @@ export async function deriveVaultKey(
   const enc = new TextEncoder();
   const keyMaterial = await webCrypto.subtle.importKey(
     'raw',
-    enc.encode(passphrase),
+    enc.encode(passphrase.trim()),
     'PBKDF2',
     false,
     ['deriveKey']
