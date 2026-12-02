@@ -123,6 +123,19 @@ describe('local job search', () => {
     expect(result.statusText).toContain('Full-profile Match');
   });
 
+  it('matches atomic tokens from compound skills without changing their displayed phrase', () => {
+    const resume = {
+      ...makeResume(),
+      skills: { technical: ['React/TypeScript (Next.js)'], soft: [], tools: [], domains: [] }
+    };
+    const result = calculateHonestMatch(makeJob({
+      skillsRequired: ['React', 'TypeScript', 'Next.js'],
+      jobDescriptionRaw: 'Build React and TypeScript applications with Next.js.'
+    }), resume);
+    expect(result.matchedKeywords).toEqual(expect.arrayContaining(['React', 'TypeScript', 'Next.js']));
+    expect(resume.skills.technical).toEqual(['React/TypeScript (Next.js)']);
+  });
+
   it('deduplicates by normalized company and title while preserving the first record', () => {
     const first = makeJob();
     const duplicate = makeJob({ id: 'duplicate', title: ' FRONTEND ENGINEER ', company: ' example co ' });
