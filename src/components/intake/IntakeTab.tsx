@@ -176,47 +176,30 @@ export const IntakeTab: React.FC = () => {
   const handleManualPasteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (manualPasteText.trim().length < 30) {
-      addToast({
-        type: 'warning',
-        message: 'Please paste a complete resume with at least 30 characters.'
-      });
+      addToast({ type: 'warning', message: 'Please paste a complete resume with at least 30 characters.' });
       return;
     }
-
     setIsProcessing(true);
     setProcessingFileName('Manual_Text_Paste.txt');
-
     try {
-          try {
-            const words = manualPasteText.trim().split(/\s+/).filter(Boolean);
-            const wordCount = words.length;
-            const pages = Math.max(1, Math.ceil(wordCount / 450));
-    
-            const parsed = parseRawResumeToStructured(
-              manualPasteText,
-              'Manual_Text_Paste.txt',
-              wordCount,
-              pages,
-              manualPasteText.length
-            );
-    
-            const profileWithAccount = applyResumeAccountFallback(parsed, user?.name, user?.email);
-            setStagedParsedResume(profileWithAccount);
-            setLocalStagedProfile(profileWithAccount);
-            setShowReplaceMasterConfirm(false);
-            setAiStructuringError(null);
-            setEditableStagedSummary(profileWithAccount.summary);
-            setEditableHeadline(profileWithAccount.headline);
-            setEditableName(profileWithAccount.contactInfo.name || '');
-            setEditableEmail(profileWithAccount.contactInfo.email || '');
-            setScannedFallbackActive(false);
-            setManualPasteText('');
-    
-            addToast({
-              type: 'info',
-              title: 'Manual Text Parsed',
-              message: `Parsed ${wordCount} words. Please review in the Confirmation slab below.`
-            });
+      const words = manualPasteText.trim().split(/\s+/).filter(Boolean);
+      const wordCount = words.length;
+      const pages = Math.max(1, Math.ceil(wordCount / 450));
+      const parsed = parseRawResumeToStructured(manualPasteText, 'Manual_Text_Paste.txt', wordCount, pages, manualPasteText.length);
+      const profileWithAccount = applyResumeAccountFallback(parsed, user?.name, user?.email);
+      setStagedParsedResume(profileWithAccount);
+      setLocalStagedProfile(profileWithAccount);
+      setShowReplaceMasterConfirm(false);
+      setAiStructuringError(null);
+      setEditableStagedSummary(profileWithAccount.summary);
+      setEditableHeadline(profileWithAccount.headline);
+      setEditableName(profileWithAccount.contactInfo.name || '');
+      setEditableEmail(profileWithAccount.contactInfo.email || '');
+      setScannedFallbackActive(false);
+      setManualPasteText('');
+      addToast({ type: 'info', title: 'Manual Text Parsed', message: 'Parsed ' + wordCount + ' words. Please review in the Confirmation slab below.' });
+    } catch (error) {
+      addToast({ type: 'error', title: 'Parsing Error', message: error instanceof Error ? error.message : 'Could not parse pasted resume text.' });
     } finally {
       setIsProcessing(false);
     }
