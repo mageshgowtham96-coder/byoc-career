@@ -33,14 +33,12 @@ export async function dispatchExportFile(blob: Blob, filename: string, mimeType:
       const saved = await Filesystem.writeFile({
         path: filename,
         data: await blobToBase64(blob),
-        directory: Directory.Documents,
-        recursive: true
+        directory: Directory.Cache
       });
       await Share.share({
         title: filename,
-        text: `BYOC career document: ${filename}`,
         url: saved.uri,
-        dialogTitle: 'Share your resume'
+        dialogTitle: 'Save or Share Document'
       });
       return true;
     } catch (error) {
