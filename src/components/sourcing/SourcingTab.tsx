@@ -205,7 +205,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
     const scored=jobs.map(job=>{
       const match=calculateHonestMatch(job,masterResume);
       const roleScore=matchAtsRole(job,searchQuery);
-      return {...job,fitScore:job.fitScore??match.score,fitStatusText:job.fitStatusText||(match.score===null?match.statusText:'On-device ATS match'),matchedKeywords:job.matchedKeywords?.length?job.matchedKeywords:match.matchedKeywords,missingKeywords:job.missingKeywords?.length?job.missingKeywords:match.missingKeywords,_roleScore:roleScore};
+      const isAtsJob=/^(greenhouse|lever|smartrecruiters|ashby|workday|oracle)/i.test(job.source);
+      return {...job,fitScore:isAtsJob?job.fitScore:job.fitScore??match.score,fitStatusText:job.fitStatusText||(match.score===null?match.statusText:'On-device ATS match'),matchedKeywords:job.matchedKeywords?.length?job.matchedKeywords:match.matchedKeywords,missingKeywords:job.missingKeywords?.length?job.missingKeywords:match.missingKeywords,_roleScore:roleScore};
     }).filter(job=>{
       if(!roleTokens.length)return true;
       const haystack=(job.title+' '+job.jobDescriptionRaw).toLowerCase();
