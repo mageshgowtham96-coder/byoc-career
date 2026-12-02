@@ -16,7 +16,7 @@ export const HeaderBar: React.FC = () => {
    </button>
    <div className="flex items-center gap-1.5">
     <LanguageSwitcher />
-    <button type="button" onClick={()=>setActiveTab('settings')} aria-label={t('Settings')} title={t('Settings')} className="min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-amber-500/20 bg-white/[.03] text-slate-300 hover:text-amber-300"><Settings className="w-4 h-4"/></button>
+    <button type="button" onClick={()=>setActiveTab('settings')} aria-label="Open quick settings" title={t('Settings')} className="min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-amber-500/20 bg-white/[.03] text-slate-300 hover:text-amber-300"><Settings className="w-4 h-4"/></button>
     <button type="button" onClick={()=>signOut()} aria-label={t('Log Out')} title={t('Log Out')} className="min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-amber-500/20 bg-white/[.03] text-slate-300 hover:text-amber-300"><LogOut className="w-4 h-4"/></button>
    </div>
   </div>
