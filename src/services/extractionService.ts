@@ -493,8 +493,10 @@ export function parseRawResumeToStructured(
   const phoneMatch = phoneSource.match(/(?:\+?\s?91[-.\s]?)?(?:0[-.\s]?)?[6-9]\d{4}[-.\s]?\d{5}|(?:\+?\d{1,3}[-.\s]?)?\(?\d{2,5}\)?[-.\s]?\d{3,5}[-.\s]?\d{4,6}/);
   const linkedinMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
   const githubMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_-]+/i);
-  const portfolioSource = rawText.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ');
-  const portfolioMatch = portfolioSource.match(/(?:https?:\/\/|www\.)?[a-zA-Z0-9-]+\.(?:dev|me|io|com|in|org|net)(?:\/[a-zA-Z0-9._~:/?#-]*)?/i);
+  const portfolioSource = rawText
+    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ')
+    .replace(/(?:https?:\/\/)?(?:www\.)?(?:linkedin|github)\.com\/\S+/gi, ' ');
+  const portfolioMatch = portfolioSource.match(/(?:https?:\/\/|www\.)?(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:\/[a-zA-Z0-9._~:/?#-]*)?/i);
 
   // Name extraction: inspect top lines for a standalone personal name
   let detectedName = '';
