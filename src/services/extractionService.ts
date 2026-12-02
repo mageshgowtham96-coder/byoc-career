@@ -771,6 +771,15 @@ export function parseRawResumeToStructured(
     }
   }
 
+  const crossSectionEvidence = [
+    ...experiences.flatMap(experience => experience.bullets || []),
+    ...projects.flatMap(project => [project.title, project.description, ...(project.technologies || [])]),
+    ...certifications.map(certification => certification.name)
+  ].filter(Boolean);
+  for (const phrase of normalizeExplicitSkillLines(crossSectionEvidence)) {
+    if (!technicalSkills.some(skill => skill.toLowerCase() === phrase.toLowerCase())) technicalSkills.push(phrase);
+  }
+
   return {
     rawText,
     contactInfo: {
