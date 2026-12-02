@@ -148,7 +148,7 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
     case 'oracle': {
       const url='https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,flexFieldsFacet.values&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS%3BWORK_LOCATIONS%3BTITLES%3BCATEGORIES%3BORGANIZATIONS%3BPOSTING_DATES%3BFLEX_FIELDS,limit=25,keyword='+encodeURIComponent(query)+',locationId=300000000289360';
       data=await request(url);
-      return (data.items||data.requisitionList||[]).map((x:any)=>mapJob({...x,title:x.Title||x.RequisitionTitle,company:'JPMorgan Chase',location:x.PrimaryLocation||x.LocationName,description:x.ExternalDescriptionText||x.ExternalDescription,url:x.ExternalUrl||x.ExternalApplyUrl||x.RequisitionUrl},board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
+      return (data.items||data.requisitionList||[]).map((x:any)=>mapJob({...x,id:x.RequisitionId||x.Id||x.id||x.RequisitionNumber||x.jobId,title:x.Title||x.RequisitionTitle,company:'JPMorgan Chase',location:x.PrimaryLocation||x.LocationName,description:x.ExternalDescriptionText||x.ExternalDescription,url:x.ExternalUrl||x.ExternalApplyUrl||x.RequisitionUrl},board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
     }
   }
 }
@@ -198,10 +198,7 @@ export async function hydrateMultiAtsJobDescription(job:JobPosting):Promise<JobP
       if(!board?.slug||!postingId)return job;
       const detail=await request('https://api.smartrecruiters.com/v1/companies/'+board.slug+'/postings/'+encodeURIComponent(postingId));
       const sections=detail.jobAd?.sections||{};
-      const description=htmlToPlainText([
-        text(sections.jobDescription?.text),
-        text(sections.qualifications?.text)
-      ].filter(Boolean).join('\n\n'));
+      const description=htmlToPlainText([text(sections.jobDescription?.text),text(sections.qualifications?.text)].filter(Boolean).join('\n\n'));
       return description.length>(job.jobDescriptionRaw||'').length?{...job,jobDescriptionRaw:description,extractionSource:'hydrated-json'}:job;
     }catch{return job;}
   }
