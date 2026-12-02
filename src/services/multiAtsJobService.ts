@@ -101,7 +101,7 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
   switch(board.ats){
     case 'greenhouse': data=await request('https://boards-api.greenhouse.io/v1/boards/'+board.slug+'/jobs?content=true'); return (data.jobs||[]).map((x:any)=>mapJob(x,board)).filter(Boolean);
     case 'lever': data=await request('https://api.lever.co/v0/postings/'+board.slug+'?mode=json'); return (Array.isArray(data)?data:[]).map((x:any)=>mapJob(x,board)).filter(Boolean);
-    case 'smartrecruiters': data=await request('https://api.smartrecruiters.com/v1/companies/'+board.slug+'/postings?limit=100'); return (data.content||[]).map((x:any)=>mapJob(x,board)).filter(Boolean);
+    case 'smartrecruiters': data=await request('https://api.smartrecruiters.com/v1/companies/'+board.slug+'/postings?limit=100'); return (data.content||[]).map((x:any)=>mapJob({...x,title:x.name||x.title,url:x.ref?.startsWith('http')?x.ref:'https://jobs.smartrecruiters.com/'+board.slug+'/'+x.id,location:x.location?.fullLocation||x.location?.city||x.location},board)).filter(Boolean);
     case 'ashby': data=await request('https://api.ashbyhq.com/posting-api/job-board/'+board.slug+'?includeCompensation=true'); return (data.jobs||[]).map((x:any)=>mapJob(x,board)).filter(Boolean);
     case 'workday': {
       const host='https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com';
