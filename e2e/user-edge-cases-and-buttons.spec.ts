@@ -97,10 +97,11 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       window.dispatchEvent(new CustomEvent('byoc-shared-text', { detail: { text } }));
     }, sharedDescription);
 
-    await expect(page.getByRole('heading', { name: 'Add Custom Job Description' })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByPlaceholder('Enter job title')).toHaveValue('QA Analyst');
-    await expect(page.getByPlaceholder('Enter company name')).toHaveValue('Shared Opportunity Ltd');
-    await expect(page.getByPlaceholder('Or paste job description text')).toHaveValue(sharedDescription);
+    const addJobDialog = page.locator('[data-byoc-modal="true"]');
+    await expect(addJobDialog.getByRole('heading', { name: 'Add Custom Job Description' })).toBeVisible({ timeout: 10_000 });
+    await expect(addJobDialog.getByPlaceholder('Enter job title')).toHaveValue('QA Analyst');
+    await expect(addJobDialog.getByPlaceholder('Enter company name')).toHaveValue('Shared Opportunity Ltd');
+    await expect(addJobDialog.getByPlaceholder('Or paste job description text')).toHaveValue(sharedDescription);
   });
 
   test('external API-key links are safe; Settings link and language control work', async ({ page, diagnostics }) => {
