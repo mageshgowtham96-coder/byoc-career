@@ -40,6 +40,15 @@ describe('tailored resume structure guard', () => {
     expect(result.issues.join(' ')).toMatch(/expected one tailored match/);
   });
 
+  it('rejects new numeric claims in generated summary and cover letter text', () => {
+    const result = validateTailoredResumeStructure(resume, [
+      bullet('Prepared monthly reports for 12 teams.', 'Prepared monthly reports for 12 teams.'),
+      bullet('Automated spreadsheet checks.', 'Automated spreadsheet checks.')
+    ], ['Improved revenue by 40% through new reporting.']);
+    expect(result.valid).toBe(false);
+    expect(result.issues.join(' ')).toMatch(/numeric claim/);
+  });
+
   it('rejects invented numeric claims and generic clichés', () => {
     const result = validateTailoredResumeStructure(resume, [
       bullet('Prepared monthly reports for 12 teams.', 'Prepared monthly reports for 12 teams with 40% faster delivery.'),
