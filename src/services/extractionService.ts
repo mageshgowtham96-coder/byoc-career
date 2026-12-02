@@ -446,10 +446,10 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
     const nextItem = line.split(/[,;|•]/)[0]?.trim() || '';
     const previousIsOpenItem = /[,;|•]/.test(previous) &&
       previousItem.length > 0 &&
-      !/[,;|•.!?:]$/.test(previousItem);
+      !/[,;|•]\s*$/.test(previous);
     const nextLooksLikeContinuation =
       /^[a-z]/.test(nextItem) ||
-      /^\p{Lu}[\p{L}'’-]*$/u.test(nextItem);
+      (/[,;|•]/.test(line) && /^\p{Lu}[\p{L}'’-]*$/u.test(nextItem));
     const isSoftWrappedDelimitedItem =
       previousIsOpenItem &&
       nextLooksLikeContinuation &&
