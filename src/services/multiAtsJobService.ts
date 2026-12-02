@@ -99,6 +99,10 @@ const GENERIC_QUALIFICATION_PILLS = new Set([
   'equal opportunity employer','team player','communication skills','problem solving',
   'strong communication','excellent communication','good communication'
 ]);
+export function cleanQualificationPillList(values:string[]):string[]{
+  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including']);
+  return [...new Map(values.map(value=>value.trim().replace(/\\s+/g,' ')).filter(value=>value.length>=2&&value.length<=56&&value.split(/\\s+/).length<=6&&!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase())&&!genericWords.has(value.toLowerCase())).map(value=>[value.toLowerCase(),value])).values()].slice(0,16);
+}
 export function extractQualificationPills(description:string):string[]{
   const section=description.match(/(?:qualifications|requirements|skills|what you bring|what you(?:'|’)ll need|what we(?:'|’)re looking for)([\s\S]{0,2400})/i)?.[1]||description;
   const candidates=section
@@ -109,7 +113,7 @@ export function extractQualificationPills(description:string):string[]{
     .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase()))
     .filter(value=>!/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must be|ability to)\b/i.test(value))
     .filter(value=>!/\b(?:we are|you will|you must|the successful candidate|equal opportunity)\b/i.test(value));
-  return [...new Map(candidates.map(value=>[value.toLowerCase(),value])).values()].slice(0,16);
+  return cleanQualificationPillList(candidates);
 }
 function mapJob(raw:any,board:Board):JobPosting|null{
   const title=text(raw?.title||raw?.text||raw?.name||raw?.jobTitle);
