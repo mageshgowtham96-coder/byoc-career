@@ -44,7 +44,7 @@ const CACHE_MS = 10 * 60 * 1000;
 const cache = new Map<string,{at:number,result:MultiAtsSearchResult}>();
 const IGNORE = new Set(['senior','junior','sr','jr','lead','associate','manager','and','of','for','in','the','a','an','to','with','or','ii','iii','iv']);
 const GENERIC_ROLE_NOUNS = new Set(['analyst','engineer','developer','manager','specialist','associate','consultant','officer','lead','coordinator','executive','intern','director','architect','nurse','accountant','teacher','representative']);
-const tokens = (value:string):string[] => value.toLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ').split(/\\s+/).filter(x=>x.length>1&&!IGNORE.has(x));
+const tokens = (value:string):string[] => value.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').split(/\s+/).filter(x=>x.length>1&&!IGNORE.has(x));
 const OCCUPATION_ALIASES: Record<string,string[]> = {fraud:['fraud detection','fraud investigation','financial crime','transaction monitoring'],finance:['financial','accounting','accounts','treasury'],account:['accounting','accounts payable','accounts receivable'],data:['analytics','business intelligence','reporting'],hr:['human resources','people operations','talent acquisition'],human:['hr','people operations','talent acquisition'],sales:['business development','revenue','account executive'],marketing:['digital marketing','brand','growth'],nursing:['nurse','clinical care','patient care'],teacher:['teaching','educator','instruction'],logistics:['supply chain','warehouse','transportation'],compliance:['regulatory','governance','risk controls']};
 export function expandOccupationSearchTermsLocally(query:string):string[]{
   const qualifiers=tokens(query).filter(token=>!GENERIC_ROLE_NOUNS.has(token));
@@ -56,19 +56,20 @@ function matchesRequiredOccupationQualifier(job:Pick<JobPosting,'title'|'jobDesc
   const required=expandOccupationSearchTermsLocally(query);
   if(!required.length)return false;
   const words=new Set(tokens(job.title+' '+(job.jobDescriptionRaw||'')));
-  const normalized=' '+(job.title+' '+(job.jobDescriptionRaw||'')).toLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ')+' ';
+  const normalized=' '+(job.title+' '+(job.jobDescriptionRaw||'')).toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ')+' ';
   return required.some(term=>term.includes(' ')?normalized.includes(' '+term+' '):words.has(term));
 }
 export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, query:string): number {
-  const terms=tokens(query);
+  const terms=tokens(query).filter(term=>!GENERIC_ROLE_NOUNS.has(term));
   if(!terms.length)return 0;
+  const expanded=terms.flatMap(term=>[term,...(OCCUPATION_ALIASES[term]||[])]);
   const titleTokens=tokens(job.title),title=new Set(titleTokens),body=new Set(tokens(job.jobDescriptionRaw));
   const normalizedQuery=terms.join(' '),normalizedTitle=titleTokens.join(' ');
   if(normalizedTitle===normalizedQuery)return 100;
   if(normalizedTitle.includes(normalizedQuery))return 95;
-  const titleHits=terms.filter(t=>title.has(t)).length;
-  const bodyHits=terms.filter(t=>body.has(t)).length;
-  return Math.round((titleHits/terms.length)*75+(bodyHits/terms.length)*25);
+  const titleHits=expanded.filter(term=>term.includes(' ')?(' '+job.title.toLowerCase()+' ').includes(' '+term+' '):title.has(term)).length;
+  const bodyHits=expanded.filter(term=>term.includes(' ')?(' '+(job.jobDescriptionRaw||'').toLowerCase()+' ').includes(' '+term+' '):body.has(term)).length;
+  return Math.min(100,Math.round((titleHits/expanded.length)*75+(bodyHits/expanded.length)*25));
 }
 export function rankAtsJobs(jobs:JobPosting[], query:string, city:string):JobPosting[] {
   const preferred=tokens(city)[0]||'';
@@ -141,7 +142,7 @@ export function extractQualificationPills(description:string):string[]{
     .filter(value=>!/^(?:required skills|desirable skills|technical skills|preferred skills|benefits|benefits & perks|perks|what we offer|about us|equal opportunity|compensation)$/i.test(value))
     .filter(value=>!/^(?:meal allowance|holidays?|paid time off|life insurance|health coverage|mental health benefits)$/i.test(value))
     .filter(value=>(value.match(/\\(/g)||[]).length===(value.match(/\\)/g)||[]).length)
-    .filter(value=>!/^[a-z]/.test(value))
+    .filter(value=>!/^(?:and|or|with|to|of|in|for|the|a|an|as|by|from|including|such as)\\b/i.test(value))
     .filter(value=>!/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must be|ability to)\b/i.test(value))
     .filter(value=>!/\b(?:we are|you will|you must|the successful candidate|equal opportunity)\b/i.test(value));
   return cleanQualificationPillList(candidates);
@@ -269,7 +270,7 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
   };
   await runWave(WAVE1,'wave1');
   await runWave([...WORKDAY,ORACLE],'wave2');
-  const jobs=rankAtsJobs([...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)),query,city);
+  const jobs=rankAtsJobs([...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query)),query,city);
   const result={jobs,loadedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,sources};
   cache.set(key,{at:Date.now(),result});return result;
 }
