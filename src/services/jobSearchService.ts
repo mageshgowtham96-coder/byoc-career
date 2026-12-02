@@ -163,7 +163,7 @@ export function calculateHonestMatch(
   ].filter(Boolean);
   const profileText = normalizeMatchText(profileParts.join(' '));
   const profileTokens = new Set(matchTokens(profileText));
-  const fullJobText = [job.title, ...(job.skillsRequired || []), job.jobDescriptionRaw || ''].join(' ');
+  const fullJobText = job.jobDescriptionRaw || '';
   const jobTokens = [...new Set(matchTokens(normalizeMatchText(fullJobText)))];
   const evidenceOverlap = jobTokens.length ? jobTokens.filter(token => profileTokens.has(token)).length / jobTokens.length : 0;
 
