@@ -215,8 +215,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     }).filter(job=>{
       if(!searchQuery.trim())return true;
       if(!requiredTerms.length)return false;
-      const words=new Set((job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ').split(/\\s+/));
-      const normalized=' '+(job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ')+' ';
+      const words=new Set((job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').split(/\s+/));
+      const normalized=' '+(job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ')+' ';
       return requiredTerms.some(term=>term.includes(' ')?normalized.includes(' '+term+' '):words.has(term));
     });
     return rankAtsJobs(scored,searchQuery,optionalLocation);
@@ -599,6 +599,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                 searchQuery.trim() ||
                 candidatePreferences?.targetRole?.trim() ||
                 candidatePreferences?.profession?.trim() ||
+                masterResume?.headline?.trim() ||
+                masterResume?.experiences?.[0]?.role?.trim() ||
                 masterResume?.skills.technical[0] ||
                 'software engineer';
               const targetHref = buildPortalShortcutUrl(shortcut.searchUrlTemplate, effectiveQuery);
