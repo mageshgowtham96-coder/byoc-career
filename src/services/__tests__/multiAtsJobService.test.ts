@@ -31,7 +31,7 @@ describe('multi ATS employer search',()=>{
   });
 
   it('decodes nested HTML entities across multiple passes and preserves list breaks',()=>{
-    expect(htmlToPlainText('&amp;lt;p&amp;gt;Required&amp;nbsp;skills&amp;lt;/p&amp;gt;&amp;lt;ul&amp;gt;&amp;lt;li&amp;gt;Payroll&amp;lt;/li&amp;gt;&amp;lt;/ul&amp;gt;'))
+    expect(htmlToPlainText('&amp;lt;p&amp;gt;Required&amp;nbsp;skills&amp;lt;/p&amp;gt; &amp;lt;ul&amp;gt;&amp;lt;li&amp;gt;Payroll&amp;lt;/li&amp;gt;&amp;lt;/ul&amp;gt;'))
       .toBe('Required skills\n• Payroll');
   });
 
@@ -43,6 +43,9 @@ describe('multi ATS employer search',()=>{
       '• Customer service',
       '• Excel and reporting',
       '• Strong communication skills',
+      '• Communication skills',
+      '• Interpersonal skills',
+      '• Team player',
       'Responsibilities:',
       'Manage routine workflows and support colleagues.'
     ].join('\n'));
@@ -50,6 +53,9 @@ describe('multi ATS employer search',()=>{
     expect(pills).toContain('Customer service');
     expect(pills).toContain('Excel and reporting');
     expect(pills).not.toContain('Strong communication skills');
+    expect(pills).not.toContain('Communication skills');
+    expect(pills).not.toContain('Interpersonal skills');
+    expect(pills).not.toContain('Team player');
   });
 
   it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
