@@ -90,7 +90,7 @@ describe('offline resume parsing', () => {
       'management, reporting',
       'Tools',
       'Excel, Power BI'
-    ].join('\\n'));
+    ].join('\n'));
     expect(parsed.skills.technical).toEqual(expect.arrayContaining([
       'Customer service', 'complaint resolution', 'stakeholder management', 'reporting', 'Excel', 'Power BI'
     ]));
@@ -123,7 +123,7 @@ describe('offline resume parsing', () => {
       'Work Experience',
       'Business Analyst, Acme Corporation Jan 2021 - Mar 2024',
       '- Prepared monthly financial reports.'
-    ].join('\\n'));
+    ].join('\n'));
     expect(parsed.experiences[0]).toMatchObject({
       role: 'Business Analyst', company: 'Acme Corporation', startDate: 'Jan 2021', endDate: 'Mar 2024'
     });
