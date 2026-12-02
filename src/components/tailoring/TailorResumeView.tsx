@@ -252,18 +252,27 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
             <section className="space-y-3 rounded-2xl border border-slate-700 bg-[#0B0F24] p-4">
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void handlePreview()} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100 disabled:opacity-50"><FileText className="h-4 w-4" />{t('Preview PDF')}</button>
-                <button type="button" onClick={() => void handleExport('pdf')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50"><Share2 className="h-4 w-4" />{t('Save / Share PDF')}</button>
-                <button type="button" onClick={() => void handleExport('docx')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50"><Download className="h-4 w-4" />{t('Download DOCX')}</button>
-                <button type="button" onClick={() => setShowCoverLetter((value) => !value)} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100">{t('Generate Cover Letter')}</button>
               </div>
-              {pdfUrl && <iframe title={t('Full-screen PDF preview')} src={pdfUrl} className="h-[72vh] w-full rounded-xl border border-slate-700 bg-white" />}
-              {showCoverLetter && <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter || t('No cover letter was generated.')}</div>}
+              {pdfUrl && (
+                <>
+                  <p className="text-xs text-emerald-300">{t('Review the full PDF below. Confirm only after checking that every section is correct.')}</p>
+                  <iframe title={t('Full-screen PDF preview')} src={pdfUrl} className="h-[72vh] w-full rounded-xl border border-slate-700 bg-white" />
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void handleExport('pdf')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50"><Share2 className="h-4 w-4" />{t('Confirm & Save / Share PDF')}</button>
+                    <button type="button" onClick={() => void handleExport('docx')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50"><Download className="h-4 w-4" />{t('Download DOCX')}</button>
+                    <button type="button" onClick={() => setShowCoverLetter((value) => !value)} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100">{t('Generate Cover Letter')}</button>
+                  </div>
+                  {showCoverLetter && <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter || t('No cover letter was generated.')}</div>}
+                </>
+              )}
             </section>
 
-            <section className="flex flex-col gap-2 rounded-2xl border border-amber-500/20 bg-[#0B0F24] p-4 sm:flex-row">
-              {safeApplyUrl && <a href={safeApplyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812]">{t('Apply on Company Site')} <ExternalLink className="h-4 w-4" /></a>}
-              <button type="button" onClick={handleApplied} className="min-h-12 flex-1 rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100">{t('Mark as Applied')}</button>
-            </section>
+            {pdfUrl && (
+              <section className="flex flex-col gap-2 rounded-2xl border border-amber-500/20 bg-[#0B0F24] p-4 sm:flex-row">
+                {safeApplyUrl && <a href={safeApplyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812]">{t('Apply on Company Site')} <ExternalLink className="h-4 w-4" /></a>}
+                <button type="button" onClick={handleApplied} className="min-h-12 flex-1 rounded-xl border border-amber-500/40 px-4 text-sm font-semibold text-amber-100">{t('Mark as Applied')}</button>
+              </section>
+            )}
           </>
         )}
       </main>
