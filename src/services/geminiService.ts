@@ -6,7 +6,7 @@ import type {
   TailoredVariant,
   InterviewQuestion
 } from '../types';
-import { partitionTailoredBullets } from '../utils/tailoredBulletResolver';
+import { filterVerifiedTailoredSkills, sanitizeTailoredResumeBullets } from '../utils/tailoredResumeGuard';
 
 /**
  * Factuality instructions supplied to the model for generated drafts.
@@ -632,33 +632,14 @@ export function validateTailoredOutput(parsed: any, job: JobPosting, masterResum
     { id: 'variant-b', name: 'Variant B: Technical Depth & Systems Architecture', badge: 'Systems & Reliability' },
     { id: 'variant-c', name: 'Variant C: Direct ATS Keyword Alignment', badge: 'ATS Match & Delivery' }
   ];
-  const verifiedSkillMap = new Map(
-    [...masterResume.skills.technical, ...masterResume.skills.soft, ...masterResume.skills.tools, ...masterResume.skills.domains]
-      .map((skill) => [skill.trim().toLocaleLowerCase(), skill.trim()] as const)
-      .filter(([key, value]) => Boolean(key && value))
-  );
-
   const validatedVariants: TailoredVariant[] = defaultBadges.map((def, idx) => {
     const rv = rawVariants[idx] || {};
 
-    const { allValidated: optimizedBullets } = partitionTailoredBullets(
-      rv.optimizedBullets,
-      masterResume,
-      `Aligned with ${job.company} requirements.`
-    );
+    const optimizedBullets = sanitizeTailoredResumeBullets(masterResume, rv.optimizedBullets);
 
     const interviewPrepQuestions = validateInterviewPrepQuestions(rv.interviewPrepQuestions);
 
-    const highlightedSkills: string[] = [];
-    if (Array.isArray(rv.highlightedSkills)) {
-      for (const skill of rv.highlightedSkills as unknown[]) {
-        if (typeof skill !== 'string') continue;
-        const verifiedSkill = verifiedSkillMap.get(skill.trim().toLocaleLowerCase());
-        if (verifiedSkill && !highlightedSkills.includes(verifiedSkill)) {
-          highlightedSkills.push(verifiedSkill);
-        }
-      }
-    }
+    const highlightedSkills = filterVerifiedTailoredSkills(masterResume, rv.highlightedSkills);
 
     return {
       id: def.id,
@@ -666,7 +647,7 @@ export function validateTailoredOutput(parsed: any, job: JobPosting, masterResum
       badge: String(rv.badge || def.badge),
       description: String(rv.description || `Specialized tailoring focusing on ${def.badge}.`),
       tailoredSummary: String(rv.tailoredSummary || masterResume.summary || ''),
-      highlightedSkills: highlightedSkills.length > 0 ? highlightedSkills : masterResume.skills.technical.slice(0, 8),
+      highlightedSkills: highlightedSkills.length > 0 ? highlightedSkills : filterVerifiedTailoredSkills(masterResume, masterResume.skills.technical.slice(0, 8)),
       optimizedBullets,
       coverLetter: String(rv.coverLetter || ''),
       interviewPrepQuestions
@@ -701,67 +682,32 @@ export async function tailorResumeWithGemini(
   masterResume: MasterResume,
   apiKey?: string
 ): Promise<TailoredArtifact> {
-  const systemPrompt = `You are an ATS optimization specialist and executive career strategist.
-${SYSTEMIC_AUTHENTICITY_FILTER}
-Synthesize exactly THREE distinct sibling variations of the application kit grounded purely in the candidate's verified history:
-- Variant A (Leadership & Scale): Emphasizes measurable business outcomes, scale, and team delivery from actual milestones.
-- Variant B (Systems & Reliability): Emphasizes technical craftsmanship, distributed architectures, code quality, and low-latency systems.
-- Variant C (ATS Match & Delivery): Emphasizes direct semantic alignment with the job requirements and velocity with zero fluff.
+  const systemPrompt = `You are an ATS resume tailoring specialist. Translate the candidate's real work into the target employer's vocabulary without changing facts.
 
-Respond ONLY with valid JSON strictly matching this schema:
-{
-  "variants": [
-    {
-      "id": "variant-a",
-      "name": "Variant A: High-Impact Metric & Leadership",
-      "badge": "Leadership & Scale",
-      "description": string,
-      "tailoredSummary": string,
-      "highlightedSkills": string[],
-      "optimizedBullets": [
-        {
-          "experienceId": string,
-          "company": string,
-          "role": string,
-          "originalBullet": string,
-          "tailoredBullet": string,
-          "matchRationale": string
-        }
-      ],
-      "coverLetter": string,
-      "interviewPrepQuestions": [
-        {
-          "question": string,
-          "category": "Technical" | "Behavioral" | "Architecture" | "Leadership",
-          "suggestedTalkingPoints": string[],
-          "authenticEvidenceRef": string
-        }
-      ]
-    },
-    {
-      "id": "variant-b",
-      "name": "Variant B: Deep Technical & Architecture",
-      "badge": "Systems & Reliability",
-      "description": string,
-      "tailoredSummary": string,
-      "highlightedSkills": string[],
-      "optimizedBullets": [ ... ],
-      "coverLetter": string,
-      "interviewPrepQuestions": [ ... ]
-    },
-    {
-      "id": "variant-c",
-      "name": "Variant C: Direct ATS Keyword Velocity",
-      "badge": "ATS Match & Delivery",
-      "description": string,
-      "tailoredSummary": string,
-      "highlightedSkills": string[],
-      "optimizedBullets": [ ... ],
-      "coverLetter": string,
-      "interviewPrepQuestions": [ ... ]
-    }
-  ]
-}`;
+EVIDENCE-TO-JD SEMANTIC BRIDGING:
+- Read the entire Master Resume. Map equivalent work into relevant JD language wherever the source genuinely supports the relationship; do not leave every bullet unchanged just because the JD uses different terminology.
+- Supported examples: transaction/account monitoring may be phrased as identifying early fraud or threat trends; claims verification may be phrased as fraud-claim checks or dispute resolution; regulatory discrepancy escalation may be phrased as control-issue escalation; branch/banking workflows may be phrased as banking operations.
+- Aim to meaningfully rewrite approximately 60%-85% of experience bullets genuinely relevant to this JD, distributed across relevant roles. This is a target, not a quota: leave unrelated bullets unchanged and never force unsupported rewrites.
+- Use JD vocabulary only when it accurately describes work already present in the Master Resume. A JD keyword alone is never candidate evidence.
+
+STRICT NEGATIVE EVIDENCE GATE:
+- The Master Resume is the sole source of candidate facts. The JD provides relevance and vocabulary only; it does not prove the candidate has a skill or experience.
+- Never add software, platforms, tools, domain skills, certifications, licenses, qualifications, responsibilities, employers, or achievements absent from the Master Resume.
+- Never add a number, percentage, currency amount ($ or ₹), count, duration, year, or other metric unless that exact claim is supported by the Master Resume. Do not estimate, calculate, extrapolate, or convert metrics.
+- If the JD requests a missing item (for example Microsoft Access or Chargebacks) and the Master Resume does not document it, omit it completely from skills, summaries, bullets, and cover letters.
+- Preserve exact job titles, company names, dates, and experience ordering. Keep every original experience and exactly one output bullet for every original bullet, in the same order. Never merge, split, drop, or invent bullet slots.
+
+HUMAN VOICE:
+- Never use these clichés: spearheaded, mastered, facilitated seamless, orchestrated, leveraged, synergized, cutting-edge, results-driven, game-changer, holistic.
+- Prefer concrete operational verbs when supported: conducted, evaluated, led, identified, escalated, reconciled, verified, monitored, reviewed, resolved, documented.
+- Write concise, natural, specific sentences. Do not inflate seniority or imply ownership, leadership, outcomes, or causation not stated in the source.
+
+OUTPUT CONTRACT:
+- Produce exactly THREE sibling variants with different emphasis, all obeying the same factual and structural rules.
+- highlightedSkills may contain only exact skills already listed in the Master Resume; reorder or group them, but never append JD-only skills.
+- Every optimized bullet must preserve exact experienceId, company, role, and originalBullet from its source slot. Rephrase tailoredBullet only with supported facts.
+- Summaries and cover letters may reframe supported evidence but must not add facts, tools, skills, credentials, or metrics.
+- Return only valid JSON matching the requested schema. Never imply a missing requirement is met.`;
 
   const userPrompt = `Target Job:
 Title: ${job.title}
