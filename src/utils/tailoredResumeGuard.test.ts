@@ -63,7 +63,7 @@ describe('tailored resume structure guard', () => {
 describe('tailored resume evidence gate', () => {
   it('reverts bullets that introduce unsupported tools or numerical claims', () => {
     const sanitized = sanitizeTailoredResumeBullets(resume, [
-      bullet('Prepared monthly reports for 12 teams.', 'Prepared monthly reports for 12 teams using Microsoft Access and improved accuracy by 40%.'),
+      bullet('Prepared monthly reports for 12 teams.', 'Prepared monthly reports for 12 teams using Microsoft Access, processing Chargebacks, and improved accuracy by 40%.'),
       bullet('Automated spreadsheet checks.', 'Automated spreadsheet checks using Salesforce.')
     ]);
     expect(sanitized.map(item => item.tailoredBullet)).toEqual(resume.experiences[0].bullets);
