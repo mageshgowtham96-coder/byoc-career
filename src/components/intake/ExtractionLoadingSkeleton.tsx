@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ChakraLogo } from '../ChakraLogo';
+import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { Sparkles, FileText, Cpu, CheckCircle2 } from 'lucide-react';
 
 interface ExtractionLoadingSkeletonProps {
@@ -20,6 +21,7 @@ export const ExtractionLoadingSkeleton: React.FC<ExtractionLoadingSkeletonProps>
   isProcessing,
   stageMessage
 }) => {
+  const { t } = useIndianLanguage();
   const [currentStageIdx, setCurrentStageIdx] = useState(0);
 
   useEffect(() => {
