@@ -26,6 +26,28 @@ async function blobToBase64(blob: Blob): Promise<string> {
   return btoa(binary);
 }
 
+export type PdfPreviewResult =
+  | { mode: 'native'; opened: true }
+  | { mode: 'web'; blobUrl: string };
+
+/** Open a generated PDF with the native device viewer, or return a browser Blob URL. */
+export async function previewPdfOnDevice(blob: Blob, filename: string): Promise<PdfPreviewResult> {
+  if (Capacitor.isNativePlatform()) {
+    const saved = await Filesystem.writeFile({
+      path: filename,
+      data: await blobToBase64(blob),
+      directory: Directory.Cache
+    });
+    await Share.share({
+      title: filename,
+      url: saved.uri,
+      dialogTitle: 'Preview Tailored PDF'
+    });
+    return { mode: 'native', opened: true };
+  }
+  return { mode: 'web', blobUrl: URL.createObjectURL(blob) };
+}
+
 export async function dispatchExportFile(blob: Blob, filename: string, mimeType: string): Promise<boolean> {
   // Native Android writes a real file before opening the system share sheet.
   if (Capacitor.isNativePlatform()) {

@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ExportedMaterialRecord, TailoredArtifact, MasterResume } from '../types';
-import { generatePlainTextResume, generatePdfResume, generateDocxResume } from '../services/exporterService';
+import { generatePlainTextResume, generatePdfResume, generateDocxResume, previewPdfOnDevice } from './exporterService';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: vi.fn() } }));
+vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Filesystem: { writeFile: vi.fn() } }));
+vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }));
 
 // Mock the docx and pdf-lib modules
 vi.mock('docx', () => ({
@@ -75,6 +82,8 @@ vi.mock('../utils/tailoredBulletResolver', () => ({
 describe('Export Service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
+    vi.mocked(Filesystem.writeFile).mockResolvedValue({ uri: 'file:///cache/test.pdf' } as any);
   });
 
   const createMockArtifact = (): TailoredArtifact => ({
@@ -289,6 +298,33 @@ describe('Export Service', () => {
       
       expect(blob).toBeInstanceOf(Blob);
       expect(blob.size).toBeGreaterThan(0);
+    });
+  });
+
+  describe('previewPdfOnDevice', () => {
+    it('writes the PDF to native cache and opens the device share sheet', async () => {
+      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+      const blob = { arrayBuffer: vi.fn().mockResolvedValue(new TextEncoder().encode('pdf-content').buffer) } as unknown as Blob;
+      const result = await previewPdfOnDevice(blob, 'BYOC-Test-Resume.pdf');
+      expect(Filesystem.writeFile).toHaveBeenCalledWith({
+        path: 'BYOC-Test-Resume.pdf', data: btoa('pdf-content'), directory: Directory.Cache
+      });
+      expect(Share.share).toHaveBeenCalledWith({
+        title: 'BYOC-Test-Resume.pdf', url: 'file:///cache/test.pdf', dialogTitle: 'Preview Tailored PDF'
+      });
+      expect(result).toEqual({ mode: 'native', opened: true });
+    });
+
+    it('returns a Blob URL on web without invoking native plugins', async () => {
+      vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
+      const createObjectURL = vi.fn().mockReturnValue('blob:preview-pdf');
+      Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
+      const blob = new Blob(['pdf-content'], { type: 'application/pdf' });
+      const result = await previewPdfOnDevice(blob, 'BYOC-Test-Resume.pdf');
+      expect(createObjectURL).toHaveBeenCalledWith(blob);
+      expect(Filesystem.writeFile).not.toHaveBeenCalled();
+      expect(Share.share).not.toHaveBeenCalled();
+      expect(result).toEqual({ mode: 'web', blobUrl: 'blob:preview-pdf' });
     });
   });
 
