@@ -327,7 +327,7 @@ export const useWizardStore = create<WizardState>()(
   persist(
     (set, get) => ({
       // Navigation
-      activeTab: 'dashboard',
+      activeTab: 'intake',
       setActiveTab: (tab) => set({ activeTab: tab }),
       settingsFocusSection: null,
       setSettingsFocusSection: (section) => set({ settingsFocusSection: section }),
