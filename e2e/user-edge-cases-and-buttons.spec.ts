@@ -193,7 +193,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(verifyLink).toHaveAttribute('rel', /noreferrer/);
 
     await card.getByRole('button', { name: 'Mark as Applied' }).click();
-    await expect(page.getByRole('button', { name: 'My Applications', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tracker', exact: true })).toBeVisible();
     expect(geminiCalls).toBe(0);
   });
 
