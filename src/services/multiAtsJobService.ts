@@ -66,7 +66,10 @@ export function paginateAtsJobs<T>(jobs:T[],page=1,pageSize=10):{jobs:T[];page:n
   return {jobs:jobs.slice((current-1)*size,current*size),page:current,totalPages,total};
 }
 function timeout<T>(promise:Promise<T>,ms=8000):Promise<T>{
-  return Promise.race([promise,new Promise<T>((_,reject)=>setTimeout(()=>reject(new Error('Request timed out')),ms))]);
+  return new Promise<T>((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('Request timed out')),ms);
+    promise.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+  });
 }
 async function request(url:string,method:'GET'|'POST'='GET',data?:unknown):Promise<any>{
   return timeout((async()=>{
