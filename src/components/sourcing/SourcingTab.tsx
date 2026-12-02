@@ -867,7 +867,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                 {/* The job card has only the two primary actions; more context stays in See Details. */}
                 {expandedJobId !== job.id && (
                   <div className="grid grid-cols-2 gap-2 border-t border-slate-700/50 pt-3">
-                    <button type="button" disabled={isPreviouslyTracked} onClick={() => void handleOpenTailor(job)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] px-3 text-xs font-bold text-[#060812] disabled:opacity-40">
+                    <button type="button" onClick={() => void handleOpenTailor(job)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] px-3 text-xs font-bold text-[#060812] disabled:opacity-40">
                       <Sparkles className="h-3.5 w-3.5" /> {t('Tailor Resume')}
                     </button>
                     <button type="button" disabled={isPreviouslyTracked} onClick={() => void handleSaveJob(job)} className="min-h-11 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-100 disabled:opacity-40">
