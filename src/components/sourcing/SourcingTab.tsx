@@ -618,7 +618,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
         ) : (
           pagedJobs.jobs.map((job) => {
             const preferredCityToken=optionalLocation.split(',')[0].trim().toLowerCase();
-            const locationScope=preferredCityToken&&job.location.toLowerCase().includes(preferredCityToken)?'Preferred City':/india|remote|anywhere/i.test(job.location)?'India-wide / Remote':'Other City';
+            const locationScope=preferredCityToken&&job.location.toLowerCase().includes(preferredCityToken)?'Preferred City':/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\\s*\\/\\s*remote/i.test(job.location)?'India-wide / Remote':'Other City';
             const isSelected = selectedJobId === job.id;
             const isUpgrade = Boolean(job.isRoleUpgrade);
             const isPreviouslyTracked = isJobPreviouslyTracked(job.company, job.title);
