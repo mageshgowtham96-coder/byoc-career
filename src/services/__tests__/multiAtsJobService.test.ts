@@ -1,0 +1,61 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  clearMultiAtsCache,
+  matchAtsRole,
+  MULTI_ATS_BOARD_COUNT,
+  paginateAtsJobs,
+  rankAtsJobs,
+  searchMultiAtsJobs
+} from '../multiAtsJobService';
+import type { JobPosting } from '../../types';
+
+const job=(title:string,location:string,description='') : JobPosting => ({
+  id:title+'-'+location,title,company:'Example Employer',location,workplaceType:'Unspecified',
+  salary:'Undisclosed',postedDate:'Today',jobDescriptionRaw:description,url:'https://example.com/jobs/1',
+  source:'Test ATS',skillsRequired:[],fitScore:null,matchedKeywords:[],missingKeywords:[],experienceLevel:'Unspecified'
+});
+
+describe('multi ATS employer search',()=>{
+  beforeEach(()=>{
+    clearMultiAtsCache();
+    vi.stubGlobal('fetch',vi.fn(async()=>({
+      ok:true,status:200,json:async()=>({jobs:[],jobPostings:[],content:[],items:[]})
+    } as Response)));
+  });
+  afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
+
+  it('defines the requested 31 employer boards',()=>{
+    expect(MULTI_ATS_BOARD_COUNT).toBe(31);
+  });
+
+  it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
+    expect(matchAtsRole(job('Data Analyst','Chennai',''), 'Senior Data Analyst')).toBe(75);
+    expect(matchAtsRole(job('Operations Associate','Mumbai','Own inventory planning and vendor coordination'), 'Supply Chain')).toBe(25);
+  });
+
+  it('ranks preferred-city matches before India-wide and remote roles',()=>{
+    const ranked=rankAtsJobs([
+      job('Data Analyst','Remote','data analyst'),
+      job('Data Analyst','Chennai, Tamil Nadu','data analyst'),
+      job('Data Analyst','Bengaluru, Karnataka','data analyst')
+    ],'Data Analyst','Chennai, Tamil Nadu');
+    expect(ranked.map(item=>item.location)).toEqual(['Chennai, Tamil Nadu','Bengaluru, Karnataka','Remote']);
+  });
+
+  it('paginates at ten jobs per page',()=>{
+    const items=Array.from({length:25},(_,index)=>index);
+    expect(paginateAtsJobs(items,1,10)).toMatchObject({page:1,totalPages:3,total:25,jobs:items.slice(0,10)});
+    expect(paginateAtsJobs(items,2,10)).toMatchObject({page:2,totalPages:3,jobs:items.slice(10,20)});
+    expect(paginateAtsJobs(items,99,10).page).toBe(3);
+  });
+
+  it('emits Wave 1 results before Wave 2 and reports all 31 boards when complete',async()=>{
+    const progress: {wave:string;completedBoards:number;jobs:JobPosting[]}[]=[];
+    const result=await searchMultiAtsJobs('accountant','Chennai',null,event=>progress.push(event));
+    expect(progress.map(item=>item.wave)).toEqual(['wave1','wave2']);
+    expect(progress[0].completedBoards).toBe(18);
+    expect(progress[1].completedBoards).toBe(31);
+    expect(result.loadedBoards).toBe(31);
+    expect(result.totalBoards).toBe(31);
+  });
+});
