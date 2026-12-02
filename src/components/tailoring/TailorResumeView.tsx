@@ -32,7 +32,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
 
   useEffect(() => {
     const handleBack = () => onCloseRef.current();
-    window.history.pushState({ ...(window.history.state || {}), byocTailorResume: true }, '');
+    if (!window.history.state?.byocTailorResume) window.history.pushState({ ...(window.history.state || {}), byocTailorResume: true }, '');
     window.addEventListener('popstate', handleBack);
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current();
