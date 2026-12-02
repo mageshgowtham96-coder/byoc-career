@@ -14,6 +14,7 @@ import {
 import { SudarshanaLogo } from './common/SudarshanaLogo';
 import { LanguageSwitcher } from './common/LanguageSwitcher';
 import { useIndianLanguage } from '../i18n/indianLanguages';
+import { getAvailableGeminiModels, formatGeminiError } from '../services/geminiService';
 import {
   KeyRound,
   ShieldCheck,
@@ -145,6 +146,8 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     needsLegacyEncryptionMigration ? (legacyCapture?.sensitiveData.geminiApiKey || '') : ''
   );
   const [showApiKey, setShowApiKey] = useState(false);
+  const [isTestingApiKey, setIsTestingApiKey] = useState(false);
+  const [apiKeyTestResult, setApiKeyTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [error, setError] = useState(
     legacyDraftCapture.status === 'error'
       ? legacyDraftCapture.error
@@ -286,6 +289,19 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     unsavedQueue: [],
     candidatePreferences: { ...DEFAULT_CANDIDATE_PREFERENCES }
   });
+
+  const handleTestApiKey = async () => {
+    const key = apiKeyInput.trim();
+    if (!key) { setApiKeyTestResult({ success: false, message: 'Enter your Gemini API key first.' }); return; }
+    setIsTestingApiKey(true);
+    setApiKeyTestResult(null);
+    try {
+      await getAvailableGeminiModels(key);
+      setApiKeyTestResult({ success: true, message: 'Connection verified — Gemini is ready' });
+    } catch (testError) {
+      setApiKeyTestResult({ success: false, message: formatGeminiError(testError, 'Could not connect to Gemini. Check your API key and try again.') });
+    } finally { setIsTestingApiKey(false); }
+  };
 
   /**
    * Initialize New Encrypted Vault OR Encrypt & Migrate Legacy Plaintext BYOC
@@ -1005,6 +1021,10 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                     >
                       {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => void handleTestApiKey()} disabled={isTestingApiKey || !apiKeyInput.trim()} className="rounded-lg border border-amber-500/40 px-3 py-2 text-xs font-semibold text-amber-200 disabled:opacity-50">{isTestingApiKey ? 'Testing…' : 'Test Connection'}</button>
+                    {apiKeyTestResult && <span role="status" className={`text-xs ${apiKeyTestResult.success ? 'text-emerald-300' : 'text-rose-300'}`}>{apiKeyTestResult.message}</span>}
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
                     {t('Saved securely on this device. You can use BYOC offline.')}
