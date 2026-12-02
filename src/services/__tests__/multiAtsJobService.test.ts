@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearMultiAtsCache,
+  expandOccupationSearchTermsLocally,
   extractQualificationPills,
   htmlToPlainText,
   matchAtsRole,
@@ -61,6 +62,23 @@ describe('multi ATS employer search',()=>{
   it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
     expect(matchAtsRole(job('Data Analyst','Chennai',''), 'Senior Data Analyst')).toBe(100);
     expect(matchAtsRole(job('Operations Associate','Mumbai','Coordinate supply chain operations and vendor coordination'), 'Supply Chain')).toBe(25);
+  });
+
+  it('requires an occupation qualifier instead of matching generic role nouns alone',()=>{
+    expect(expandOccupationSearchTermsLocally('Senior Fraud Analyst')).toEqual(expect.arrayContaining(['fraud','fraud detection','financial crime']));
+    expect(expandOccupationSearchTermsLocally('Analyst')).toEqual([]);
+    expect(matchAtsRole(job('Business Analyst','Chennai','General reporting responsibilities'),'Analyst')).toBe(0);
+    expect(matchAtsRole(job('Fraud Operations Specialist','Chennai','Investigate financial crime and suspicious transactions'),'Fraud Analyst')).toBeGreaterThan(0);
+  });
+
+  it('stops qualification pills before benefits and removes section headings and employee perks',()=>{
+    const pills=extractQualificationPills('Requirements:\n• Payroll reconciliation\n• Required Skills\n• Excel\nBenefits & Perks:\n• Meal allowance\n• Paid time off\nAbout Us\n• Team culture');
+    expect(pills).toContain('Payroll reconciliation');
+    expect(pills).toContain('Excel');
+    expect(pills).not.toContain('Required Skills');
+    expect(pills).not.toContain('Meal allowance');
+    expect(pills).not.toContain('Paid time off');
+    expect(pills).not.toContain('Team culture');
   });
 
   it('ranks preferred-city matches before India-wide and remote roles',()=>{
