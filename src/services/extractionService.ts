@@ -675,7 +675,7 @@ export function parseRawResumeToStructured(
       } else if (isBullet && current) {
         const text = line.replace(/^[•*\-]+\s*|^\d+[.)]\s*/, '').trim();
         if (text) bullets.push(text);
-      } else if (current && line.length > 12 && !/^(location|remote|hybrid|on-site)\\s*:/i.test(line)) {
+      } else if (current && line.length > 12 && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
         const previousBullet = bullets[bullets.length - 1];
         if (previousBullet && !/[.!?]$/.test(previousBullet)) {
           bullets[bullets.length - 1] = /[A-Za-z]-$/.test(previousBullet) && /^[a-z]/.test(line)
