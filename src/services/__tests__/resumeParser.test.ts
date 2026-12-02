@@ -121,11 +121,11 @@ describe('offline resume parsing', () => {
       '+91 98765-43210',
       'https://candidate.example.dev',
       'Work Experience',
-      'Business Analyst, Acme Corporation Jan 2021 - Mar 2024',
+      'Business Analyst, Acme Corporation 01/2021 - Present',
       '- Prepared monthly financial reports.'
     ].join('\n'));
     expect(parsed.experiences[0]).toMatchObject({
-      role: 'Business Analyst', company: 'Acme Corporation', startDate: 'Jan 2021', endDate: 'Mar 2024'
+      role: 'Business Analyst', company: 'Acme Corporation', startDate: '01/2021', endDate: 'Present'
     });
     expect(parsed.contactInfo.phone).toContain('98765');
     expect(parsed.contactInfo.portfolio).toContain('candidate.example.dev');
