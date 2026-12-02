@@ -123,7 +123,54 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
   }
 }
 function basePath(path:string|undefined):string{return path?path.startsWith('/')?path:'/'+path:'/';}
-function htmlToPlainText(value:string):string{return value.replace(/<\/p>|<\/div>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();}
+function decodeHtmlEntities(value:string):string {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|amp|nbsp|lt|gt|quot|apos|#39);/gi,(match,entity:string)=>{
+    const key=entity.toLowerCase();
+    if(key==='amp')return '&';
+    if(key==='nbsp')return ' ';
+    if(key==='lt')return '<';
+    if(key==='gt')return '>';
+    if(key==='quot')return '"';
+    if(key==='apos'||key==='#39')return "'";
+    const code=key.startsWith('#x')?Number.parseInt(key.slice(2),16):Number.parseInt(key.slice(1),10);
+    return Number.isFinite(code)&&code>=0&&code<=0x10ffff?String.fromCodePoint(code):match;
+  });
+}
+function htmlToPlainText(value:string):string {
+  let decoded=value;
+  for(let pass=0;pass<3;pass++){
+    const next=decodeHtmlEntities(decoded);
+    if(next===decoded)break;
+    decoded=next;
+  }
+  return decoded.replace(/<li\b[^>]*>/gi,'\n• ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+}
+
+/** Hydrate incomplete Workday and Oracle postings using their public posting endpoints. */
+export async function hydrateMultiAtsJobDescription(job:JobPosting):Promise<JobPosting>{
+  if((job.jobDescriptionRaw||'').trim().length>=180)return job;
+  if(job.source.toLowerCase().startsWith('workday')){
+    const board=WORKDAY.find(item=>job.source.toLowerCase().includes(item.company.toLowerCase()));
+    if(!board?.tenant||!board.site||!board.wd)return job;
+    const parsed=new URL(job.url);
+    const prefix='/'+board.site;
+    const externalPath=parsed.pathname.startsWith(prefix)?parsed.pathname.slice(prefix.length)||'/':parsed.pathname;
+    const host='https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com';
+    const detail=await request(host+'/wday/cxs/'+board.tenant+'/'+board.site+externalPath);
+    const info=detail.jobPostingInfo||detail;
+    const description=htmlToPlainText(text(info.jobDescription||info.description||detail.description));
+    return description.length>(job.jobDescriptionRaw||'').length?{...job,jobDescriptionRaw:description,extractionSource:'hydrated-json'}:job;
+  }
+  if(job.source.toLowerCase().startsWith('oracle')){
+    try{
+      const detail=await request(job.url);
+      const item=detail.items?.[0]||detail;
+      const description=htmlToPlainText(text(item.ExternalDescriptionText||item.ExternalDescription||item.externalDescription||item.Description||item.description));
+      return description.length>(job.jobDescriptionRaw||'').length?{...job,jobDescriptionRaw:description,extractionSource:'hydrated-json'}:job;
+    }catch{return job;}
+  }
+  return job;
+}
 export async function searchMultiAtsJobs(query:string,city:string,resume:MasterResume|null,onProgress?:(progress:MultiAtsProgress)=>void):Promise<MultiAtsSearchResult>{
   const key=query.trim().toLowerCase()+'|'+city.trim().toLowerCase()+'|'+(resume?.rawText||'').slice(0,500);
   const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS){onProgress?.({wave:'wave2',completedBoards:cached.result.loadedBoards,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:cached.result.jobs,sources:cached.result.sources});return cached.result;}
@@ -132,7 +179,7 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
     const settled=await Promise.allSettled(boards.map(board=>fetchBoard(board,query)));
     settled.forEach((result,index)=>{if(result.status==='fulfilled'){loaded++;collected.push(...result.value);sources.push(boards[index].ats+':'+boards[index].company);}});
     if(wave==='wave2'){
-      const topWorkday=collected.filter(job=>job.source.startsWith('workday · ')).sort((a,b)=>matchAtsRole(b,query)-matchAtsRole(a,query)).slice(0,5);
+      const topWorkday=collected.filter(job=>job.source.startsWith('workday · ')).sort((a,b)=>matchAtsRole(b,query)-matchAtsRole(a,query)).slice(0,10);
       await Promise.allSettled(topWorkday.map(async job=>{
         const board=WORKDAY.find(item=>job.source==='workday · '+item.company);
         if(!board?.tenant||!board.site)return;
