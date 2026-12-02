@@ -617,7 +617,7 @@ export function parseRawResumeToStructured(
   }
 
   const labelledEvidence = lines.filter(line => /^[•*\-]?\s*[^:：]{2,40}[:：]\s*\S/.test(line) &&
-    !/^(email|phone|mobile|address|location|linkedin|github|website)\s*[:：]/i.test(line));
+    !/^(?:[•*\-]\s*)?(email|phone|mobile|address|location|linkedin|github|website)\s*[:：]/i.test(line));
   const evidencePhrases = labelledEvidence.map(line => line.replace(/^[•*\-]?\s*[^:：]{2,40}[:：]\s*/, ''));
   for (const phrase of normalizeExplicitSkillLines(evidencePhrases)) {
     if (!technicalSkills.some(skill => skill.toLowerCase() === phrase.toLowerCase())) technicalSkills.push(phrase);
