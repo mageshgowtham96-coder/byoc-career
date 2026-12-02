@@ -85,7 +85,9 @@ async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Cas
 test.describe('BYOC user-facing edge cases and interactive controls', () => {
   test('external API-key links are safe; Settings link and language control work', async ({ page, diagnostics }) => {
     await register(page);
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Open quick settings', exact: true })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     const settingsLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });
     await expect(settingsLink).toHaveAttribute('href', 'https://aistudio.google.com/apikey');
@@ -96,7 +98,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await language.click();
     await page.getByRole('menuitem', { name: 'தமிழ்' }).click();
     await expect(page.getByRole('heading', { name: 'அமைப்புகள்' })).toBeVisible();
-    await expect(page.locator('button:visible').filter({ hasText: 'வேலைகள்' }).first()).toBeVisible();
+    // The visible label is localized; the navigation aria-label remains stable across languages.
+    await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible();
     await language.click();
     await page.getByRole('menuitem', { name: 'English' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
@@ -193,7 +196,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(verifyLink).toHaveAttribute('rel', /noreferrer/);
 
     await card.getByRole('button', { name: 'Mark as Applied' }).click();
-    await expect(page.getByRole('button', { name: 'My Applications', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tracker', exact: true })).toBeVisible();
     expect(geminiCalls).toBe(0);
   });
 
@@ -293,12 +296,13 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await page.getByRole('button', { name: 'Log In' }).last().click();
     await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible({ timeout: 30_000 });
 
-    for (const tabName of ['Home', 'My Resume', 'Find Jobs', 'My Applications']) {
-      await page.getByRole('button', { name: tabName, exact: true }).first().click();
+    for (const tabName of ['My Resume', 'Find Jobs', 'Tracker', 'Settings']) {
+      await page.getByRole('button', { name: tabName, exact: true }).click();
       await expect(page.locator('main')).toBeVisible();
     }
 
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const backupDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export Readable Snapshot (.json)' }).click();
     const download = await backupDownload;
@@ -322,7 +326,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
       body: JSON.stringify({ error: { message: simulatedStatus === 401 ? 'API key not valid' : 'Quota exceeded', status: simulatedStatus === 401 ? 'UNAUTHENTICATED' : 'RESOURCE_EXHAUSTED' } })
     }));
 
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByPlaceholder('AIza...').fill('invalid-test-key');
     await page.getByRole('button', { name: 'Test Connection' }).click();
     await expect(page.getByText(/Verify the API key and network connection|API key not valid|invalid/i)).toBeVisible({ timeout: 15_000 });

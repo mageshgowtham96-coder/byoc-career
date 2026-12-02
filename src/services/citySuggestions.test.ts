@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { City } from 'country-state-city';
-import { getCitySuggestions } from './citySuggestions';
+import { getCitySuggestions, isIndiaLocation } from './citySuggestions';
 
 describe('offline city autocomplete', () => {
   it('suggests from the bundled India city data on first launch without online results', () => {
@@ -36,6 +36,14 @@ describe('offline city autocomplete', () => {
       { address: { city: 'Chennai', state: 'Tamil Nadu' }, importance: 0.5 }
     ]);
     expect(suggestions.filter(label => label === 'Chennai, Tamil Nadu')).toHaveLength(1);
+  });
+
+  it('accepts India cities, states and India-eligible remote roles but rejects overseas roles', () => {
+    expect(isIndiaLocation('Chennai, Tamil Nadu')).toBe(true);
+    expect(isIndiaLocation('Remote - India')).toBe(true);
+    expect(isIndiaLocation('Remote', 'Open to candidates located in India')).toBe(true);
+    expect(isIndiaLocation('Remote', 'Global remote opportunity')).toBe(false);
+    expect(isIndiaLocation('New York, NY, USA')).toBe(false);
   });
 
   it('falls back to the bundled global city data when India has no matching prefix', () => {

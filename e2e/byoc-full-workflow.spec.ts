@@ -30,11 +30,13 @@ test('first-run account creation, language selection, resume navigation, and log
  await page.getByRole('button',{name:/I saved my recovery code/}).click();
  await expect(page.getByRole('button',{name:'My Resume',exact:true})).toBeVisible({timeout:30_000});
  await expect(page.getByRole('button',{name:'Find Jobs',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'My Applications',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'My Resume',exact:true}).click();
- await expect(page.getByRole('tab',{name:'Master Resume'})).toBeVisible();
- await expect(page.getByRole('tab',{name:'Tailored for Job'})).toBeVisible();
- const resumeUpload=page.locator('input[type="file"]').first();
+ await expect(page.getByRole('button',{name:'Tracker',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'My Resume',exact:true})).toBeVisible({timeout:10_000});
+ const resumeUpload = page.getByLabel('Upload resume file');
+ await expect(resumeUpload).toBeVisible();
+ await expect(resumeUpload).toBeEnabled();
+ await expect(page.getByRole('tab',{name:'Master Resume'})).toHaveCount(0);
+ await expect(page.getByRole('tab',{name:'Tailored for Job'})).toHaveCount(0);
  await resumeUpload.setInputFiles({name:'empty.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(0)});
  await expect(page.getByText(/uploaded file is empty \(0 bytes\)/i)).toBeVisible({timeout:10_000});
  await resumeUpload.setInputFiles({name:'oversized.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(10*1024*1024+1)});

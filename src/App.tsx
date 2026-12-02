@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useWizardStore } from './store/useWizardStore';
 import { LocalAuthGate } from './components/LocalAuthGate';
 import { BiometricSecurityGate } from './components/BiometricSecurityGate';
@@ -23,7 +23,7 @@ import { IndianLanguageProvider } from './i18n/indianLanguages';
 declare global { interface Window { __BYOC_SHARED_TEXT__?: string } }
 
 export default function App() {
- const {activeTab}=useWizardStore();
+ const {activeTab,setActiveTab}=useWizardStore();
  const [isOffline,setIsOffline]=React.useState(!navigator.onLine);
  const [sharedPayload,setSharedPayload]=React.useState<string|null>(null);
  useEffect(()=>{
@@ -37,11 +37,45 @@ export default function App() {
   return()=>window.removeEventListener('byoc-shared-text',receive);
  },[]);
  useEffect(()=>{window.scrollTo({top:0,behavior:'instant' as ScrollBehavior})},[activeTab]);
+ useEffect(()=>{if(activeTab==='dashboard')setActiveTab('intake')},[activeTab,setActiveTab]);
  useEffect(()=>{
   const online=()=>setIsOffline(false),offline=()=>setIsOffline(true);
   window.addEventListener('online',online);window.addEventListener('offline',offline);
   return()=>{window.removeEventListener('online',online);window.removeEventListener('offline',offline)};
  },[]);
+ const lastBackPressAt = useRef(0);
+ useEffect(() => {
+  const pushShellEntry = () => window.history.pushState({ byocShell: true }, '');
+  pushShellEntry();
+  const handleAndroidBack = () => {
+   if (document.querySelector('[data-byoc-tailor-resume="true"]')) return;
+   const modal = document.querySelector('[data-byoc-modal="true"]');
+   if (modal) {
+    const closeButton = modal.querySelector('[data-byoc-modal-close="true"]') as HTMLElement | null;
+    if (closeButton) closeButton.click();
+    else modal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    pushShellEntry();
+    return;
+   }
+   const store = useWizardStore.getState();
+   if (store.activeTab !== 'intake') {
+    store.setActiveTab('intake');
+    pushShellEntry();
+    return;
+   }
+   const now = Date.now();
+   if (now - lastBackPressAt.current <= 2000) {
+    lastBackPressAt.current = 0;
+    window.history.back();
+    return;
+   }
+   lastBackPressAt.current = now;
+   store.addToast({ type: 'info', title: 'Press back again to exit', message: 'Press back once more within 2 seconds to exit BYOC.' });
+   pushShellEntry();
+  };
+  window.addEventListener('popstate', handleAndroidBack);
+  return () => window.removeEventListener('popstate', handleAndroidBack);
+ }, []);
  return <IndianLanguageProvider><LocalAuthGate><BiometricSecurityGate>
   <div className="min-h-screen byoc-cosmic-canvas text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-[#060812] relative">
    {isOffline&&<div className="bg-amber-500 text-[#060812] px-4 py-1.5 text-xs font-bold text-center flex items-center justify-center gap-2 sticky top-0 z-50"><WifiOff className="w-4 h-4"/><span>Offline Mode — your saved information is available on this device</span></div>}

@@ -116,7 +116,7 @@ export const BiometricSecurityGate: React.FC<{ children: React.ReactNode }> = ({
     }
 
     try {
-      const decrypted = await decryptVault(envelope, passphraseInput.trim());
+      const decrypted = await decryptVault(envelope, passphraseInput);
       restoreVaultDataToStore(decrypted);
       setPassphraseInput('');
       unlockBiometric();

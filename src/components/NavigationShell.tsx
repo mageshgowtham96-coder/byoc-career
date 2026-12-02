@@ -2,7 +2,7 @@ import React from 'react';
 import { useWizardStore } from '../store/useWizardStore';
 import { useIndianLanguage } from '../i18n/indianLanguages';
 import type { ActiveTab } from '../types';
-import { Home, FileText, Search, BriefcaseBusiness } from 'lucide-react';
+import { FileText, Search, BriefcaseBusiness, Settings } from 'lucide-react';
 
 type NavItem = { id: ActiveTab; label: string; ariaLabel: string; icon: React.ElementType };
 export const NavigationShell: React.FC = () => {
@@ -10,12 +10,12 @@ export const NavigationShell: React.FC = () => {
  const {t}=useIndianLanguage();
  const hasResume=Boolean(masterResume&&(masterResume.rawText.length>20||masterResume.experiences.length>0));
  const navItems:NavItem[]=[
-  {id:'dashboard',label:t('NavHome'),ariaLabel:'Home',icon:Home},
-  {id:'intake',label:t('NavResume'),ariaLabel:'My Resume',icon:FileText},
-  {id:'sourcing',label:t('NavJobs'),ariaLabel:'Find Jobs',icon:Search},
-  {id:'tracking',label:t('NavApplied'),ariaLabel:'My Applications',icon:BriefcaseBusiness}
+  {id:'intake',label:t('My Resume'),ariaLabel:'My Resume',icon:FileText},
+  {id:'sourcing',label:t('Find Jobs'),ariaLabel:'Find Jobs',icon:Search},
+  {id:'tracking',label:t('Tracker'),ariaLabel:'Tracker',icon:BriefcaseBusiness},
+  {id:'settings',label:t('Settings'),ariaLabel:'Settings',icon:Settings}
  ];
- const isActive=(id:ActiveTab)=>activeTab===id||(id==='intake'&&activeTab==='customization')||(id==='sourcing'&&activeTab==='vetting')||(id==='dashboard'&&activeTab==='prepzone');
+ const isActive=(id:ActiveTab)=>activeTab===id||(id==='intake'&&activeTab==='customization')||(id==='sourcing'&&activeTab==='vetting');
  return <>
   <aside aria-label="Main navigation" className="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:sticky md:top-[60px] md:h-[calc(100vh-60px)] md:overflow-y-auto bg-[#0B0F24]/90 border-r border-amber-500/15 p-4">
    <div className="text-[11px] uppercase tracking-[.16em] font-semibold text-amber-300/80 px-2 mb-3">BYOC · Career Journey</div>

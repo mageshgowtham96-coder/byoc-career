@@ -1,5 +1,12 @@
 import type { ApplicationRecord } from '../types';
 export type ApplicationCheckInStage = 7 | 14 | null;
+const normalizeApplicationIdentityPart=(value:string):string=>value.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
+export function canonicalApplicationKey(company:string,role:string):string {
+ return normalizeApplicationIdentityPart(company)+'::'+normalizeApplicationIdentityPart(role);
+}
+export function matchesApplicationIdentity(app:Pick<ApplicationRecord,'company'|'role'>,company:string,role:string):boolean {
+ return canonicalApplicationKey(app.company,app.role)===canonicalApplicationKey(company,role);
+}
 export function getApplicationCheckInStage(app:Pick<ApplicationRecord,'status'|'appliedDate'|'followUpDate'|'notes'|'checkIn7AcknowledgedAt'|'checkIn14AcknowledgedAt'>,now=Date.now()):ApplicationCheckInStage {
  if(app.status!=='Applied')return null;
  const days=Math.floor((now-new Date(app.appliedDate).getTime())/(24*60*60*1000));

@@ -417,9 +417,15 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
   for (const rawLine of skillLines) {
     const line = rawLine.trim();
     if (!line) continue;
-    const nextStartsBullet = /^[•*\\-]+\\s*/.test(line);
-    const cleanedLine = line.replace(/^[•*\\-]+\\s*/, '').trim();
+    const nextStartsBullet = /^[•*\-]+\s*/.test(line);
+    const cleanedLine = line.replace(/^[•*\-]+\s*/, '').trim();
     if (!cleanedLine) continue;
+
+    // Rejoin words split by a line-ending hyphen before tokenizing skill lists.
+    if (buffer && /[A-Za-z]-$/.test(buffer) && /^[a-z]/.test(cleanedLine)) {
+      buffer = buffer.slice(0, -1) + cleanedLine;
+      continue;
+    }
 
     if (!buffer) {
       buffer = cleanedLine;
@@ -670,7 +676,14 @@ export function parseRawResumeToStructured(
         const text = line.replace(/^[•*\-]+\s*|^\d+[.)]\s*/, '').trim();
         if (text) bullets.push(text);
       } else if (current && line.length > 12 && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
-        bullets.push(line);
+        const previousBullet = bullets[bullets.length - 1];
+        if (previousBullet && !/[.!?]$/.test(previousBullet)) {
+          bullets[bullets.length - 1] = /[A-Za-z]-$/.test(previousBullet) && /^[a-z]/.test(line)
+            ? previousBullet.slice(0, -1) + line
+            : previousBullet + ' ' + line;
+        } else {
+          bullets.push(line);
+        }
       } else if (!current && looksHeader) {
         const parsed = parseHeader(line);
         current = { role: parsed.role, company: parsed.company };

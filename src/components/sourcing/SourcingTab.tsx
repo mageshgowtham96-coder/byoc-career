@@ -14,7 +14,8 @@ import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
 import { parsePastedJobDescription } from '../../services/jobUrlImporter';
-import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
+import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, hydrateMultiAtsJobDescription, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
+import { TailorResumeView } from '../tailoring/TailorResumeView';
 
 import {
   Search,
@@ -93,6 +94,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
   const [editingUrlJobId, setEditingUrlJobId] = useState<string | null>(null);
   const [inlineUrlDraft, setInlineUrlDraft] = useState('');
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
+  const [tailoringJob, setTailoringJob] = useState<JobPosting | null>(null);
 
   // Rejection collision alert modal state
   const [collisionRecord, setCollisionRecord] = useState<{ job: JobPosting; pastApp: ApplicationRecord } | null>(null);
@@ -190,7 +192,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
       addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
     }catch(err){
-      const message=err instanceof Error?err.message:'This site could not be read automatically. Paste the full job description to continue.';
+      const message='We could only read part of this page. Please paste the full job description below so your match score is accurate.';
       setJobImportStatus(t('Automatic reading failed. Paste the full job description below.'));
       addToast({type:'info',title:'Manual Description Needed',message});
       setCustomUrl(url);
@@ -226,6 +228,67 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
     }
     setSelectedJobId(job.id);
     addToast({ type: 'info', title: 'Target Position Set', message: `Selected ${job.title} at ${job.company} for Vetting & Customization.` });
+  };
+
+  const ensureFullJobDescription = async (job: JobPosting): Promise<JobPosting> => {
+    let resolved = job;
+    if ((resolved.jobDescriptionRaw || '').trim().length < 180) {
+      try {
+        resolved = await hydrateMultiAtsJobDescription(resolved);
+      } catch {
+        // Continue to the general ATS/page importer when a provider-specific detail route is unavailable.
+      }
+    }
+    if ((resolved.jobDescriptionRaw || '').trim().length < 180 && sanitizeExternalHttpUrl(resolved.url)) {
+      try {
+        const hydrated = await fetchAndExtractJobFromUrl(resolved.url);
+        if ((hydrated.jobDescriptionRaw || '').trim().length > (resolved.jobDescriptionRaw || '').trim().length) {
+          resolved = { ...resolved, ...hydrated, id: job.id };
+        }
+      } catch {
+        // The cached posting remains available; the user can paste the complete description manually.
+      }
+    }
+    if (resolved.jobDescriptionRaw !== job.jobDescriptionRaw) {
+      setJobs(jobs.map((item) => item.id === job.id ? resolved : item));
+    }
+    return resolved;
+  };
+
+  const handleOpenTailor = async (job: JobPosting) => {
+    const collision = checkRejectionCollision(job.company, job.title);
+    if (collision.isCollision && collision.pastRecord) {
+      addToast({ type: 'warning', title: 'Previous application found', message: 'Review the existing application in your tracker before creating another.' });
+      return;
+    }
+    const selectedJob = await ensureFullJobDescription(job);
+    if ((selectedJob.jobDescriptionRaw || '').trim().length < 180) {
+      addToast({ type: 'info', title: 'Full description needed', message: 'Open See Details or paste the complete job description before generating a tailored resume.' });
+    }
+    setSelectedJobId(selectedJob.id);
+    setTailoringJob(selectedJob);
+  };
+
+  const handleSaveJob = async (job: JobPosting) => {
+    const fullJob = await ensureFullJobDescription(job);
+    const existing = applications.find((item) => item.jobId === fullJob.id ||
+      (item.company.trim().toLowerCase() === fullJob.company.trim().toLowerCase() &&
+       item.role.trim().toLowerCase() === fullJob.title.trim().toLowerCase()));
+    if (existing) {
+      addToast({ type: 'info', message: 'This role is already in your tracker.' });
+      return;
+    }
+    const saved = applyForJob(fullJob.id, 'Saved from Find Jobs.');
+    if (saved) updateApplicationStatus(saved.id, 'Saved');
+  };
+
+  const handleToggleDetails = async (job: JobPosting) => {
+    if (expandedJobId === job.id) {
+      setExpandedJobId(null);
+      return;
+    }
+    await ensureFullJobDescription(job);
+    setExpandedJobId(job.id);
   };
 
   const handlePasteFromClipboard = async () => {
@@ -781,7 +844,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                   {job.jobDescriptionRaw}
                 </p>}
 
-                <button type="button" onClick={()=>setExpandedJobId(expandedJobId===job.id?null:job.id)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
+                <button type="button" onClick={()=>void handleToggleDetails(job)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
                   <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
                 </button>
                 {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
@@ -795,105 +858,23 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                     <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
                     <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
                   </div>
-                  <div className="flex gap-2 pt-2 border-t border-slate-700/50">
-                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const app=applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-[#060812] font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
-                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{setSelectedJobId(job.id);setActiveTab('customization')}} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Tailor Resume')}</button>
-                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>void handleSelectJob(job)} className="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold text-xs py-2.5 disabled:opacity-40 disabled:cursor-not-allowed">{t('Set as Target')}</button>
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700/50">
+                    {sanitizeExternalHttpUrl(job.url) && <a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-bold text-amber-100">{t('Apply on Company Site')} ↗</a>}
+                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const existing=applications.find(app=>app.jobId===job.id);const app=existing||applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="min-h-10 flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3 text-xs font-bold text-[#060812] disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
+                    <button type="button" onClick={()=>{setSelectedJobId(job.id);setActiveTab('vetting')}} className="min-h-10 flex-1 rounded-xl border border-slate-600 px-3 text-xs font-semibold text-slate-200">{t('Vetting Analysis')}</button>
                   </div>
                 </div>}
-                {/* Job actions; duplicate detail actions are hidden while expanded. */}
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-700/50">
-                  {expandedJobId !== job.id && (isPreviouslyTracked ? (
-                    <div
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700/80 cursor-not-allowed select-none"
-                      title="Role is already recorded in your Tracking Pipeline. Duplicate selection disabled to prevent resifting fatigue."
-                    >
-                      <BookmarkCheck className="w-3.5 h-3.5 text-amber-400" />
-                      <span>{historyBadge}</span>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => void handleSelectJob(job)}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        isSelected
-                          ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]'
-                          : isUpgrade
-                          ? 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] shadow-md'
-                          : 'bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812]'
-                      }`}
-                    >
-                      <CheckCircle className="w-3.5 h-3.5" />
-                      <span>{isSelected ? t('Active Target Position') : t('Set as Target')}</span>
+                {/* The job card has only the two primary actions; more context stays in See Details. */}
+                {expandedJobId !== job.id && (
+                  <div className="grid grid-cols-2 gap-2 border-t border-slate-700/50 pt-3">
+                    <button type="button" onClick={() => void handleOpenTailor(job)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] px-3 text-xs font-bold text-[#060812] disabled:opacity-40">
+                      <Sparkles className="h-3.5 w-3.5" /> {t('Tailor Resume')}
                     </button>
-                  ))}
-
-                  <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const saved=applyForJob(job.id,'Saved from employer search.');if(saved)updateApplicationStatus(saved.id,'Saved');}} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition disabled:opacity-40">{t('Save to Tracker')}</button>
-                  <button
-                    onClick={() =>
-                    {
-                      setSelectedJobId(job.id);
-                      setActiveTab('vetting');
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition cursor-pointer"
-                    disabled={isPreviouslyTracked}
-                  >
-                    <span>{t('Vetting Analysis')}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                  </button>
-
-                  {expandedJobId !== job.id && (() => {
-                    const validJobUrl = sanitizeExternalHttpUrl(job.url);
-                    if (validJobUrl) {
-                      return (
-                        <a
-                          href={validJobUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>{t('Apply on Company Site')}</span>
-                        </a>
-                      );
-                    }
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingUrlJobId(editingUrlJobId === job.id ? null : job.id);
-                          setInlineUrlDraft('');
-                        }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-700 text-slate-400 hover:text-slate-200 text-xs font-semibold transition cursor-pointer"
-                      >
-                        <Link2 className="w-3.5 h-3.5" />
-                        <span>Attach Link</span>
-                      </button>
-                    );
-                  })()}
-
-                  {expandedJobId !== job.id && (<button
-                    onClick={() => {
-                      setSelectedJobId(job.id);
-                      if (!resumeIngested) {
-                        addToast({
-                          type: 'warning',
-                          title: 'Action Gated',
-                          message: 'Add your master resume in the Intake tab to unlock AI tailoring.'
-                        });
-                      }
-                      setActiveTab('customization');
-                    }}
-                    title={
-                      !resumeIngested
-                        ? 'Add your master resume in the Intake tab to unlock AI tailoring'
-                        : 'Tailor application kit for this position'
-                    }
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition cursor-pointer ml-auto"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{t('Tailor Resume')}</span>
-                  </button>)}
-                </div>
+                    <button type="button" disabled={isPreviouslyTracked} onClick={() => void handleSaveJob(job)} className="min-h-11 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-100 disabled:opacity-40">
+                      {t('Save Job')}
+                    </button>
+                  </div>
+                )}
 
                 {editingUrlJobId === job.id && (
                   <form
@@ -942,9 +923,10 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
 
       {/* Rejection Deduplication Collision Warning Modal */}
       {collisionRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+        <div data-byoc-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
           <div className="w-full max-w-md bg-slate-800 border-2 border-rose-500/60 rounded-3xl p-6 shadow-2xl relative text-left">
             <button
+              data-byoc-modal-close="true"
               onClick={() => setCollisionRecord(null)}
               className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg"
             >
@@ -1003,7 +985,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
 
       {/* Modal: Add a Job */}
       {showAddJobModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
+        <div data-byoc-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
           <div className="w-full max-w-xl bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl relative text-left my-8">
             <h3 className="text-lg font-bold text-white mb-1">
               Add Custom Job Description
@@ -1150,6 +1132,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-700/80">
                 <button
                   type="button"
+                  data-byoc-modal-close="true"
                   onClick={() => setShowAddJobModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold"
                 >
@@ -1166,6 +1149,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
           </div>
         </div>
       )}
+      {tailoringJob && <TailorResumeView job={tailoringJob} onClose={() => setTailoringJob(null)} />}
     </div>
   );
 };
