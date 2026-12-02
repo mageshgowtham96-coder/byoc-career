@@ -98,6 +98,21 @@ describe('offline resume parsing', () => {
     expect(parsed.skills.technical).not.toContain('Tools');
   });
 
+  it('extracts named competencies from labelled experience bullets and certifications', () => {
+    const parsed = parseRawResumeToStructured([
+      'Candidate Name',
+      'Risk Analyst',
+      'Work Experience',
+      'Risk Analyst at Example Bank',
+      '2021 - 2024',
+      '- Regulatory Compliance: Reviewed internal audit controls and policy exceptions.',
+      'Certifications',
+      'Certified Anti-Money Laundering Specialist'
+    ].join('\n'));
+    expect(parsed.skills.technical).toContain('Regulatory Compliance');
+    expect(parsed.skills.technical).toContain('Certified Anti-Money Laundering Specialist');
+  });
+
   it('parses comma-separated role/company date headers and international Indian contact details', () => {
     const parsed = parseRawResumeToStructured([
       'Candidate Name',
