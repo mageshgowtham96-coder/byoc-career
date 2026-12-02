@@ -102,6 +102,7 @@ const GENERIC_QUALIFICATION_PILLS = new Set([
 export function cleanQualificationPillList(values:string[]):string[]{
   const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including']);
   return [...new Map(values.map(value=>value.trim().replace(/\s+/g,' ')).filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6&&!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase())&&!genericWords.has(value.toLowerCase())).map(value=>[value.toLowerCase(),value])).values()].slice(0,16);
+    .filter(value=>!(/^(?:strong\s+communication\s+skills|communication\s+skills|interpersonal\s+skills|team\s+player)$/i.test(value)))
 }
 export function extractQualificationPills(description:string):string[]{
   const section=description.match(/(?:qualifications|requirements|skills|what you bring|what you(?:'|’)ll need|what we(?:'|’)re looking for)([\s\S]{0,2400})/i)?.[1]||description;
@@ -166,7 +167,7 @@ export function htmlToPlainText(value:string):string {
     if(next===decoded)break;
     decoded=next;
   }
-  return decoded.replace(/<li\b[^>]*>/gi,'\n• ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+  return decoded.replace(/<li\b[^>]*>/gi,'\n• ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
 }
 
 /** Hydrate incomplete Workday and Oracle postings using their public posting endpoints. */
