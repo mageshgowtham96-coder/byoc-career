@@ -107,7 +107,7 @@ export function extractQualificationPills(description:string):string[]{
     .map(value=>value.replace(/^[\s*•\-–—]+/,'').replace(/^(?:required|preferred|must have|nice to have)\s*:\s*/i,'').trim().replace(/[.!]+$/,''))
     .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6&&!/:$/.test(value))
     .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase()))
-    .filter(value=>!/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must be|ability to)\\b/i.test(value))
+    .filter(value=>!/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must be|ability to)\b/i.test(value))
     .filter(value=>!/\b(?:we are|you will|you must|the successful candidate|equal opportunity)\b/i.test(value));
   return [...new Map(candidates.map(value=>[value.toLowerCase(),value])).values()].slice(0,16);
 }
