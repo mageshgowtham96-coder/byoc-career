@@ -413,21 +413,22 @@ async function extractDocxText(file: File): Promise<string> {
  */
 function normalizeExplicitSkillLines(skillLines: string[]): string[] {
   const sourceLines = skillLines.map(line => line.trim()).filter(Boolean);
-  const filteredLines = sourceLines.filter((line, index) => {
+  const filteredLines = sourceLines.map((line, index) => {
     const next = sourceLines[index + 1] || '';
-    // Skip short category labels without resetting the buffer: wrapped skill
-    // phrases can continue across visual category headings in extracted PDFs.
-    const isCategoryHeading =
-      line.split(/\s+/).length <= 5 &&
-      !/[,;|•.!?:]/.test(line) &&
-      /[,;|•]/.test(next);
-    return !isCategoryHeading;
+    // Ignore short category labels, but flush the preceding completed list so
+    // the next category starts a new list rather than merging with it.
+    const isCategoryHeading = line.split(/\s+/).length <= 5 && !/[,;|•.!?:]/.test(line) && /[,;|•]/.test(next);
+    return isCategoryHeading ? '\u0000' : line;
   });
   const unwrapped: string[] = [];
   let buffer = '';
 
   for (const rawLine of filteredLines) {
     if (rawLine === '\u0000') {
+      if (buffer) unwrapped.push(buffer);
+      buffer = '';
+      continue;
+    }
       if (buffer) unwrapped.push(buffer);
       buffer = '';
       continue;
