@@ -761,7 +761,7 @@ ${email.body}`);
             <div className="pt-4 mt-3 border-t border-slate-700/80 flex items-center justify-between gap-2 shrink-0 flex-wrap">
               {confirmArchiveId === selectedApp.id ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-rose-300 font-medium">Permanently delete this application?</span>
+                  <span className="text-xs text-rose-300 font-medium">{t('Permanently delete this application?')}</span>
                   <button
                     type="button"
                     onClick={() => {
