@@ -815,7 +815,7 @@ export const IntakeTab: React.FC = () => {
                 onClick={() => setActiveTab('sourcing')}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold transition shadow-sm cursor-pointer"
               >
-                <span>{t('Find Jobs')}</span>
+                <span>{t('Continue to Find Jobs')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>

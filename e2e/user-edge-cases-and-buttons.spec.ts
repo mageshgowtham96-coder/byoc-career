@@ -141,12 +141,13 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const blankPdf = await PDFDocument.create();
     blankPdf.addPage();
     await fileInput.setInputFiles({ name: 'scanned-empty-text.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await blankPdf.save()) });
-    await expect(page.getByText(/Manual Paste Fallback/i)).toBeVisible();
+    await expect(page.getByText('Paste Resume Text', { exact: true })).toBeVisible();
+    await expect(page.getByText('Extraction Unsupported', { exact: true })).toBeVisible();
     await expect(page.getByPlaceholder(/Paste full resume text here/i)).toBeVisible();
 
     await page.getByPlaceholder(/Paste full resume text here/i).fill(sampleResume);
     await page.getByRole('button', { name: 'Parse Pasted Content' }).click();
-    await expect(page.getByText('Mandatory Review Gate — Confirm Before Saving')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Review Your Extracted Resume', { exact: true })).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Approve & Save to Master Profile' }).click();
     await expect(page.getByText('Master Resume Saved ✓')).toBeVisible({ timeout: 10_000 });
 
