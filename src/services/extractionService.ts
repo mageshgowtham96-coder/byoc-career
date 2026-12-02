@@ -413,60 +413,31 @@ async function extractDocxText(file: File): Promise<string> {
  */
 function normalizeExplicitSkillLines(skillLines: string[]): string[] {
   const sourceLines = skillLines.map(line => line.trim()).filter(Boolean);
-  const filteredLines = sourceLines.map((line, index) => {
+  const contentLines = sourceLines.filter((line, index) => {
     const next = sourceLines[index + 1] || '';
-    // Ignore short category labels, but flush the preceding completed list so
-    // the next category starts a new list rather than merging with it.
-    const isCategoryHeading = line.split(/\s+/).length <= 5 && !/[,;|•.!?:]/.test(line) && /[,;|•]/.test(next);
-    return isCategoryHeading ? '\u0000' : line;
+    // Skip short category labels such as "Customer Operations" and "Tools".
+    // Do not discard the skill lines on either side of these labels.
+    const isCategoryHeading =
+      line.split(/\s+/).length <= 5 &&
+      !/[,;|•.!?:]/.test(line) &&
+      /[,;|•]/.test(next);
+    return !isCategoryHeading;
   });
-  const unwrapped: string[] = [];
-  let buffer = '';
 
-  for (const rawLine of filteredLines) {
-    if (rawLine === '\u0000') {
-      if (buffer) unwrapped.push(buffer);
-      buffer = '';
-      continue;
-    }
-    const line = rawLine.trim();
-    if (!line) continue;
-    const nextStartsBullet = /^[•*\-]+\s*/.test(line);
-    const cleanedLine = line.replace(/^[•*\-]+\s*/, '').trim();
-    if (!cleanedLine) continue;
-
-    // Rejoin words split by a line-ending hyphen before tokenizing skill lists.
-    if (buffer && /[A-Za-z]-$/.test(buffer) && /^[a-z]/.test(cleanedLine)) {
-      buffer = buffer.slice(0, -1) + cleanedLine;
-      continue;
-    }
-
-    if (!buffer) {
-      buffer = cleanedLine;
-      continue;
-    }
-
-    const openParentheses = (buffer.match(/\(/g) || []).length - (buffer.match(/\)/g) || []).length;
-    const bufferEndsBoundary = /[,;|.]$/.test(buffer);
-    if (openParentheses > 0 || (!bufferEndsBoundary && !nextStartsBullet)) {
-      buffer = `${buffer} ${line.trim()}`;
-      continue;
-    }
-
-    unwrapped.push(buffer);
-    buffer = cleanedLine;
-  }
-
-  // Flush the final buffered line; otherwise a trailing wrapped skill is lost.
-  if (buffer) unwrapped.push(buffer);
+  // PDF/DOCX extraction often wraps the last word of one comma-separated
+  // skill item onto the next line. Join lowercase-to-lowercase wraps only;
+  // an uppercase next line remains a distinct skill group.
+  const normalizedText = contentLines.join('\n')
+    .replace(/([A-Za-z])-\s*\n\s*([a-z])/g, '$1$2')
+    .replace(/([a-z])\s*\n\s*([a-z])/g, '$1 $2');
 
   const chips: string[] = [];
-  for (const line of unwrapped) {
+  for (const line of normalizedText.split('\n')) {
     let token = '';
     let parenthesisDepth = 0;
     const pushToken = () => {
       const value = token.trim().replace(/\.+$/, '').trim();
-      if (value.length >= 2 && value.length <= 60 && !chips.some((existing) => existing.toLowerCase() === value.toLowerCase())) {
+      if (value.length >= 2 && value.length <= 60 && !chips.some(existing => existing.toLowerCase() === value.toLowerCase())) {
         chips.push(value);
       }
       token = '';
