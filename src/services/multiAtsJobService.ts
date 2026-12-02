@@ -64,7 +64,7 @@ export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, 
   if(!terms.length)return 0;
   const expanded=terms.flatMap(term=>[term,...(OCCUPATION_ALIASES[term]||[])]);
   const titleTokens=tokens(job.title),title=new Set(titleTokens),body=new Set(tokens(job.jobDescriptionRaw));
-  const normalizedQuery=terms.join(' '),normalizedTitle=titleTokens.join(' ');
+  const normalizedQuery=tokens(query).join(' '),normalizedTitle=titleTokens.join(' ');
   if(normalizedTitle===normalizedQuery)return 100;
   if(normalizedTitle.includes(normalizedQuery))return 95;
   const titleText=' '+job.title.toLowerCase()+' ';
