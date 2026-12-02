@@ -72,12 +72,13 @@ export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, 
   return Math.min(100,Math.round((titleHits/expanded.length)*75+(bodyHits/expanded.length)*25));
 }
 export function rankAtsJobs(jobs:JobPosting[], query:string, city:string):JobPosting[] {
-  const preferred=tokens(city)[0]||'';
+  const preferred=tokens(city);
   return [...jobs].sort((a,b)=>{
     const scoreA=a.fitScore??-1,scoreB=b.fitScore??-1;
     if(scoreA!==scoreB)return scoreB-scoreA;
-    const ac=preferred && tokens(a.location).includes(preferred)?1:0;
-    const bc=preferred && tokens(b.location).includes(preferred)?1:0;
+    const aLocation=new Set(tokens(a.location)),bLocation=new Set(tokens(b.location));
+    const ac=preferred.some(token=>aLocation.has(token))?1:0;
+    const bc=preferred.some(token=>bLocation.has(token))?1:0;
     if(ac!==bc)return bc-ac;
     const aBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(a.location);
     const bBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(b.location);
