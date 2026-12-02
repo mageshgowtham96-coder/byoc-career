@@ -66,6 +66,19 @@ const globalCityIndex = City.getAllCities().map(city => {
   const state = allStatesByCode.get(`${city.countryCode}:${city.stateCode}`) || city.stateCode;
   return { label: formatCity(city.name, state), name: city.name, state, population: 0, importance: 0, isStateName: allStateNames.has(normalize(city.name)), isPrimary: !/[()]/.test(city.name) && city.name.length <= 35, isSaved: false };
 });
+const indianCityNames = new Set(offlineCityIndex.map(city => normalize(city.name)));
+const indianStateNames = new Set(State.getStatesOfCountry('IN').map(state => normalize(state.name)));
+
+/** Strictly accepts India-tagged roles or locations matching the offline Indian city/state index. */
+export function isIndiaLocation(location: string, description = ''): boolean {
+  const cleanLocation = normalize(location);
+  const cleanDescription = normalize(description);
+  if (/\\b(india|bharat)\\b/i.test(cleanLocation)) return true;
+  const parts = cleanLocation.split(/[,/|;()–—-]+/).map(normalize).filter(Boolean);
+  if (parts.some(part => indianCityNames.has(part) || indianStateNames.has(part))) return true;
+  return /\\b(remote|anywhere)\\b/i.test(cleanLocation) && /\\bindia\\b/i.test(cleanDescription);
+}
+
 export function getCitySuggestions(query: string, savedLocations: string[] = [], geocodedResults: NominatimCityResult[] = []): string[] {
   const q = normalize(query);
   if (q.length < 1) return [];
