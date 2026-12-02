@@ -212,37 +212,14 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
 
 
   const handleSelectJob = async (job: JobPosting) => {
-    // Check Rejection Deduplication Guard
     const check = checkRejectionCollision(job.company, job.title);
     if (check.isCollision && check.pastRecord) {
       setCollisionRecord({ job, pastApp: check.pastRecord });
-      addToast({
-        type: 'warning',
-        title: 'Previous Rejection History Located for this Role',
-        message: `A past rejection was recorded for ${job.title} at ${job.company}. Review history logs to avoid wasteful repeated submissions.`
-      });
-      return;
-    }
-
-    setSelectedJobId(job.id);
-      const cleanUrl=sanitizeExternalHttpUrl(job.url);
-      const cachedFull=cleanUrl?jobs.find(j=>sanitizeExternalHttpUrl(j.url)===cleanUrl&&((j.jobDescriptionRaw||'').trim().length>=500)):undefined;
-      if(cachedFull){setJobs(jobs.map(j=>j.id===job.id?{...job,...cachedFull,id:job.id}:j));addToast({type:'info',title:'Cached Full JD Reused',message:'This job description was already retrieved; no second page fetch was needed.'});return;}
-      try{
-        const resolved=await fetchAndExtractJobFromUrl(job.url);
-        const match=calculateHonestMatch(resolved,masterResume);
-        const full={...job,...resolved,id:job.id,source:'JobsEveryHour (Full JD Retrieved)',fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.score===null?match.statusText:undefined};
-        setJobs(jobs.map(j=>j.id===job.id?full:j));
-        addToast({type:'success',title:'Full Job Description Retrieved',message:'This listing is now scored against your resume.'});
-      }catch(err){addToast({type:'warning',title:'Could Not Retrieve Full JD',message:err instanceof Error?err.message:'Paste the full JD manually to score this role.'});setCustomTitle(job.title);setCustomCompany(job.company);setCustomUrl(job.url);setShowAddJobModal(true);}
+      addToast({ type: 'warning', title: 'Previous Rejection History Located for this Role', message: `A past rejection was recorded for ${job.title} at ${job.company}. Review history logs to avoid wasteful repeated submissions.` });
       return;
     }
     setSelectedJobId(job.id);
-    addToast({
-      type: 'info',
-      title: 'Target Position Set',
-      message: `Selected ${job.title} at ${job.company} for Vetting & Customization.`
-    });
+    addToast({ type: 'info', title: 'Target Position Set', message: `Selected ${job.title} at ${job.company} for Vetting & Customization.` });
   };
 
   const handlePasteFromClipboard = async () => {
