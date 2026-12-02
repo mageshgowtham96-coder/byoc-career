@@ -653,7 +653,6 @@ export const IntakeTab: React.FC = () => {
               setIsDragging(false);
               if (!isProcessing) handleFileDrop(e.dataTransfer.files);
             }}
-            onClick={() => !isProcessing && fileInputRef.current?.click()}
             className={`relative border-2 border-dashed rounded-3xl p-8 text-center transition-all flex flex-col items-center justify-center min-h-[220px] ${
               isProcessing
                 ? 'border-amber-500/70 bg-amber-950/30 cursor-wait shadow-xl shadow-amber-500/10'
@@ -668,7 +667,7 @@ export const IntakeTab: React.FC = () => {
               accept=".pdf,.docx,.txt,.md"
               aria-label="Upload resume file"
               title="Upload resume file"
-              className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+              className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 focus-visible:opacity-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
               disabled={isProcessing}
               onChange={(e) => handleFileDrop(e.target.files)}
             />
