@@ -789,13 +789,19 @@ export function parseRawResumeToStructured(
     }
   }
 
-  const crossSectionEvidence = [
-    ...experiences.flatMap(experience => experience.bullets || []),
-    ...projects.flatMap(project => [project.title, project.description, ...(project.technologies || [])]),
-    ...certifications.map(certification => certification.name)
-  ].filter(Boolean);
-  for (const phrase of normalizeExplicitSkillLines(crossSectionEvidence)) {
-    if (!technicalSkills.some(skill => skill.toLowerCase() === phrase.toLowerCase())) technicalSkills.push(phrase);
+  const crossSectionEvidenceGroups = [
+    ...(experiences || []).flatMap(experience => (experience.bullets || []).map(bullet => [bullet])),
+    ...(projects || []).flatMap(project => [
+      [project.title],
+      [project.description],
+      ...(project.technologies || []).map(technology => [technology])
+    ]),
+    ...(certifications || []).map(certification => [certification.name])
+  ];
+  for (const group of crossSectionEvidenceGroups) {
+    for (const phrase of normalizeExplicitSkillLines(group.filter(Boolean))) {
+      if (!technicalSkills.some(skill => skill.toLowerCase() === phrase.toLowerCase())) technicalSkills.push(phrase);
+    }
   }
 
   return {
