@@ -250,9 +250,9 @@ export async function parseResumeWithGemini(
 ): Promise<MasterResume> {
   const rawText = localProfile.rawText.trim();
   if (!rawText) throw new GeminiApiError('The extracted resume text is empty.', 400, 'RESUME_TEXT_EMPTY');
-  if (rawText.length > 6000) {
+  if (rawText.length > 24000) {
     throw new GeminiApiError(
-      'This resume exceeds the 6,000-character limit for optional AI structuring. The local parsed version is still available.',
+      'This resume exceeds the 24,000-character limit for optional AI structuring. The local parsed version is still available.',
       413,
       'RESUME_TOO_LONG'
     );

@@ -478,7 +478,8 @@ export function parseRawResumeToStructured(
   pageCount: number = 1,
   charCount: number = 0
 ): MasterResume {
-  const lines = rawText.split('\n').map((l) => l.trim()).filter(Boolean);
+  const normalizedText = rawText.replace(/([A-Za-z])-\s*\n\s*([a-z])/g, '$1$2');
+  const lines = normalizedText.split('\n').map((l) => l.trim()).filter(Boolean);
 
   // 1. Contact Info Extraction (strictly from regex matches)
   const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
@@ -665,7 +666,7 @@ export function parseRawResumeToStructured(
           const parsed = parseHeader(headerOnLine || line);
           current = { role: parsed.role, company: parsed.company, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
         }
-      } else if (looksHeader && current && (bullets.length > 0 || current.role || current.company)) {
+      } else if (looksHeader && /\s+(?:at|@)\s+|\s+[|•]\s+|\s+[—–-]\s+/.test(line) && current && (bullets.length > 0 || current.role || current.company)) {
         flush();
         const parsed = parseHeader(line);
         current = { role: parsed.role, company: parsed.company };
@@ -675,16 +676,16 @@ export function parseRawResumeToStructured(
       } else if (isBullet && current) {
         const text = line.replace(/^[•*\-]+\s*|^\d+[.)]\s*/, '').trim();
         if (text) bullets.push(text);
-      } else if (current && line.length > 12 && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
+      } else if (current && line.length > 2 && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
         const previousBullet = bullets[bullets.length - 1];
-        if (previousBullet && !/[.!?]$/.test(previousBullet)) {
+        if (previousBullet) {
           bullets[bullets.length - 1] = /[A-Za-z]-$/.test(previousBullet) && /^[a-z]/.test(line)
             ? previousBullet.slice(0, -1) + line
             : previousBullet + ' ' + line;
         } else {
           bullets.push(line);
         }
-      } else if (!current && looksHeader) {
+      } else if (!current && looksHeader && /\s+(?:at|@)\s+|\s+[|•]\s+|\s+[—–-]\s+/.test(line)) {
         const parsed = parseHeader(line);
         current = { role: parsed.role, company: parsed.company };
       }

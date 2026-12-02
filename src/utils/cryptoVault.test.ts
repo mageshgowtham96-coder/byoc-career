@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import {
   VAULT_STORAGE_KEY,
@@ -102,13 +102,13 @@ describe('Crypto Vault Core', () => {
   });
 
   describe('deriveVaultKey passphrase encoding', () => {
-    it('uses the exact UTF-8 passphrase bytes and stable PBKDF2 parameters', async () => {
+    it('trims mobile-added surrounding whitespace and keeps stable PBKDF2 parameters', async () => {
       const passphrase = '  pässword 🔐  ';
       await deriveVaultKey(passphrase, new Uint8Array(16));
       const importCall = mockCrypto.subtle.importKey.mock.calls[0];
       expect(importCall[0]).toBe('raw');
       expect(Array.from(importCall[1] as Uint8Array)).toEqual(
-        Array.from(new TextEncoder().encode(passphrase))
+        Array.from(new TextEncoder().encode(passphrase.trim()))
       );
       const deriveParams = mockCrypto.subtle.deriveKey.mock.calls[0][0] as Pbkdf2Params;
       expect(deriveParams.name).toBe('PBKDF2');
@@ -153,6 +153,32 @@ describe('Crypto Vault Core', () => {
       expect(hasDemoWorkspaceIdentity(null)).toBe(false);
     });
   });
+
+  it('decrypts after logout when mobile keyboards add trailing password spaces', async () => {
+    const previousCrypto = global.crypto;
+    Object.defineProperty(global, 'crypto', { value: webcrypto, writable: true });
+    try {
+      const data = {
+        masterResume: null, jobs: [], selectedJobId: null, tailoredArtifacts: {},
+        applications: [], unsavedQueue: [], candidatePreferences: {}
+      } as DecryptedVaultData;
+      const meta: VaultEnvelope['meta'] = {
+        id: 'password-whitespace-regression', name: 'Test User', email: 'test@example.com',
+        biometricEnabled: false, updatedAt: new Date().toISOString()
+      };
+      const { envelope } = await encryptVault(data, 'mobile-password ', meta, 'BYOC-TEST-RECOVERY');
+      expect(hasActiveVaultKey()).toBe(true);
+      lockVaultSession();
+      expect(hasActiveVaultKey()).toBe(false);
+      const decrypted = await decryptVault(envelope, 'mobile-password');
+      expect(decrypted).toEqual(data);
+      expect(hasActiveVaultKey()).toBe(true);
+    } finally {
+      lockVaultSession();
+      Object.defineProperty(global, 'crypto', { value: previousCrypto, writable: true });
+    }
+  });
+
 });
 
 describe('Legacy Migration', () => {
