@@ -83,6 +83,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
   const [searchPage,setSearchPage]=useState(1);
   const [jobUrlInput,setJobUrlInput]=useState('');
   const [isAutoImporting,setIsAutoImporting]=useState(false);
+  const [jobImportStatus,setJobImportStatus]=useState('');
+  const [focusPasteOnOpen,setFocusPasteOnOpen]=useState(false);
 
   // Portal Shortcut Builder & Inline Listing URL Editor
   const [showAddShortcutForm, setShowAddShortcutForm] = useState(false);
@@ -181,15 +183,18 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
     try{
       const cleanUrl=sanitizeExternalHttpUrl(url);
       const cached=cleanUrl?jobs.find(j=>sanitizeExternalHttpUrl(j.url)===cleanUrl&&(j.jobDescriptionRaw||'').trim().length>=500):undefined;
-      if(cached){setSelectedJobId(cached.id);setJobUrlInput('');addToast({type:'info',title:'Already Imported',message:'Reusing the locally cached job description; no page fetch was needed.'});return;}
+      if(cached){setSelectedJobId(cached.id);setJobUrlInput('');setJobImportStatus('Job already imported. Reused the locally cached description.');addToast({type:'info',title:'Already Imported',message:'Reusing the locally cached job description; no page fetch was needed.'});return;}
       const extracted=await fetchAndExtractJobFromUrl(url);
       const match=calculateHonestMatch(extracted,masterResume);
       const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
-      addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');
+      addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');setJobImportStatus('Job imported successfully. Full description is available for on-device matching.');
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
-    }catch{
-      addToast({type:'info',title:'Manual Description Needed',message:'We could only read part of this page. Please paste the full job description below so your match score is accurate.'});
+    }catch(err){
+      const message=err instanceof Error?err.message:'This site could not be read automatically. Paste the full job description to continue.';
+      setJobImportStatus(message);
+      addToast({type:'info',title:'Manual Description Needed',message});
       setCustomUrl(url);
+      setFocusPasteOnOpen(true);
       setShowAddJobModal(true);
     }
     finally{setIsAutoImporting(false);}
@@ -549,8 +554,9 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
           <input value={jobUrlInput} onChange={e=>setJobUrlInput(e.target.value)} placeholder={t('Paste a job link (URL)')} className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
           <button type="button" disabled={isAutoImporting||!jobUrlInput.trim()} onClick={()=>void handleAutoImportUrl()} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] text-[#060812] text-xs font-bold disabled:opacity-50">{isAutoImporting?t('Reading…'):t('Import Job')}</button>
         </div>
+        {jobImportStatus&&<div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">{jobImportStatus}</div>}
         <div className="flex items-center gap-2 text-[11px] text-slate-500"><span className="h-px flex-1 bg-slate-800"/><span>{t('Or paste job description text')}</span><span className="h-px flex-1 bg-slate-800"/></div>
-        <button type="button" onClick={()=>setShowAddJobModal(true)} className="w-full px-3 py-2 rounded-lg border border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10 text-amber-200 text-xs font-semibold">{t('Or paste job description text')}</button>
+        <button type="button" onClick={()=>setShowAddJobModal(true)} className="w-full px-3 py-2 rounded-lg border border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10 text-amber-200 text-xs font-semibold">{t('Paste Job Description Text')}</button>
       </section>
 
       {/* Local Position Search Feedback */}
@@ -1122,6 +1128,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                   <button type="button" onClick={handlePasteFromClipboard} className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 text-xs font-bold shadow-sm shadow-amber-400/20 hover:brightness-110">Paste From Clipboard</button>
                 </div>
                 <textarea
+                  id="paste-job-description"
+                  autoFocus={focusPasteOnOpen}
                   rows={6}
                   value={customRawJD}
                   onChange={(e) => setCustomRawJD(e.target.value)}
