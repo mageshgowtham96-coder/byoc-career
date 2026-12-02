@@ -313,7 +313,7 @@ export const TrackingTab: React.FC = () => {
 
       {/* Application Snapshot & Raw JD Inspector Modal */}
       {selectedApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
+        <div data-byoc-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
           <div className="w-full max-w-2xl bg-slate-800 border border-slate-700 rounded-3xl p-5 sm:p-6 shadow-2xl relative text-left my-8 max-h-[90vh] flex flex-col">
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-700 shrink-0">
@@ -363,7 +363,7 @@ export const TrackingTab: React.FC = () => {
                         className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 font-semibold"
                       >
                         <ExternalLink className="w-3 h-3" />
-                        <span>Verify on Original Site ↗</span>
+                        <span>{t('Apply on Company Site')} ↗</span>
                       </a>
                     ) : null;
                   })()}
@@ -371,6 +371,7 @@ export const TrackingTab: React.FC = () => {
               </div>
 
               <button
+                data-byoc-modal-close="true"
                 onClick={() => {
                   setSelectedApp(null);
                   setShowRejectionForm(false);
@@ -760,7 +761,7 @@ ${email.body}`);
             <div className="pt-4 mt-3 border-t border-slate-700/80 flex items-center justify-between gap-2 shrink-0 flex-wrap">
               {confirmArchiveId === selectedApp.id ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-rose-300 font-medium">Remove from pipeline?</span>
+                  <span className="text-xs text-rose-300 font-medium">Permanently delete this application?</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -770,7 +771,7 @@ ${email.body}`);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer"
                   >
-                    Confirm Remove
+                    {t('Confirm Delete')}
                   </button>
                   <button
                     type="button"
@@ -787,7 +788,7 @@ ${email.body}`);
                   className="flex items-center gap-1.5 text-xs text-rose-400 hover:text-rose-300 transition cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Archive Application</span>
+                  <span>{t('Delete Application')}</span>
                 </button>
               )}
 
