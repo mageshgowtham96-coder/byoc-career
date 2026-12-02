@@ -616,6 +616,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
           )
         ) : (
           pagedJobs.jobs.map((job) => {
+            const preferredCityToken=optionalLocation.split(',')[0].trim().toLowerCase();
+            const locationScope=preferredCityToken&&job.location.toLowerCase().includes(preferredCityToken)?'Preferred City':/india|remote|anywhere/i.test(job.location)?'India-wide / Remote':'Other City';
             const isSelected = selectedJobId === job.id;
             const isUpgrade = Boolean(job.isRoleUpgrade);
             const isPreviouslyTracked = isJobPreviouslyTracked(job.company, job.title);
@@ -690,6 +692,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null }> = ({ share
                         <MapPin className="w-3.5 h-3.5 text-slate-500" />
                         {job.location} ({job.workplaceType})
                       </span>
+                      <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">{t(locationScope)}</span>
                       <span className="flex items-center gap-1 text-emerald-400 font-medium">
                         <DollarSign className="w-3.5 h-3.5" />
                         {job.salary}
