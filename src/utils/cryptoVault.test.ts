@@ -101,6 +101,22 @@ describe('Crypto Vault Core', () => {
     });
   });
 
+  describe('deriveVaultKey passphrase encoding', () => {
+    it('uses the exact UTF-8 passphrase bytes and stable PBKDF2 parameters', async () => {
+      const passphrase = '  pässword 🔐  ';
+      await deriveVaultKey(passphrase, new Uint8Array(16));
+      const importCall = mockCrypto.subtle.importKey.mock.calls[0];
+      expect(importCall[0]).toBe('raw');
+      expect(Array.from(importCall[1] as Uint8Array)).toEqual(
+        Array.from(new TextEncoder().encode(passphrase))
+      );
+      const deriveParams = mockCrypto.subtle.deriveKey.mock.calls[0][0] as Pbkdf2Params;
+      expect(deriveParams.name).toBe('PBKDF2');
+      expect(deriveParams.iterations).toBe(100000);
+      expect(deriveParams.hash).toBe('SHA-256');
+    });
+  });
+
   describe('sha256Hex', () => {
     it('produces deterministic SHA-256 hex output', async () => {
       const hash1 = await sha256Hex('test input');
