@@ -104,10 +104,15 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
       const host='https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com';
       const base=host+'/wday/cxs/'+board.tenant+'/'+board.site;
       data=await request(base+'/jobs','POST',{appliedFacets:{},limit:20,offset:0,searchText:query});
-      const jobs:JobPosting[]=(data.jobPostings||[]).map((x:any)=>mapJob({...x,url:host+basePath(x.externalPath),description:x.jobDescription||x.bulletFields?.join(' ')},board)).filter(Boolean);
-      return Promise.all(jobs.slice(0,5).map(async job=>{
-        try{const detail=await request(base+new URL(job.url).pathname.replace(base,'') );const desc=text(detail.jobPostingInfo?.jobDescription||detail.jobDescription||detail.description);return desc?{...job,jobDescriptionRaw:desc}:job;}catch{return job;}
-      })).then(top=>[...top,...jobs.slice(5)]);
+      const jobs=(data.jobPostings||[]).map((raw:any)=>({
+        job:mapJob({...raw,url:host+'/'+board.site+basePath(raw.externalPath),location:raw.locationsText||raw.location,description:raw.jobDescription||raw.bulletFields?.join(' ')},board),
+        externalPath:text(raw.externalPath)
+      })).filter((entry:any):entry is {job:JobPosting;externalPath:string}=>Boolean(entry.job));
+      jobs.sort((a:any,b:any)=>matchAtsRole(b.job,query)-matchAtsRole(a.job,query));
+      const details=await Promise.all(jobs.slice(0,5).map(async(entry:any)=>{
+        try{const detail=await request(base+basePath(entry.externalPath));const desc=text(detail.jobPostingInfo?.jobDescription||detail.jobDescription||detail.description);return desc?{...entry.job,jobDescriptionRaw:htmlToPlainText(desc)}:entry.job;}catch{return entry.job;}
+      }));
+      return [...details,...jobs.slice(5).map((entry:any)=>entry.job)];
     }
     case 'oracle': {
       const url='https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,flexFieldsFacet.values&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS%3BWORK_LOCATIONS%3BTITLES%3BCATEGORIES%3BORGANIZATIONS%3BPOSTING_DATES%3BFLEX_FIELDS,limit=25,keyword='+encodeURIComponent(query)+',locationId=300000000289360';
@@ -117,8 +122,9 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
   }
 }
 function basePath(path:string|undefined):string{return path?path.startsWith('/')?path:'/'+path:'/';}
+function htmlToPlainText(value:string):string{return value.replace(/<\\/p>|<\\/div>|<br\\s*\\/?\s*>/gi,'\\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' ').trim();}
 export async function searchMultiAtsJobs(query:string,city:string,resume:MasterResume|null,onProgress?:(progress:MultiAtsProgress)=>void):Promise<MultiAtsSearchResult>{
-  const key=query.trim().toLowerCase()+'|'+city.trim().toLowerCase();
+  const key=query.trim().toLowerCase()+'|'+city.trim().toLowerCase()+'|'+(resume?.rawText||'').slice(0,500);
   const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS)return cached.result;
   const collected:JobPosting[]=[];const sources:string[]=[];let completed=0;
   const runWave=async(boards:Board[],wave:AtsWave)=>{
