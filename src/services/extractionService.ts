@@ -429,10 +429,6 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
       buffer = '';
       continue;
     }
-      if (buffer) unwrapped.push(buffer);
-      buffer = '';
-      continue;
-    }
     const line = rawLine.trim();
     if (!line) continue;
     const nextStartsBullet = /^[•*\-]+\s*/.test(line);
