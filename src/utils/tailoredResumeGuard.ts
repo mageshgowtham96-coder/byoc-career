@@ -15,7 +15,8 @@ const CLICHES = [
 /** Verify exact 1:1 bullet mapping and prevent newly introduced numeric claims or clichés. */
 export function validateTailoredResumeStructure(
   masterResume: MasterResume,
-  bullets: TailoredBullet[]
+  bullets: TailoredBullet[],
+  narratives: string[] = []
 ): TailoredStructureCheck {
   const issues: string[] = [];
   const expected = masterResume.experiences.flatMap((experience) =>
@@ -52,6 +53,17 @@ export function validateTailoredResumeStructure(
 
   if (bullets.some((bullet) => !consumed.has(bullet))) {
     issues.push('The tailored output contains bullets that do not map to an original experience bullet.');
+  }
+
+  const sourceNumbers = new Set(numbers(masterResume.rawText || ''));
+  for (const narrative of narratives) {
+    for (const value of numbers(narrative)) {
+      if (!sourceNumbers.has(value)) issues.push(`A new numeric claim (${value}) was introduced in the summary or cover letter.`);
+    }
+    const lowered = narrative.toLocaleLowerCase();
+    if (CLICHES.some((phrase) => lowered.includes(phrase))) {
+      issues.push('A generic resume cliché was introduced in the summary or cover letter.');
+    }
   }
   return { valid: issues.length === 0, issues: [...new Set(issues)] };
 }
