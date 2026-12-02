@@ -85,7 +85,9 @@ async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Cas
 test.describe('BYOC user-facing edge cases and interactive controls', () => {
   test('external API-key links are safe; Settings link and language control work', async ({ page, diagnostics }) => {
     await register(page);
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Open quick settings', exact: true })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     const settingsLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });
     await expect(settingsLink).toHaveAttribute('href', 'https://aistudio.google.com/apikey');
@@ -294,11 +296,12 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible({ timeout: 30_000 });
 
     for (const tabName of ['My Resume', 'Find Jobs', 'Tracker', 'Settings']) {
-      await page.getByRole('button', { name: tabName, exact: true }).first().click();
+      await page.getByRole('button', { name: tabName, exact: true }).click();
       await expect(page.locator('main')).toBeVisible();
     }
 
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const backupDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export Readable Snapshot (.json)' }).click();
     const download = await backupDownload;
