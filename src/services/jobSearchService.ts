@@ -201,8 +201,8 @@ export function calculateHonestMatch(
 export function buildLocationScopeNotice(location?: string): string {
   const cleanLocation = (location || '').trim();
   return cleanLocation
-    ? `Location filter: showing locally stored or manually imported positions matching "${cleanLocation}". No external job feeds are queried.`
-    : 'Only locally stored and manually imported positions are searched. No external job feeds are queried.';
+    ? `Preferred location: ${cleanLocation}. Matching city roles appear first, followed by India-wide and remote opportunities.`
+    : 'Showing matching employer-board opportunities across India and remote locations.';
 }
 
 /**
@@ -222,14 +222,7 @@ export class LiveJobSearchEngine {
 
     const scoredJobs = deduplicateJobs(existingJobs).map((job) => {
       const honestMatch = calculateHonestMatch(job, masterResume);
-      const incompleteDiscovery=job.source==='JobsEveryHour'&&(job.jobDescriptionRaw||'').trim().length<500;
-      return {
-        ...job,
-        fitScore: incompleteDiscovery?null:honestMatch.score,
-        fitStatusText:incompleteDiscovery?'Fetching or full JD required':job.fitStatusText,
-        matchedKeywords: incompleteDiscovery?[]:honestMatch.matchedKeywords,
-        missingKeywords: incompleteDiscovery?[]:honestMatch.missingKeywords
-      };
+      return { ...job, fitScore: honestMatch.score, fitStatusText: honestMatch.statusText, matchedKeywords: honestMatch.matchedKeywords, missingKeywords: honestMatch.missingKeywords };
     });
 
     const query = (normalizedParams.query || '').toLowerCase();
@@ -274,41 +267,6 @@ export class LiveJobSearchEngine {
   }
 }
 
-
-export interface JobsEveryHourFeedJob { title?:string; company?:string; location?:string; remote?:boolean; salary?:string; posted?:string; url?:string; description?:string; jobDescription?:string; skills?:string[]; }
-export interface JobsEveryHourFeed { jobs?:JobsEveryHourFeedJob[]; total?:number; name?:string; }
-const JEH_CATEGORIES=['hardware-engineering','science-healthcare','retail-food-facilities','operations-administration','sales-business-development','skilled-trades','internships-first-jobs','software-development','accounting-finance','leadership','product-project-management','logistics-warehouse-transport','customer-service-support','cloud-devops-it','data-analytics','education-training','marketing-communications','legal-compliance','hr-recruiting','security','ai-machine-learning','jobs-by-language','writing-editing-translation','crypto-web3','design-creative'];
-const jehFeedCache=new Map<string,{at:number,jobs:JobPosting[]}>();
-const JEH_CACHE_MS=60*60*1000;
-function readJobsFeedCache(url:string){const inMemory=jehFeedCache.get(url);if(inMemory)return inMemory;try{const raw=localStorage.getItem('byoc_jeh_feed_'+encodeURIComponent(url));if(raw){const parsed=JSON.parse(raw) as {at:number,jobs:JobPosting[]};jehFeedCache.set(url,parsed);return parsed;}}catch{/* storage may be unavailable */}return undefined;}
-function writeJobsFeedCache(url:string,value:{at:number,jobs:JobPosting[]}){jehFeedCache.set(url,value);try{localStorage.setItem('byoc_jeh_feed_'+encodeURIComponent(url),JSON.stringify(value));}catch{/* storage quota/privacy mode */}}
-function mapJobsEveryHourJob(raw:JobsEveryHourFeedJob,index:number):JobPosting {
- return {id:'jeh-'+index+'-'+(raw.url||raw.title||'job'),title:raw.title||'Untitled role',company:raw.company||'Company not listed',location:raw.location||'Location unspecified',workplaceType:raw.remote?'Remote':'Unspecified',salary:raw.salary||'Undisclosed',postedDate:raw.posted||'Recently posted',jobDescriptionRaw:raw.description||raw.jobDescription||'',url:sanitizeExternalHttpUrl(raw.url)||'#',source:'JobsEveryHour',skillsRequired:raw.skills||[],fitScore:null,fitStatusText:(raw.description||raw.jobDescription||'').trim().length<500?'Fetching or full JD required':undefined,matchedKeywords:[],missingKeywords:[],experienceLevel:'Unspecified'};
-}
-/** Searches cross-industry feeds; cached category requests are limited to one per hour. */
-export class JobsEveryHourAdapter {
- async discover(query='',limit=60):Promise<JobPosting[]> {
-  const q=query.toLowerCase().trim();
-  const feeds=await Promise.all(['latest',...JEH_CATEGORIES].map(async slug=>{
-   const url=slug==='latest'?'https://jobseveryhour.com/api/v1/latest.json':'https://jobseveryhour.com/api/v1/categories/'+slug+'.json';
-   const cached=readJobsFeedCache(url);if(cached&&Date.now()-cached.at<JEH_CACHE_MS)return cached.jobs;
-   try{const res=await fetch(url,{signal:AbortSignal.timeout(15000)});if(!res.ok)throw new Error('Feed status '+res.status);const data=await res.json() as JobsEveryHourFeed;const jobs=(data.jobs||[]).map(mapJobsEveryHourJob);writeJobsFeedCache(url,{at:Date.now(),jobs});return jobs;}catch{return cached?.jobs||[];}
-  }));
-  let all=feeds.flat();
-  if(q){
-   const skillSlug=q.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-   const skillUrl='https://jobseveryhour.com/api/v1/skills/'+skillSlug+'.json';
-   const cached=readJobsFeedCache(skillUrl);
-   let skillJobs=cached&&Date.now()-cached.at<JEH_CACHE_MS?cached.jobs:[];
-   if(!skillJobs.length)try{const response=await fetch(skillUrl,{signal:AbortSignal.timeout(15000)});if(response.ok){const data=await response.json() as JobsEveryHourFeed;skillJobs=(data.jobs||[]).map(mapJobsEveryHourJob);writeJobsFeedCache(skillUrl,{at:Date.now(),jobs:skillJobs});}}catch{/* category results still searchable */}
-   all=all.concat(skillJobs);
-  }
-  const unique=deduplicateJobs(all);
-  return (q?unique.filter(j=>j.title.toLowerCase().includes(q)||j.company.toLowerCase().includes(q)||j.location.toLowerCase().includes(q)||j.jobDescriptionRaw.toLowerCase().includes(q)||q.split(' ').every(word=>j.title.toLowerCase().includes(word))):unique).slice(0,limit);
-
- }
-}
-export const jobsEveryHourAdapter=new JobsEveryHourAdapter();
 
 export interface ExtractedJobDetails { title:string;company:string;location:string;workplaceType:JobPosting['workplaceType'];skillsRequired:string[];jobDescriptionRaw:string; }
 const urlImportCache=new Map<string,JobPosting>();
