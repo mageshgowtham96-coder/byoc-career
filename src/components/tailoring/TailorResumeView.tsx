@@ -86,7 +86,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       const generated = await tailorResumeWithGemini(job, masterResume, geminiApiKey);
       const checks = generated.variants.map((item) => ({
         variant: item.name,
-        result: validateTailoredResumeStructure(masterResume, item.optimizedBullets, [item.tailoredSummary, item.coverLetter])
+        result: validateTailoredResumeStructure(masterResume, item.optimizedBullets, [item.tailoredSummary, item.coverLetter], item.highlightedSkills)
       }));
       const failed = checks.find((item) => !item.result.valid);
       if (failed) {
