@@ -107,7 +107,7 @@ async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
       const host='https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com';
       const base=host+'/wday/cxs/'+board.tenant+'/'+board.site;
       data=await request(base+'/jobs','POST',{appliedFacets:{},limit:20,offset:0,searchText:query});
-      return (data.jobPostings||[]).map((raw:any)=>mapJob({...raw,url:host+'/'+board.site+basePath(raw.externalPath),location:raw.locationsText||raw.location,description:raw.jobDescription||raw.bulletFields?.join(' ')},board)).filter(Boolean);
+      return (data.jobPostings||[]).map((raw:any)=>mapJob({...raw,url:host+'/'+board.site+basePath(raw.externalPath),location:raw.locationsText||raw.location,description:raw.jobDescription||raw.bulletFields?.join(' ')},board)).filter((job):job is JobPosting=>job!==null);
     }
     case 'oracle': {
       const url='https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations,flexFieldsFacet.values&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS%3BWORK_LOCATIONS%3BTITLES%3BCATEGORIES%3BORGANIZATIONS%3BPOSTING_DATES%3BFLEX_FIELDS,limit=25,keyword='+encodeURIComponent(query)+',locationId=300000000289360';
