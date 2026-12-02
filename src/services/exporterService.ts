@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import type { MasterResume, TailoredArtifact, JobPosting } from '../types';
 import type { Paragraph } from 'docx';
 import { resolveTailoredResumeForExportAndPreview } from '../utils/tailoredBulletResolver';
@@ -13,7 +16,38 @@ export interface ExportOptions {
  * Universal Mobile-Aware File Dispatcher
  * Checks navigator.canShare() to seamlessly offer iOS / Android Web Share sheet fallback
  */
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
 export async function dispatchExportFile(blob: Blob, filename: string, mimeType: string): Promise<boolean> {
+  // Native Android writes a real file before opening the system share sheet.
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const saved = await Filesystem.writeFile({
+        path: filename,
+        data: await blobToBase64(blob),
+        directory: Directory.Documents,
+        recursive: true
+      });
+      await Share.share({
+        title: filename,
+        text: `BYOC career document: ${filename}`,
+        url: saved.uri,
+        dialogTitle: 'Share your resume'
+      });
+      return true;
+    } catch (error) {
+      console.warn('Native file save/share failed; using browser fallback:', error);
+    }
+  }
+
   // Check if Web Share API is available and can share files (iOS Safari & Android Chrome)
   if (typeof navigator !== 'undefined' && 'canShare' in navigator && 'share' in navigator) {
     try {
