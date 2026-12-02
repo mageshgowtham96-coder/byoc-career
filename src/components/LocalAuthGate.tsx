@@ -229,7 +229,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
       lockVaultSession();
       setStep('unlock');
     }).finally(() => {
-      if (!cancelled) setIsProcessing(false);
+      setIsProcessing(false);
     });
 
     return () => { cancelled = true; };

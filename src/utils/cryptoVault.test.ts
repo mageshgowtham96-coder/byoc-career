@@ -173,9 +173,11 @@ describe('Crypto Vault Core', () => {
       expect(hasActiveVaultKey()).toBe(true);
       lockVaultSession();
       expect(hasActiveVaultKey()).toBe(false);
+      expect(mockLocalStorage[ACTIVE_MVK_SESSION_STORAGE_KEY]).toBeUndefined();
       const decrypted = await decryptVault(envelope, 'mobile-password');
       expect(decrypted).toEqual(data);
       expect(hasActiveVaultKey()).toBe(true);
+      expect(mockLocalStorage[ACTIVE_MVK_SESSION_STORAGE_KEY]).toBeTruthy();
     } finally {
       lockVaultSession();
       Object.defineProperty(global, 'crypto', { value: previousCrypto, writable: true });
