@@ -38,7 +38,7 @@ import {
   type DecryptedVaultData,
   type VaultEnvelope
 } from '../utils/cryptoVault';
-import { compactRejectedApplication, getApplicationCheckInStage, matchesRejectedApplication } from '../utils/applicationLifecycle';
+import { compactRejectedApplication, getApplicationCheckInStage, matchesApplicationIdentity, matchesRejectedApplication } from '../utils/applicationLifecycle';
 import {
   WORKSPACE_STORE_KEY,
   extractLegacyPlaintextFromRawStore,
@@ -686,6 +686,18 @@ export const useWizardStore = create<WizardState>()(
             });
             return null;
           }
+        }
+
+        const existingApplication = get().applications.find((app) =>
+          app.jobId === jobId || matchesApplicationIdentity(app, job.company, job.title)
+        );
+        if (existingApplication && existingApplication.status !== 'Rejected') {
+          get().addToast({
+            type: 'info',
+            title: 'Already in Tracker',
+            message: `${job.title} at ${job.company} is already saved in your tracker.`
+          });
+          return existingApplication;
         }
 
         const existingTailored = get().tailoredArtifacts[jobId];
