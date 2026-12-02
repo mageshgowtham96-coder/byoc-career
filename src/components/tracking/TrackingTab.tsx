@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
+import { cleanQualificationPillList } from '../../services/multiAtsJobService';
 import { sanitizeExternalHttpUrl } from '../../services/jobSearchService';
 import { getApplicationCheckInStage } from '../../utils/applicationLifecycle';
 import type { ApplicationRecord, ApplicationStatus } from '../../types';
@@ -448,13 +449,13 @@ export const TrackingTab: React.FC = () => {
                     </div>
                   </div>
 
-                  {selectedApp.skillsRequired && selectedApp.skillsRequired.length > 0 && (
+                  {selectedApp.skillsRequired && cleanQualificationPillList(selectedApp.skillsRequired).length > 0 && (
                     <div>
                       <span className="block text-xs font-semibold text-slate-300 mb-1.5">
                         Role Skills Snapshot
                       </span>
                       <div className="flex flex-wrap gap-1.5">
-                        {selectedApp.skillsRequired.map((skill, idx) => (
+                        {cleanQualificationPillList(selectedApp.skillsRequired).map((skill, idx) => (
                           <span
                             key={idx}
                             className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-slate-300 text-[11px] font-mono"
