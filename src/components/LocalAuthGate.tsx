@@ -426,7 +426,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
     setIsProcessing(true);
 
     try {
-      let decrypted = await decryptVault(envelope, passphrase.trim());
+      let decrypted = await decryptVault(envelope, passphrase);
       let mergedLegacy = false;
 
       if (legacyCapture?.detected && hasSensitiveLegacyData(legacyCapture)) {
