@@ -50,7 +50,7 @@ export default defineConfig(() => {
     // Relative base path ensures assets resolve correctly in Capacitor Android WebView
     // (e.g. file:///android_asset/public/ or https://localhost/ schemes)
     base: './',
-    plugins: [react(), tailwindcss(), androidIconGeneratorPlugin(), pdfJsOfflineAssetsPlugin()],
+    plugins: [react(), tailwindcss(), ...(process.env.VITEST ? [] : [androidIconGeneratorPlugin()]), pdfJsOfflineAssetsPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(process.cwd(), '.'),
