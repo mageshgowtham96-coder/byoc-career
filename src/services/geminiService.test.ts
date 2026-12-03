@@ -453,6 +453,16 @@ describe('Gemini service', () => {
       expect(result.summary).toBe('Structured summary');
       expect(result.skills.technical).toEqual(['TypeScript', 'React']);
       expect(result.experiences).toEqual(local.experiences);
+      const complete = mergeGeminiResumeProfile({
+        skills: { technical: ['SQL'], tools: ['Excel'], domains: ['Payroll'], soft: ['Accuracy'] },
+        experiences: [{ company: 'Example Services', role: 'Operations Analyst', startDate: '2021', endDate: 'Present', bullets: ['Reconciled records.'] }],
+        education: [{ institution: 'Example University', degree: 'Bachelor degree', field: 'Business', gradYear: '2020' }],
+        certifications: [{ name: 'Payroll Certification', issuer: 'Example Board', issueDate: '2022' }]
+      }, local);
+      expect(complete.skills).toEqual({ technical: ['SQL'], tools: ['Excel'], domains: ['Payroll'], soft: ['Accuracy'] });
+      expect(complete.experiences[0].bullets).toEqual(['Reconciled records.']);
+      expect(complete.education[0].degree).toBe('Bachelor degree');
+      expect(complete.certifications[0].name).toBe('Payroll Certification');
     });
 
     it('rejects malformed top-level responses', () => {
