@@ -15,6 +15,21 @@ describe('job URL extraction trust guards', () => {
     expect(result?.jobDescriptionRaw).not.toContain('<p>');
     expect(result?.extractionSource).toBe('structured-json-ld');
   });
+  it('keeps evaluative role sections while discarding company overview and benefit prose', () => {
+    const description = [
+      '<h2>About the Company</h2><p>We are a global organization with a vibrant culture and exciting story.</p>',
+      '<h2>Responsibilities</h2><p>Coordinate payroll reconciliation and maintain accurate operational records.</p>',
+      '<h2>Benefits &amp; Perks</h2><p>Enjoy paid time off, free meals and team events.</p>',
+      '<h2>Requirements</h2><p>Experience with payroll reconciliation and Excel reporting.</p>'
+    ].join('');
+    const html = `<script type="application/ld+json">${JSON.stringify({'@type':'JobPosting',title:'Payroll Specialist',hiringOrganization:{name:'Example Employer'},description})}</script>`;
+    const result = extractJobPostingFromHtml(html);
+    expect(result?.jobDescriptionRaw).toContain('Coordinate payroll reconciliation');
+    expect(result?.jobDescriptionRaw).toContain('Excel reporting');
+    expect(result?.jobDescriptionRaw).not.toContain('global organization');
+    expect(result?.jobDescriptionRaw).not.toContain('paid time off');
+  });
+
   it('extracts long job descriptions from Next.js __NEXT_DATA__ hydrated payloads', () => {
     const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({props:{pageProps:{job:{job_title:'Operations Manager',company_name:'Veho Tech Inc',job_description:'<p>'+longDescription+'</p>',responsibilities:'Lead ground operations.'}}}})}</script>`;
     const result = extractJobPostingFromHtml(html);
