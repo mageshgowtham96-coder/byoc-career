@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { extractJobPostingFromHtml, parseReaderMarkdown, importJobFromUrl, parsePastedJobDescription } from '../jobUrlImporter';
+import { extractJobPostingFromHtml, parseReaderMarkdown, importJobFromUrl, parsePastedJobDescription, decodeHtmlEntities } from '../jobUrlImporter';
 
 const longDescription = ('Responsibilities include designing, building, testing and maintaining reliable services. ' +
   'Required qualifications include communication, documentation, collaboration and problem solving. ').repeat(3);
@@ -96,5 +96,14 @@ Responsibilities include troubleshooting user issues, documenting solutions, and
     expect(parsed.skills).toContain('Python');
     expect(parsed.skills).toContain('SQL');
     expect(parsed.skills).toContain('Customer Support');
+  });
+});
+
+
+describe('HTML entity decoding', () => {
+  it('decodes up to three layers of nested entities', () => {
+    expect(decodeHtmlEntities('&amp;amp;amp;#39;')).toBe("'");
+    expect(decodeHtmlEntities('&amp;lt;strong&amp;gt;Verified&amp;lt;/strong&amp;gt;')).toBe('<strong>Verified</strong>');
+    expect(decodeHtmlEntities('A&amp;amp;B')).toBe('A&B');
   });
 });

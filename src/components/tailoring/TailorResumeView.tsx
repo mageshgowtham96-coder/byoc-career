@@ -26,8 +26,14 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [tailorError, setTailorError] = useState<string | null>(null);
   const [jobDescriptionDraft, setJobDescriptionDraft] = useState(job.jobDescriptionRaw || '');
+  const [tailorError, setTailorError] = useState<string | null>(() => {
+    if (!masterResume) return t('Add your master resume before tailoring.');
+    if (!geminiApiKey.trim()) return t('Add your Gemini API key in Settings to generate a tailored resume.');
+    if ((job.jobDescriptionRaw || '').trim().length < 80) return t('Paste the full job description before tailoring.');
+    if ((job.jobDescriptionRaw || '').trim().length < 180) return t('A complete job description of at least 180 characters is required before tailoring.');
+    return null;
+  });
   const isMountedRef = useRef(true);
   const [nativePreviewOpened, setNativePreviewOpened] = useState(false);
   const [hasClickedApply, setHasClickedApply] = useState(false);
@@ -246,6 +252,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
             </button>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-400">{t('Your master resume remains unchanged. Review all tailored wording before exporting.')}</p>
+          {!safeApplyUrl && <p role="status" className="mt-3 text-xs text-slate-400">{t('No external URL saved for this posting')}</p>}
           {tailorError && <div role="alert" className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
             <p>{tailorError}</p>
             {!geminiApiKey.trim() && <button type="button" onClick={() => { onClose(); setActiveTab('settings'); }} className="mt-2 min-h-10 rounded-lg border border-amber-500/40 px-3 text-xs font-bold text-amber-200">{t('Open Settings')}</button>}
@@ -314,7 +321,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
                     <button type="button" onClick={() => void handleExport('pdf')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50"><Share2 className="h-4 w-4" />{t('Confirm & Save / Share PDF')}</button>
                     <button type="button" onClick={() => void handleExport('docx')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50"><Download className="h-4 w-4" />{t('Download DOCX')}</button>
                     <button type="button" onClick={() => setShowCoverLetter((value) => !value)} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100">{t('Generate Cover Letter')}</button>
-                    {variant.coverLetter && <button type="button" onClick={() => void navigator.clipboard.writeText(variant.coverLetter)} className="min-h-11 rounded-xl border border-amber-500/30 px-4 text-sm font-semibold text-amber-100">{t('Copy Cover Letter')}</button>}
+                    {variant.coverLetter && <button type="button" onClick={() => { void navigator.clipboard.writeText(variant.coverLetter).then(() => addToast({ type: 'success', message: 'Cover letter copied to clipboard.' })).catch(() => addToast({ type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' })); }} className="min-h-11 rounded-xl border border-amber-500/30 px-4 text-sm font-semibold text-amber-100">{t('Copy Cover Letter')}</button>}
                   </div>
                   {showCoverLetter && <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter || t('No cover letter was generated.')}</div>}
                 </>
@@ -323,7 +330,6 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
 
             {(pdfUrl || nativePreviewOpened) && (
               <section className="flex flex-col gap-2 rounded-2xl border border-amber-500/20 bg-[#0B0F24] p-4 sm:flex-row">
-                {!safeApplyUrl && <p role="status" className="text-xs text-slate-400">{t('No external URL saved for this posting')}</p>}
                 {safeApplyUrl && <a href={safeApplyUrl} onClick={() => setHasClickedApply(true)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812]">{t('Apply on Company Site')} <ExternalLink className="h-4 w-4" /></a>}
                 <div className="flex flex-1 flex-col gap-2">
                   {hasClickedApply && <p role="status" className="text-xs leading-relaxed text-amber-200">{t('Finished applying on the company site? Tap Mark as Applied to track it.')}</p>}

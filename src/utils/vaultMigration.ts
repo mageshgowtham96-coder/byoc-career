@@ -703,7 +703,7 @@ export function scrubPlaintextWorkspaceStore(rawJson: string | null): string | n
 
     return JSON.stringify({
       state: {
-        activeTab: state.activeTab || 'dashboard',
+        activeTab: state.activeTab || 'intake',
         user: cleanUser,
         isLiveApiMode: true
       },
@@ -740,7 +740,7 @@ export function migrateWorkspaceStoreState(
     delete cleanUser.workspacePasskey;
   }
   return {
-    activeTab: state.activeTab || 'dashboard',
+    activeTab: state.activeTab || 'intake',
     user: sanitizeWorkspaceUser(cleanUser),
     isLiveApiMode: true
   };

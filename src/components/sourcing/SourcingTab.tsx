@@ -991,7 +991,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
 
       {/* Rejection Deduplication Collision Warning Modal */}
       {collisionRecord && (
-        <div data-byoc-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+        <div data-byoc-modal="true" className="fixed inset-0 z-[110] flex items-start sm:items-center bg-black/80 backdrop-blur-md p-4">
           <div className="w-full max-w-md bg-slate-800 border-2 border-rose-500/60 rounded-3xl p-6 shadow-2xl relative text-left">
             <button
               data-byoc-modal-close="true"
@@ -1053,7 +1053,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
 
       {/* Modal: Add a Job */}
       {showAddJobModal && (
-        <div data-byoc-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
+        <div data-byoc-modal="true" className="fixed inset-0 z-[110] flex items-start sm:items-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
           <div className="w-full max-w-xl bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl relative text-left my-8">
             <h3 className="text-lg font-bold text-white mb-1">
               Add Custom Job Description

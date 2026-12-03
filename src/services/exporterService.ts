@@ -902,7 +902,7 @@ export async function generateDocxResume(artifact: TailoredArtifact, resume: Mas
 /**
  * Text line wrapping helper for canvas/PDF coordinates
  */
-function wrapText(text: string, maxWidth: number, fontSize: number, font: { widthOfTextAtSize: (t: string, s: number) => number }): string[] {
+export function wrapText(text: string, maxWidth: number, fontSize: number, font: { widthOfTextAtSize: (t: string, s: number) => number }): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const lines: string[] = [];
