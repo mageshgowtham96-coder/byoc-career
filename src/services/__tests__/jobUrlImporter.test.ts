@@ -83,6 +83,15 @@ describe('job URL extraction trust guards', () => {
 });
 
 describe('clipboard text parsing (no AI calls)', () => {
+  it('extracts unfamiliar qualification phrases from structure without a hard-coded skill dictionary', () => {
+    const parsed = parsePastedJobDescription(`Job Title: Operations Specialist
+Company: Example Corp
+Location: Chennai
+Required Skills: Payroll reconciliation; vendor onboarding; inventory controls
+About the Company: We are a global team with a vibrant culture.`);
+    expect(parsed.skills).toEqual(['Payroll reconciliation', 'vendor onboarding', 'inventory controls']);
+  });
+
   it('detects remote, hybrid, on-site, and unspecified workplace types', () => {
     const parse = (workplace: string) => parsePastedJobDescription(
       `Job Title: Operations Specialist
