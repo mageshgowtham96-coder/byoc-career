@@ -88,9 +88,9 @@ describe('Gemini service', () => {
     it('uses Flash as the primary model', async () => {
       generateContent.mockResolvedValueOnce({ text: 'OK' });
 
-      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-2.5-flash']);
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.8-flash']);
       expect(generateContent).toHaveBeenCalledTimes(1);
-      expect(generateContent.mock.calls[0][0].model).toBe('gemini-2.5-flash');
+      expect(generateContent.mock.calls[0][0].model).toBe('gemini-3.8-flash');
     });
 
     it.each([503, 404])('falls back in order after primary HTTP %i', async (status) => {
@@ -98,9 +98,9 @@ describe('Gemini service', () => {
         .mockRejectedValueOnce(Object.assign(new Error('primary unavailable'), { status }))
         .mockResolvedValueOnce({ text: 'OK' });
 
-      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-2.5-flash-lite']);
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.5-flash-lite']);
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
+        .toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
     });
 
     it('surfaces HTTP 429 immediately during Test Connection without trying fallback models', async () => {
@@ -113,7 +113,7 @@ describe('Gemini service', () => {
         recoveryHint: 'Check your Gemini API quota and retry later.'
       });
       expect(generateContent).toHaveBeenCalledTimes(1);
-      expect(generateContent.mock.calls[0][0].model).toBe('gemini-2.5-flash');
+      expect(generateContent.mock.calls[0][0].model).toBe('gemini-3.8-flash');
     });
 
     it('tries the final fallback when both earlier models are unavailable', async () => {
@@ -122,9 +122,9 @@ describe('Gemini service', () => {
         .mockRejectedValueOnce(Object.assign(new Error('fallback unavailable'), { status: 404 }))
         .mockResolvedValueOnce({ text: 'OK' });
 
-      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-2.0-flash']);
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.1-flash-lite']);
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']);
+        .toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
     });
 
     it('surfaces HTTP 429 as a recoverable quota error without continuing fallback', async () => {
@@ -140,7 +140,7 @@ describe('Gemini service', () => {
       });
       expect(generateContent).toHaveBeenCalledTimes(2);
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
+        .toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
     });
   });
 
@@ -181,7 +181,7 @@ describe('Gemini service', () => {
 
       expect(result).toBe('{"answer":"grounded"}');
       expect(generateContent).toHaveBeenCalledWith({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.8-flash',
         contents: 'Candidate evidence.',
         config: {
           systemInstruction: 'Use only evidence.',
@@ -200,7 +200,7 @@ describe('Gemini service', () => {
       await expect(callGeminiChat('Use only evidence.', 'Candidate evidence.', 'test-api-key'))
         .resolves.toBe('{"answer":"fallback"}');
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
+        .toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
     });
 
     it('tries all three models in order and shows the friendly busy message for repeated 503/429 errors', async () => {
@@ -214,7 +214,7 @@ describe('Gemini service', () => {
         code: 'GEMINI_TEMPORARILY_BUSY'
       });
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']);
+        .toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
     });
 
     it('does not retry authentication or unrelated server errors', async () => {
@@ -438,8 +438,8 @@ describe('optional Gemini occupation expansion',()=>{
 
 describe('active Gemini model routing and job-description compaction', () => {
   it('uses the approved primary model and ordered fallbacks', () => {
-    expect(GEMINI_PRIMARY_MODEL).toBe('gemini-2.5-flash');
-    expect(GEMINI_FALLBACK_MODELS).toEqual(['gemini-2.5-flash-lite', 'gemini-2.0-flash']);
+    expect(GEMINI_PRIMARY_MODEL).toBe('gemini-3.8-flash');
+    expect(GEMINI_FALLBACK_MODELS).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
   });
 
   it('retains requirements and responsibilities when shortening a long job description', () => {
