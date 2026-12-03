@@ -90,7 +90,7 @@ describe('local job search', () => {
     expect(result.score).toBeGreaterThan(0);
     expect(result.score).toBeLessThan(100);
     expect(result.matchedKeywords).toEqual(expect.arrayContaining(['React', 'TypeScript']));
-    expect(result.missingKeywords.length).toBeGreaterThan(0);
+    expect(result.missingKeywords).toEqual([]);
   });
 
   it('scores experience, summary, certifications, tools, and full-description evidence together', () => {
@@ -134,6 +134,16 @@ describe('local job search', () => {
     }), resume);
     expect(result.matchedKeywords).toEqual(expect.arrayContaining(['React', 'TypeScript', 'Next.js']));
     expect(resume.skills.technical).toEqual(['React/TypeScript (Next.js)']);
+  });
+
+
+  it('does not expose company narrative or form boilerplate as missing qualification keywords', () => {
+    const result = calculateHonestMatch(makeJob({
+      skillsRequired: ['React', 'TypeScript'],
+      jobDescriptionRaw: 'About the Company\\nWe are a global team that believes in innovation and collaboration.\\nApplication Form\\nEnter your name and email to apply.'
+    }), makeResume());
+    expect(result.matchedKeywords).toEqual(['React', 'TypeScript']);
+    expect(result.missingKeywords).toEqual([]);
   });
 
   it('deduplicates by normalized company and title while preserving the first record', () => {
