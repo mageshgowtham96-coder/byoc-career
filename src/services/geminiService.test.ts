@@ -5,6 +5,9 @@ import {
   callGeminiChat,
   getAvailableGeminiModels,
   compactGeminiInput,
+  compactJobDescription,
+  GEMINI_PRIMARY_MODEL,
+  GEMINI_FALLBACK_MODELS,
   clearGeminiResponseCache,
   expandOccupationSearchTermsWithGemini,
   formatGeminiError,
@@ -412,4 +415,30 @@ describe('Gemini service', () => {
 describe('optional Gemini occupation expansion',()=>{
  it('falls back to the entered title without a configured key',async()=>{expect(await expandOccupationSearchTermsWithGemini('Fraud Risk Analyst')).toEqual(['Fraud Risk Analyst']);});
  it('returns no terms for blank input',async()=>{expect(await expandOccupationSearchTermsWithGemini('  ')).toEqual([]);});
+});
+
+describe('active Gemini model routing and job-description compaction', () => {
+  it('uses the approved primary model and ordered fallbacks', () => {
+    expect(GEMINI_PRIMARY_MODEL).toBe('gemini-2.5-flash');
+    expect(GEMINI_FALLBACK_MODELS).toEqual(['gemini-2.5-flash-lite', 'gemini-2.0-flash']);
+  });
+
+  it('retains requirements and responsibilities when shortening a long job description', () => {
+    const description = [
+      'Company overview',
+      'A'.repeat(5000),
+      'Requirements',
+      '- Must have verified customer service experience.',
+      'B'.repeat(5000),
+      'Responsibilities',
+      '- Reconcile customer records and resolve service issues.',
+      'C'.repeat(5000)
+    ].join('\n');
+    const compacted = compactJobDescription(description, 3000);
+    expect(compacted.length).toBeLessThanOrEqual(3000);
+    expect(compacted).toContain('Requirements');
+    expect(compacted).toContain('Must have verified customer service experience.');
+    expect(compacted).toContain('Responsibilities');
+    expect(compacted).toContain('Reconcile customer records and resolve service issues.');
+  });
 });

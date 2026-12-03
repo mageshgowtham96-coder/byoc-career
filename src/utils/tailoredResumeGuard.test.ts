@@ -87,3 +87,15 @@ describe('tailored resume evidence gate', () => {
     expect(validateTailoredResumeStructure(source, sanitized).valid).toBe(true);
   });
 });
+
+
+describe('short tool and domain terms use word boundaries', () => {
+  it('does not treat Git inside digital as an unsupported tool', () => {
+    const source = { ...resume, experiences: [{ ...resume.experiences[0], bullets: ['Reviewed monthly records.', 'Automated spreadsheet checks.'] }] };
+    const sanitized = sanitizeTailoredResumeBullets(source, [
+      bullet('Reviewed monthly records.', 'Reviewed digital customer records.'),
+      bullet('Automated spreadsheet checks.', 'Automated spreadsheet checks.')
+    ]);
+    expect(sanitized[0].tailoredBullet).toBe('Reviewed digital customer records.');
+  });
+});

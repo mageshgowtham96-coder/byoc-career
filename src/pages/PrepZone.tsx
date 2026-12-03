@@ -52,7 +52,12 @@ export const PrepZone: React.FC = () => {
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
   const currentTailored = selectedJob ? tailoredArtifacts[selectedJob.id] || null : null;
 
-  const candidateSkills = (masterResume?.skills.technical || [])
+  const candidateSkills = [
+    ...(masterResume?.skills.technical || []),
+    ...(masterResume?.skills.tools || []),
+    ...(masterResume?.skills.domains || []),
+    ...(masterResume?.skills.soft || [])
+  ]
     .map((s) => s.trim())
     .filter(Boolean);
   const primaryDomain =
@@ -235,7 +240,22 @@ export const PrepZone: React.FC = () => {
     setIsGeneratingPrep(true);
     setPrepError(null);
     try {
-      const artifact = await tailorResumeWithGemini(selectedJob, masterResume, geminiApiKey);
+      const generated = await tailorResumeWithGemini(selectedJob, masterResume, geminiApiKey);
+      const existing = tailoredArtifacts[selectedJob.id];
+      const preservedVariantId = existing?.selectedVariantId && generated.variants.some((variant) => variant.id === existing.selectedVariantId)
+        ? existing.selectedVariantId
+        : generated.selectedVariantId;
+      const selected = generated.variants.find((variant) => variant.id === preservedVariantId) || generated.variants[0];
+      const artifact = {
+        ...generated,
+        selectedVariantId: selected.id,
+        tailoredSummary: selected.tailoredSummary,
+        highlightedSkills: selected.highlightedSkills,
+        optimizedBullets: selected.optimizedBullets,
+        coverLetter: selected.coverLetter,
+        interviewPrepQuestions: selected.interviewPrepQuestions,
+        exportedMaterials: existing?.exportedMaterials || generated.exportedMaterials || []
+      };
       saveTailoredArtifact(selectedJob.id, artifact);
       addToast({
         type: 'success',
