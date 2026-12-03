@@ -131,22 +131,34 @@ export function cleanQualificationPillList(values:string[]):string[]{
   ).values()].slice(0,16);
 }
 export function extractQualificationPills(description:string):string[]{
-  const start=description.search(/(?:qualifications|requirements|skills|what you bring|what you(?:'|’)ll need|what we(?:'|’)re looking for)/i);
-  const source=start>=0?description.slice(start):description;
-  const section=source.split(/(?:benefits\s*&\s*perks|benefits|perks|what we offer|about us|equal opportunity|compensation)/i)[0].slice(0,2400);
-  const candidates=section
-    .replace(/<[^>]*>/g,' ')
-    .split(/\n|\u2022|[;|]+|,(?=\s*[A-Z0-9])/)
-    .map(value=>value.replace(/^[\s*\u2022\-–—]+/,'').replace(/^(?:required|preferred|must have|nice to have)\s*:\s*/i,'').trim().replace(/[.!]+$/,''))
-    .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6&&!/:$/.test(value))
-    .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase()))
-    .filter(value=>!/^(?:required skills|desirable skills|technical skills|preferred skills|benefits|benefits & perks|perks|what we offer|about us|equal opportunity|compensation)$/i.test(value))
-    .filter(value=>!/^(?:meal allowance|holidays?|paid time off|life insurance|health coverage|mental health benefits)$/i.test(value))
-    .filter(value=>(value.match(/\(/g)||[]).length===(value.match(/\)/g)||[]).length)
-    .filter(value=>!/^(?:and|or|with|to|of|in|for|the|a|an|as|by|from|including|such as)\b/i.test(value))
-    .filter(value=>!/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must be|ability to)\b/i.test(value))
-    .filter(value=>!/\b(?:we are|you will|you must|the successful candidate|equal opportunity)\b/i.test(value));
-  return cleanQualificationPillList(candidates);
+  const lines=stripNonEvaluativeSections(description).split(/\r?\n/);
+  const candidates:string[]=[];
+  let inRequirements=false;
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line)continue;
+    const heading=line.replace(/^#{1,6}\s*/,'').replace(/^\*\*(.*?)\*\*:?$/,'$1').replace(/:$/,'').trim();
+    const isHeading=heading.length<=80&&!/[.!?]$/.test(heading)&&!/^[-•*]\s/.test(line);
+    if(isHeading){
+      if(/(?:qualif|require|skill|competenc|experience|education|certification|knowledge|what you bring|what you need)/i.test(heading))inRequirements=true;
+      else if(/(?:responsibilit|duties|about|company|benefit|perk|culture|application|how to apply|equal opportunity|privacy|social|job alert|compensation)/i.test(heading))inRequirements=false;
+      continue;
+    }
+    if(!inRequirements)continue;
+    const bullet=line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
+    if(bullet){candidates.push(bullet[1].trim());continue;}
+    const labeled=line.match(/^(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)\s*:\s*(.+)$/i);
+    if(labeled)candidates.push(...labeled[1].split(/[,;|]/).map(item=>item.trim()));
+  }
+  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork']);
+  return [...new Map(candidates
+    .map(value=>value.replace(/^[\s•*\-–—]+/,'').replace(/[.!]+$/,'').replace(/\s+/g,' ').trim())
+    .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6)
+    .filter(value=>!/[.!?]/.test(value)&&!/:$/.test(value))
+    .filter(value=>!value.split(/\s+/).every(word=>genericWords.has(word.toLowerCase())))
+    .filter(value=>!value.split(/\s+/).some(word=>/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must|should|will|we|you)$/i.test(word)))
+    .map(value=>[value.toLowerCase(),value])
+  ).values()].slice(0,16);
 }
 function mapJob(raw:any,board:Board):JobPosting|null{
   const title=text(raw?.title||raw?.text||raw?.name||raw?.jobTitle);
@@ -215,7 +227,7 @@ export function htmlToPlainText(value:string):string {
     if(next===decoded)break;
     decoded=next;
   }
-  const plain = decoded.replace(/<li\b[^>]*>/gi,'\n\u2022 ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
+  const plain = decoded.replace(/<li\b[^>]*>/gi,'\n\u2022 ').replace(/<\/p>|<\/div>|<\/section>|<\/h[1-6]>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
   return stripNonEvaluativeSections(plain);
 }
 
