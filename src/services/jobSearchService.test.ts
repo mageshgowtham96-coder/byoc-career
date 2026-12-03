@@ -4,6 +4,7 @@ import {
   LiveJobSearchEngine,
   buildPortalShortcutUrl,
   calculateHonestMatch,
+  extractWorkAuthorizationEligibility,
   deduplicateJobs,
   mergePortalShortcuts,
   sanitizeExternalHttpUrl
@@ -136,6 +137,14 @@ describe('local job search', () => {
     expect(resume.skills.technical).toEqual(['React/TypeScript (Next.js)']);
   });
 
+
+  it('flags explicit country-restricted work authorization as structured eligibility metadata', () => {
+    expect(extractWorkAuthorizationEligibility('Applicants must be authorized to work in the United States.')).toMatchObject({
+      countryRestricted: true,
+      countries: ['United States']
+    });
+    expect(extractWorkAuthorizationEligibility('Open to applicants worldwide.')).toBeUndefined();
+  });
 
   it('does not expose company narrative or form boilerplate as missing qualification keywords', () => {
     const result = calculateHonestMatch(makeJob({
