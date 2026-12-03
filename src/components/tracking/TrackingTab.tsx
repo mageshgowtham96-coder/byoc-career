@@ -62,6 +62,7 @@ export const TrackingTab: React.FC = () => {
   const [showRejectionForm, setShowRejectionForm] = useState(false);
   const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
   const [showArchivedRejections,setShowArchivedRejections]=useState(false);
+  const [showArchived,setShowArchived]=useState(false);
 
   const statuses: ApplicationStatus[] = [
     'Saved',
@@ -69,7 +70,8 @@ export const TrackingTab: React.FC = () => {
     'Screening',
     'Interview',
     'Offer',
-    'Rejected'
+    'Rejected',
+    'Archived'
   ];
 
   const handleStatusChange = (appId: string, status: ApplicationStatus) => {
@@ -200,6 +202,7 @@ export const TrackingTab: React.FC = () => {
       )}
 
       {applications.some(a=>a.status==='Rejected')&&<button type="button" onClick={()=>setShowArchivedRejections(v=>!v)} className="mb-3 px-3 py-2 rounded-lg border border-rose-500/30 text-xs text-rose-300">{showArchivedRejections ? t('Hide Not Selected') : t('Show Not Selected')} ({applications.filter(a=>a.status==='Rejected').length})</button>}
+      {applications.some(a=>a.status==='Archived')&&<button type="button" onClick={()=>setShowArchived(v=>!v)} className="mb-3 ml-2 px-3 py-2 rounded-lg border border-amber-500/30 text-xs text-amber-200">{showArchived ? t('Hide Archived') : t('Show Archived')} ({applications.filter(a=>a.status==='Archived').length})</button>}
 
       {/* Main Kanban / Application Pipeline */}
       {applications.length === 0 ? (
@@ -217,8 +220,8 @@ export const TrackingTab: React.FC = () => {
       ) : (
         /* Status Board Columns */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {statuses.filter(status=>status!=='Rejected'||showArchivedRejections).map((status) => {
-            const appsInStatus = applications.filter((a) => a.status === status && (status!=='Rejected'||showArchivedRejections));
+          {statuses.filter(status => (status !== 'Rejected' || showArchivedRejections) && (status !== 'Archived' || showArchived)).map((status) => {
+            const appsInStatus = applications.filter((a) => a.status === status);
 
             return (
               <div
@@ -594,6 +597,7 @@ export const TrackingTab: React.FC = () => {
                     : selectedApp.tailoredResumeSnapshot?.exportedMaterials || [];
                 const snapshotSummary = selectedApp.tailoredResumeSnapshot?.tailoredSummary || '';
                 const snapshotSkills = selectedApp.tailoredResumeSnapshot?.highlightedSkills || [];
+                const snapshotBullets = selectedApp.tailoredResumeSnapshot?.optimizedBullets || [];
                 const snapshotCover = selectedApp.tailoredResumeSnapshot?.coverLetter || '';
 
                 return (
@@ -650,6 +654,13 @@ export const TrackingTab: React.FC = () => {
                       <p className="text-xs text-slate-200 bg-slate-900 p-3 rounded-xl border border-amber-500/20 leading-relaxed">
                         {snapshotSummary || 'No summary captured in this snapshot.'}
                       </p>
+                    </div>
+
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-300 mb-1">Frozen Experience Bullets</h4>
+                      <div className="space-y-2 rounded-xl bg-slate-900 p-3 border border-amber-500/20">
+                        {snapshotBullets.length > 0 ? snapshotBullets.map((bullet, index) => <p key={bullet.experienceId + '-' + index} className="text-xs leading-relaxed text-slate-200">• {bullet.tailoredBullet || bullet.originalBullet}</p>) : <p className="text-xs text-slate-500">No tailored experience bullets were captured in this snapshot.</p>}
+                      </div>
                     </div>
 
                     <div>

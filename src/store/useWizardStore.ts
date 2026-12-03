@@ -856,6 +856,7 @@ export const useWizardStore = create<WizardState>()(
           salary: newJob.salary,
           appliedDate: item.dateReceived,
           status: 'Applied',
+          detectedStatusTransition: item.detectedStatusTransition,
           jobDescriptionRaw: newJob.jobDescriptionRaw,
           tailoredResumeSnapshot: {
             id: 'snap-ext-' + Date.now(),
