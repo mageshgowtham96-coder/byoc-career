@@ -67,6 +67,11 @@ describe('multi ATS employer search',()=>{
     expect(pills).not.toContain('Team player');
   });
 
+  it('extracts competencies from full-sentence qualification clauses without narrative tokenization',()=>{
+    expect(extractQualificationPills('Requirements:\nExperience with payroll reconciliation and Excel reporting.'))
+      .toEqual(['payroll reconciliation','Excel reporting']);
+  });
+
   it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
     expect(matchAtsRole(job('Data Analyst','Chennai',''), 'Senior Data Analyst')).toBe(100);
     expect(matchAtsRole(job('Operations Associate','Mumbai','Coordinate supply chain operations and vendor coordination'), 'Supply Chain')).toBe(25);
