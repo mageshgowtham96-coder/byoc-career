@@ -141,7 +141,7 @@ export function extractQualificationPills(description:string):string[]{
     const line=raw.trim();
     if(!line)continue;
     const heading=line.replace(/^#{1,6}\s*/,'').replace(/^\*\*(.*?)\*\*:?$/,'$1').replace(/:$/,'').trim();
-    const isHeading=heading.length<=80&&!/[.!?]$/.test(heading)&&!/^[-•*]\s/.test(line)&&!/:\\s+\\S/.test(line);
+    const isHeading=heading.length<=80&&!/[.!?]$/.test(heading)&&!/^[-•*]\s/.test(line)&&!/:\s+\S/.test(line);
     if(isHeading){
       if(/(?:qualif|require|skill|competenc|experience|education|certification|knowledge|what you bring|what you need)/i.test(heading))inRequirements=true;
       else if(/(?:responsibilit|duties|about|company|benefit|perk|culture|application|how to apply|equal opportunity|privacy|social|job alert|compensation)/i.test(heading))inRequirements=false;
