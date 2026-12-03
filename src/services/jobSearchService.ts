@@ -1,5 +1,4 @@
 import type { JobPosting, MasterResume, JobSourcePortal, PortalShortcut } from '../types';
-import { importJobFromUrl } from './jobUrlImporter';
 
 export interface JobSearchQueryParams {
   query?: string;
@@ -260,35 +259,5 @@ export class LiveJobSearchEngine {
 }
 
 
-export interface ExtractedJobDetails { title:string;company:string;location:string;workplaceType:JobPosting['workplaceType'];skillsRequired:string[];jobDescriptionRaw:string; }
-const urlImportCache=new Map<string,JobPosting>();
-const SKILL_KEYWORDS=['JavaScript','TypeScript','Python','Java','SQL','Excel','Communication','Sales','Customer Service','Accounting','Nursing','Project Management','Logistics','Marketing','Leadership','React','Node.js','AWS','Healthcare','Teaching','Risk Management','Fraud Detection','Compliance','Human Resources','Recruiting','Operations','Customer Support','Quality Assurance','Data Analysis','Power BI','Tableau','SAP','CRM','Microsoft Office','Financial Analysis','Audit','Documentation','Research','Scheduling','Inventory','Procurement','Cybersecurity','Cloud','Linux','Git'];
-export function parseJobPageMarkdown(markdown:string):ExtractedJobDetails|null {
- const cleanLine=(s:string)=>s.replace(/^[-*>]+\s*/,'').replace(/\*\*/g,'').trim();
- const lines=markdown.split(/\r?\n/).map(cleanLine).filter(Boolean);
- const normalized=lines.join(' ').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
- if(normalized.length<250||(/sign in|login required|captcha|access denied|verify you are human/i.test(normalized)&&normalized.length<1800))return null;
- const labeled=(patterns:RegExp[])=>lines.find(line=>patterns.some(pattern=>pattern.test(line)));
- const titleMetadata=labeled([/^title\s*:/i,/^job title\s*:/i,/^position title\s*:/i]);
- const heading=markdown.split(/\r?\n/).find(line=>/^\s{0,3}#{1,3}\s+/.test(line));
- const titleLine=titleMetadata||heading;
- const title=titleLine?.replace(/^\s{0,3}#{1,3}\s*/,'').replace(/^(title|job title|position title)\s*[:|-]\s*/i,'').trim()||'Job Listing';
- const companyLine=labeled([/^company\s*:/i,/^employer\s*:/i,/^company name\s*:/i]);
- const company=companyLine?.replace(/^[^:]+:/,'').trim()||'Company not listed';
- const locationLine=labeled([/^location\s*:/i,/^job location\s*:/i,/^based in\s*:/i]);
- const location=locationLine?.replace(/^[^:]+:/,'').trim()||'Location unspecified';
- const workplaceType=/\bremote\b/i.test(normalized)?'Remote':/\bhybrid\b/i.test(normalized)?'Hybrid':/\bon.site|in.office|onsite\b/i.test(normalized)?'On-site':'Unspecified';
- const skills=SKILL_KEYWORDS.filter(k=>normalized.toLowerCase().includes(k.toLowerCase()));
- const description=markdown.replace(/\n{3,}/g,'\n\n').trim();
- return {title,company,location,workplaceType,skillsRequired:skills,jobDescriptionRaw:description};
-}
-
-export async function fetchAndExtractJobFromUrl(jobUrl:string,_geminiApiKey?:string):Promise<JobPosting> {
- const clean=sanitizeExternalHttpUrl(jobUrl);
- if(!clean)throw new Error('Please enter a valid HTTP(S) job listing URL.');
- const cached=urlImportCache.get(clean);if(cached)return {...cached};
- const job=await importJobFromUrl(clean);
- urlImportCache.set(clean,job);return job;
-}
 
 export const jobSearchEngine = new LiveJobSearchEngine();
