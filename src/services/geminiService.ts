@@ -430,7 +430,8 @@ export async function callGeminiChat(
   systemPrompt: string,
   userPrompt: string,
   apiKey?: string,
-  targetLanguage?: string
+  targetLanguage?: string,
+  preferredModel?: string
 ): Promise<string> {
   if (!apiKey || !apiKey.trim()) {
     throw new GeminiApiError('Gemini API key is missing. Add your free Gemini API key in Settings to unlock AI tailoring.', 401, 'API_KEY_REQUIRED');
@@ -438,7 +439,7 @@ export async function callGeminiChat(
   const compactSystem = systemPrompt.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const compactUser = compactGeminiInput(userPrompt);
   const language = extractPromptLanguage(compactSystem, compactUser, targetLanguage);
-  const cacheKey = `g25f:v3:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
+  const cacheKey = `g25f:v4:${preferredModel || 'auto'}:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
   const cached = geminiResponseCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const pending = geminiInFlight.get(cacheKey);
@@ -451,6 +452,9 @@ export async function callGeminiChat(
         apiKey: apiKey.trim(),
         httpOptions: { timeout: GEMINI_TIMEOUT_MS, retryOptions: { attempts: 1 } }
       });
+      const modelOrder = preferredModel
+        ? [preferredModel, ...GEMINI_MODELS.filter(model => model !== preferredModel)]
+        : [...GEMINI_MODELS];
       const { result: response } = await generateWithModelFallback((model) =>
         withGeminiTimeout(ai.models.generateContent({
           model,
@@ -461,7 +465,7 @@ export async function callGeminiChat(
             maxOutputTokens: GEMINI_OUTPUT_LIMIT,
             responseMimeType: 'application/json'
           }
-        }))
+        })),
       );
       const content = response.text?.trim();
       if (!content) throw new GeminiApiError('Gemini returned an empty response.', 502, 'EMPTY_RESPONSE', 'Retry the request.');
@@ -783,7 +787,7 @@ Candidate evidence: ${JSON.stringify({
       education: masterResume.education,
       certifications: masterResume.certifications
     })}`;
-    rawJson = await callGeminiChat(systemPrompt, compactPrompt, apiKey);
+    rawJson = await callGeminiChat(systemPrompt, compactPrompt, apiKey, undefined, GEMINI_FALLBACK_MODELS[0]);
   }
 
   try {
