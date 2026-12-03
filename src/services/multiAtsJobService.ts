@@ -215,7 +215,8 @@ export function htmlToPlainText(value:string):string {
     if(next===decoded)break;
     decoded=next;
   }
-  return decoded.replace(/<li\b[^>]*>/gi,'\n\u2022 ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
+  const plain = decoded.replace(/<li\b[^>]*>/gi,'\n\u2022 ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
+  return stripNonEvaluativeSections(plain);
 }
 
 /** Hydrate incomplete Workday and Oracle postings using their public posting endpoints. */
