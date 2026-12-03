@@ -197,7 +197,28 @@ async function fetchAtsPosting(parsed: URL): Promise<ParsedJobDetails | null> {
     return makeDetails(title, company, location, htmlToReadableText(description), 'hydrated-json');
   } catch { return null; }
 }
+const urlImportCache = new Map<string, Promise<JobPosting>>();
+
 export async function importJobFromUrl(url: string): Promise<JobPosting> {
+  const parsedUrl = new URL(url);
+  if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+    throw new Error('Please enter a valid HTTP(S) job listing URL.');
+  }
+  const cleanUrl = parsedUrl.toString();
+  const cached = urlImportCache.get(cleanUrl);
+  if (cached) return { ...(await cached) };
+
+  const pending = importJobFromUrlUncached(cleanUrl);
+  urlImportCache.set(cleanUrl, pending);
+  try {
+    return { ...(await pending) };
+  } catch (error) {
+    if (urlImportCache.get(cleanUrl) === pending) urlImportCache.delete(cleanUrl);
+    throw error;
+  }
+}
+
+async function importJobFromUrlUncached(url: string): Promise<JobPosting> {
   const parsedUrl = new URL(url);
   if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Please enter a valid HTTP(S) job listing URL.');
   let details: ParsedJobDetails | null = await fetchAtsPosting(parsedUrl);
