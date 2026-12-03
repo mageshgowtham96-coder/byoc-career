@@ -81,14 +81,21 @@ function extractQualificationPhrases(description: string): string[] {
     const line = raw.trim();
     if (!line) continue;
     const heading = line.replace(/^#{1,6}\s*/,'').replace(/^\*\*(.*?)\*\*:?$/,'$1').replace(/:$/,'').trim();
-    const isHeading = heading.length <= 80 && !/[.!?]$/.test(heading) && !/^[-•*]\s/.test(line) && !/:\s+\S/.test(line);
+    const isHeading = heading.length <= 80 && !/[.!?]$/.test(heading) && !/^[-•*]\s/.test(line) && !/:\s+\S/.test(line) && !/[,;|]/.test(line);
     if (isHeading) {
       if (/(?:qualif|require|skill|competenc|experience|education|certification|knowledge|what you bring|what you need)/i.test(heading)) inRequirements = true;
       else if (/(?:responsibilit|duties|job description|job overview|role overview|position overview|about|company|benefit|perk|culture|application|how to apply|equal opportunity|privacy|social|job alert|compensation)/i.test(heading)) inRequirements = false;
       continue;
     }
-    const explicitLabel = line.match(/^(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)\s*:\s*(.+)$/i);
-    if (explicitLabel) { candidates.push(...explicitLabel[1].split(/[,;|]/).map(item => item.trim())); inRequirements = true; continue; }
+    const explicitLabel = line.match(/^(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)(?:\s*:\s*|\s+(include|are)\s+)(.+)$/i);
+    if (explicitLabel) {
+      const parts = explicitLabel[1]
+        ? explicitLabel[2].split(/[,;|]|\s+(?:and|or)\s+/i)
+        : explicitLabel[2].split(/[,;|]/);
+      candidates.push(...parts.map(item => item.trim()));
+      inRequirements = true;
+      continue;
+    }
     if (!inRequirements) continue;
     const bullet = line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
     if (bullet) addRequirement(bullet[1].trim());
