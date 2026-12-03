@@ -80,6 +80,58 @@ describe('offline resume parsing', () => {
     expect(parsed.skills.technical.every((skill) => !skill.endsWith('.'))).toBe(true);
   });
 
+  it('excludes short category labels and joins delimiter-free wrapped skill phrases', () => {
+    const parsed = parseRawResumeToStructured([
+      'Candidate Name',
+      'Operations Specialist',
+      'Skills',
+      'Customer Operations',
+      'Customer service, complaint resolution, stakeholder',
+      'management, reporting',
+      'Tools',
+      'Excel, Power BI'
+    ].join('\n'));
+    expect(parsed.skills.technical).toEqual(expect.arrayContaining([
+      'Customer service', 'complaint resolution', 'stakeholder management', 'reporting', 'Excel', 'Power BI'
+    ]));
+    expect(parsed.skills.technical).not.toContain('Customer Operations');
+    expect(parsed.skills.technical).not.toContain('Tools');
+  });
+
+  it('extracts named competencies from labelled experience bullets and certifications', () => {
+    const parsed = parseRawResumeToStructured([
+      'Candidate Name',
+      'Risk Analyst',
+      'Work Experience',
+      'Risk Analyst at Example Bank',
+      '2021 - 2024',
+      '- Regulatory Compliance: Reviewed internal audit controls and policy exceptions.',
+      'Certifications',
+      'Certified Anti-Money Laundering Specialist'
+    ].join('\n'));
+    expect(parsed.skills.technical).toContain('Regulatory Compliance');
+    expect(parsed.skills.technical).toContain('Certified Anti-Money Laundering Specialist');
+  });
+
+  it('parses comma-separated role/company date headers and international Indian contact details', () => {
+    const parsed = parseRawResumeToStructured([
+      'Candidate Name',
+      'Business Analyst',
+      'candidate@gmail.com',
+      '+91 98765-43210',
+      'https://candidate.example.dev',
+      'Work Experience',
+      'Business Analyst, Acme Corporation Jan 2021 - Mar 2024',
+      '- Prepared monthly financial reports.'
+    ].join('\n'));
+    expect(parsed.experiences[0]).toMatchObject({
+      role: 'Business Analyst', company: 'Acme Corporation', startDate: 'Jan 2021', endDate: 'Mar 2024'
+    });
+    expect(parsed.contactInfo.phone).toContain('98765');
+    expect(parsed.contactInfo.portfolio).toContain('candidate.example.dev');
+    expect(parsed.contactInfo.portfolio).not.toBe('gmail.com');
+  });
+
   it('fills missing name and email from the local account without overwriting resume values', () => {
     const parsed = parseRawResumeToStructured('Experienced analyst with Excel and reporting skills.');
     const fallback = applyResumeAccountFallback(parsed, 'Account User', 'account@example.test');

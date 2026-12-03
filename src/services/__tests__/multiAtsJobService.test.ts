@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearMultiAtsCache,
+  expandOccupationSearchTermsLocally,
   extractQualificationPills,
   htmlToPlainText,
   matchAtsRole,
@@ -63,6 +64,23 @@ describe('multi ATS employer search',()=>{
     expect(matchAtsRole(job('Operations Associate','Mumbai','Coordinate supply chain operations and vendor coordination'), 'Supply Chain')).toBe(25);
   });
 
+  it('requires an occupation qualifier instead of matching generic role nouns alone',()=>{
+    expect(expandOccupationSearchTermsLocally('Senior Fraud Analyst')).toEqual(expect.arrayContaining(['fraud','fraud detection','financial crime']));
+    expect(expandOccupationSearchTermsLocally('Analyst')).toEqual([]);
+    expect(matchAtsRole(job('Business Analyst','Chennai','General reporting responsibilities'),'Analyst')).toBe(0);
+    expect(matchAtsRole(job('Fraud Operations Specialist','Chennai','Investigate financial crime and suspicious transactions'),'Fraud Analyst')).toBeGreaterThan(0);
+  });
+
+  it('stops qualification pills before benefits and removes section headings and employee perks',()=>{
+    const pills=extractQualificationPills('Requirements:\n• Payroll reconciliation\n• Required Skills\n• Excel\nBenefits & Perks:\n• Meal allowance\n• Paid time off\nAbout Us\n• Team culture');
+    expect(pills).toContain('Payroll reconciliation');
+    expect(pills).toContain('Excel');
+    expect(pills).not.toContain('Required Skills');
+    expect(pills).not.toContain('Meal allowance');
+    expect(pills).not.toContain('Paid time off');
+    expect(pills).not.toContain('Team culture');
+  });
+
   it('ranks preferred-city matches before India-wide and remote roles',()=>{
     const ranked=rankAtsJobs([
       job('Data Analyst','Remote','data analyst'),
@@ -70,6 +88,20 @@ describe('multi ATS employer search',()=>{
       job('Data Analyst','Bengaluru, Karnataka','data analyst')
     ],'Data Analyst','Chennai, Tamil Nadu');
     expect(ranked.map(item=>item.location)).toEqual(['Chennai, Tamil Nadu','Bengaluru, Karnataka','Remote']);
+  });
+
+  it('ranks full-profile fit before preferred-city and role-title tie-breakers',()=>{
+    const ranked=rankAtsJobs([
+      {...job('Fraud Analyst','Chennai','fraud'),fitScore:62},
+      {...job('Fraud Analyst','Remote','fraud'),fitScore:91}
+    ],'Fraud Analyst','Chennai');
+    expect(ranked[0].location).toBe('Remote');
+
+    const tied=rankAtsJobs([
+      {...job('Business Analyst','Chennai','reporting'),fitScore:80},
+      {...job('Fraud Analyst','Chennai','fraud investigation'),fitScore:80}
+    ],'Fraud Analyst','Chennai');
+    expect(tied[0].title).toBe('Fraud Analyst');
   });
 
   it('paginates at ten jobs per page',()=>{

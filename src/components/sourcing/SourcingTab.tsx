@@ -14,7 +14,7 @@ import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
 import { parsePastedJobDescription } from '../../services/jobUrlImporter';
-import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, hydrateMultiAtsJobDescription, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
+import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, hydrateMultiAtsJobDescription, expandOccupationSearchTermsLocally, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
 import { TailorResumeView } from '../tailoring/TailorResumeView';
 
 import {
@@ -40,6 +40,36 @@ import {
   X
 } from 'lucide-react';
 
+
+type LocalJobTextParseResult = {
+  title: string;
+  company: string;
+  location: string;
+  skills: string[];
+  workplaceType: JobPosting['workplaceType'];
+};
+
+/** Parse pasted/shared job text locally, including its work arrangement. */
+function parseJobTextLocally(text: string): LocalJobTextParseResult {
+  const parsed = parsePastedJobDescription(text);
+  const normalized = text.normalize('NFKC').toLocaleLowerCase();
+  const workplaceType: JobPosting['workplaceType'] =
+    /\b(remote(?:[- ]first)?|fully remote|100\s*%\s*remote|work(?:ing)? from home|wfh|telecommut(?:e|ing)|home[- ]based)\b/i.test(normalized)
+      ? 'Remote'
+      : /\bhybrid(?:[- ](?:work|schedule|model))?\b/i.test(normalized)
+        ? 'Hybrid'
+        : /\b(on[- ]?site|in[- ]office|office[- ]based|in person|work(?:ing)? at (?:the )?office)\b/i.test(normalized)
+          ? 'On-site'
+          : 'Unspecified';
+
+  return {
+    title: parsed.title,
+    company: parsed.company,
+    location: parsed.location,
+    skills: parsed.skills,
+    workplaceType,
+  };
+}
 
 const citySuggestionCache = new Map<string, NominatimCityResult[]>();
 
@@ -82,6 +112,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   const [isDiscoveringJobs,setIsDiscoveringJobs]=useState(false);
   const [atsLoadedBoards,setAtsLoadedBoards]=useState(0);
   const [searchPage,setSearchPage]=useState(1);
+  const searchRequestIdRef=React.useRef(0);
   const [jobUrlInput,setJobUrlInput]=useState('');
   const [isAutoImporting,setIsAutoImporting]=useState(false);
   const [jobImportStatus,setJobImportStatus]=useState('');
@@ -157,28 +188,28 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   const handleDiscoverJobs=async(title=searchQuery)=>{
     const role=title.trim();
     if(!role){addToast({type:'info',message:t('Enter a job title before searching.')});return;}
+    const requestId=++searchRequestIdRef.current;
+    const retainedJobs=jobs.filter(job=>!(/^(greenhouse|lever|smartrecruiters|ashby|workday|oracle)/i.test(job.source)));
+    setJobs(retainedJobs);
     setIsDiscoveringJobs(true);
     setSearchPage(1);
     setSearchQuery(role);
     setAtsLoadedBoards(0);
+    setLiveSearchReport(null);
     try{
       const result=await searchMultiAtsJobs(role,optionalLocation,masterResume,progress=>{
+        if(requestId!==searchRequestIdRef.current)return;
         setAtsLoadedBoards(progress.completedBoards);
         setLiveSearchReport({jobs:progress.jobs,totalFound:progress.jobs.length,sourcesQueried:progress.sources,locationNotice:progress.wave==='wave1'?t('Fast employer boards loaded. Enterprise boards are loading in the background.'):t('All employer-board waves completed. Preferred-city roles are ranked first; India-wide and remote roles follow.'),lastUpdated:new Date().toISOString()});
-        const merged=[...jobs];
-        const indexed=new Set(merged.map(job=>job.company.trim().toLowerCase()+'::'+job.title.trim().toLowerCase()));
-        for(const job of progress.jobs){const key=job.company.trim().toLowerCase()+'::'+job.title.trim().toLowerCase();if(!indexed.has(key)){indexed.add(key);merged.push(job);}else{const at=merged.findIndex(existing=>existing.company.trim().toLowerCase()+'::'+existing.title.trim().toLowerCase()===key);if(at>=0)merged[at]=job;}}
-        setJobs(merged);
+        setJobs([...retainedJobs,...progress.jobs]);
       });
+      if(requestId!==searchRequestIdRef.current)return;
       setAtsLoadedBoards(result.loadedBoards);
-      const merged=[...jobs];
-      const indexed=new Set(merged.map(job=>job.company.trim().toLowerCase()+'::'+job.title.trim().toLowerCase()));
-      for(const job of result.jobs){const key=job.company.trim().toLowerCase()+'::'+job.title.trim().toLowerCase();if(!indexed.has(key)){indexed.add(key);merged.push(job);}else{const at=merged.findIndex(existing=>existing.company.trim().toLowerCase()+'::'+existing.title.trim().toLowerCase()===key);if(at>=0)merged[at]=job;}}
-      setJobs(merged);
+      setJobs([...retainedJobs,...result.jobs]);
       setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:t('Preferred-city matches are ranked first, followed by India-wide and remote opportunities.'),lastUpdated:new Date().toISOString()});
       addToast({type:result.jobs.length?'success':'info',title:result.jobs.length?t('Employer Jobs Loaded'):t('No Live Roles Found'),message:`${t('Loaded')} ${result.loadedBoards}/${MULTI_ATS_BOARD_COUNT} ${t('employer boards')} · ${t('Found')} ${result.jobs.length} ${t('live roles')}`});
-    }catch(err){addToast({type:'warning',message:err instanceof Error?err.message:t('Employer-board search unavailable.')});}
-    finally{setIsDiscoveringJobs(false);}
+    }catch(err){if(requestId===searchRequestIdRef.current)addToast({type:'warning',message:err instanceof Error?err.message:t('Employer-board search unavailable.')});}
+    finally{if(requestId===searchRequestIdRef.current)setIsDiscoveringJobs(false);}
   };
   const handleAutoImportUrl=async(url=jobUrlInput,fallback?:{title?:string;company?:string})=>{
     setIsAutoImporting(true);
@@ -189,6 +220,11 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       const extracted=await fetchAndExtractJobFromUrl(url);
       const match=calculateHonestMatch(extracted,masterResume);
       const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
+      // Newly imported opportunities should be immediately visible, not hidden
+      // by a previous occupation or preferred-city search.
+      setSearchQuery('');
+      setOptionalLocation('');
+      setSearchPage(1);
       addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
     }catch(err){
@@ -207,16 +243,16 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   };
 
   const filteredJobs = React.useMemo(() => {
-    const roleTokens=searchQuery.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').split(/\s+/).filter(token=>token.length>1&&!['senior','junior','sr','jr','lead','associate','manager','and','of','for','in','the','a','an','to','with'].includes(token));
+    const requiredTerms=expandOccupationSearchTermsLocally(searchQuery);
     const scored=jobs.map(job=>{
       const match=calculateHonestMatch(job,masterResume);
-      const roleScore=matchAtsRole(job,searchQuery);
-      const isAtsJob=/^(greenhouse|lever|smartrecruiters|ashby|workday|oracle)/i.test(job.source);
-      return {...job,fitScore:isAtsJob?job.fitScore:job.fitScore??match.score,fitStatusText:job.fitStatusText||(match.score===null?match.statusText:'On-device ATS match'),matchedKeywords:job.matchedKeywords?.length?job.matchedKeywords:match.matchedKeywords,missingKeywords:job.missingKeywords?.length?job.missingKeywords:match.missingKeywords,_roleScore:roleScore};
+      return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,_roleScore:matchAtsRole(job,searchQuery)};
     }).filter(job=>{
-      if(!roleTokens.length)return true;
-      const haystack=(job.title+' '+job.jobDescriptionRaw).toLowerCase();
-      return roleTokens.some(token=>haystack.includes(token));
+      if(!searchQuery.trim())return true;
+      if(!requiredTerms.length)return false;
+      const words=new Set((job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').split(/\s+/));
+      const normalized=' '+(job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ')+' ';
+      return requiredTerms.some(term=>term.includes(' ')?normalized.includes(' '+term+' '):words.has(term));
     });
     return rankAtsJobs(scored,searchQuery,optionalLocation);
   },[jobs,searchQuery,masterResume,optionalLocation]);
@@ -254,7 +290,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       }
     }
     if (resolved.jobDescriptionRaw !== job.jobDescriptionRaw) {
-      setJobs(jobs.map((item) => item.id === job.id ? resolved : item));
+      const liveJobs=useWizardStore.getState().jobs;
+      setJobs(liveJobs.map((item) => item.id === job.id ? resolved : item));
     }
     return resolved;
   };
@@ -262,7 +299,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   const handleOpenTailor = async (job: JobPosting) => {
     const collision = checkRejectionCollision(job.company, job.title);
     if (collision.isCollision && collision.pastRecord) {
-      addToast({ type: 'warning', title: 'Previous application found', message: 'Review the existing application in your tracker before creating another.' });
+      setCollisionRecord({ job, pastApp: collision.pastRecord });
       return;
     }
     const selectedJob = await ensureFullJobDescription(job);
@@ -274,11 +311,14 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   };
 
   const handleSaveJob = async (job: JobPosting) => {
+    const collision = checkRejectionCollision(job.company, job.title);
+    if (collision.isCollision && collision.pastRecord) {
+      setCollisionRecord({ job, pastApp: collision.pastRecord });
+      return;
+    }
     const fullJob = await ensureFullJobDescription(job);
-    const existing = applications.find((item) => item.jobId === fullJob.id ||
-      (item.company.trim().toLowerCase() === fullJob.company.trim().toLowerCase() &&
-       item.role.trim().toLowerCase() === fullJob.title.trim().toLowerCase()));
-    if (existing) {
+    const existing = applications.find((item) => item.jobId === fullJob.id);
+    if (existing || isJobPreviouslyTracked(fullJob.company, fullJob.title)) {
       addToast({ type: 'info', message: 'This role is already in your tracker.' });
       return;
     }
@@ -300,10 +340,11 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       const text = await navigator.clipboard.readText();
       if (!text.trim()) { addToast({ type: 'info', title: 'Clipboard Empty', message: 'Copy a job description first.' }); return; }
       setCustomRawJD(text);
-      const parsed = parsePastedJobDescription(text);
+      const parsed = parseJobTextLocally(text);
       if (parsed.title) setCustomTitle(parsed.title);
       if (parsed.company) setCustomCompany(parsed.company);
       if (parsed.location) setCustomLocation(parsed.location);
+      if (parsed.workplaceType && parsed.workplaceType !== 'Unspecified') setCustomWorkplace(parsed.workplaceType);
       if (parsed.skills.length) setCustomSkills(parsed.skills.join(', '));
       addToast({ type: 'success', title: 'Clipboard Pasted', message: 'Job details and skills were extracted locally without using AI tokens.' });
     } catch {
@@ -313,7 +354,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   React.useEffect(() => {
     if (!sharedPayload?.trim()) return;
     const payload = sharedPayload.trim();
-    const parsed = parsePastedJobDescription(payload);
+    const parsed = parseJobTextLocally(payload);
     const urlMatch = payload.match(/https?:\/\/[^\s<>"']+/i);
     const cleanUrl = urlMatch
       ? sanitizeExternalHttpUrl(urlMatch[0].replace(/[),.;!?]+$/, ''))
@@ -425,6 +466,11 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       jobDescriptionRaw: customRawJD.trim() // Mandatory Raw JD Caching
     };
 
+    // Clear both active search filters before inserting a user-saved job so
+    // the new opportunity is visible regardless of the previous search.
+    setSearchQuery('');
+    setOptionalLocation('');
+    setSearchPage(1);
     addJob(newJob);
     setShowAddJobModal(false);
     setCustomTitle('');
@@ -480,7 +526,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
           <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter job title')}</label>
           <Search className="w-4 h-4 text-amber-400 absolute left-3 top-[2.35rem]" />
           <input type="text" role="combobox" aria-autocomplete="list" aria-expanded={occupationSuggestionsOpen&&occupationSuggestions.length>0} aria-controls="occupation-suggestions" aria-activedescendant={occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?'occupation-option-'+activeSuggestionIndex:undefined}
-            value={searchQuery} onFocus={()=>setOccupationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setOccupationSuggestionsOpen(false),150)} onChange={(e)=>{setSearchQuery(e.target.value);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
+            value={searchQuery} onFocus={()=>setOccupationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setOccupationSuggestionsOpen(false),150)} onChange={(e)=>{setSearchQuery(e.target.value);setSearchPage(1);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
             onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim().length>=2){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
             placeholder={t('Enter job title')} className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
           {occupationSuggestionsOpen&&occupationSuggestions.length>0&&<div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">{occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={'occupation-option-'+i} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(suggestion);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/10 border-b border-amber-500/20 last:border-0">{suggestion}</button>)}</div>}
@@ -488,10 +534,10 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
         <div className="relative">
           <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter preferred city')}</label>
           <MapPin className="w-4 h-4 text-amber-400 absolute left-3 top-[2.35rem]" />
-          <input id="sourcing-location-filter" type="text" aria-label="Preferred city" value={optionalLocation} onFocus={()=>setLocationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)}
-            onChange={(e)=>{const value=e.target.value;setOptionalLocation(value);setCandidatePreferences({preferredLocations:value.trim()?[value.trim()]:[]});setLocationSuggestionsOpen(true);}}
+          <input id="sourcing-location-filter" type="text" aria-label="Preferred city" value={optionalLocation} onFocus={()=>setLocationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setLocationSuggestionsOpen(false),120)} onKeyDown={(e)=>{if(e.key==='Escape')setLocationSuggestionsOpen(false);}}
+            onChange={(e)=>{const value=e.target.value;setOptionalLocation(value);setSearchPage(1);setCandidatePreferences({preferredLocations:value.trim()?[value.trim()]:[]});setLocationSuggestionsOpen(true);}}
             placeholder={t('Enter preferred city')} autoComplete="off" className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
-          {locationSuggestionsOpen&&locationSuggestions.length>0&&<div role="listbox" aria-label="City suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map((city,i)=><button type="button" role="option" aria-selected={false} key={city} id={'city-option-'+i} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
+          {locationSuggestionsOpen&&locationSuggestions.length>0&&<div role="listbox" aria-label="City suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map((city,i)=><button type="button" role="option" aria-selected={false} key={city} id={'city-option-'+i} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setSearchPage(1);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
         </div>
         <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||!searchQuery.trim()} className="w-full sm:col-span-2 px-4 py-3 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-sm font-extrabold shadow-lg shadow-amber-500/20 disabled:opacity-50">{isDiscoveringJobs?t('Loading employer boards…'):t('Search Jobs')}</button>
         <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for city suggestions. {t('Search includes preferred-city, All-India and Remote employer roles.')}</p>
@@ -591,6 +637,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                 searchQuery.trim() ||
                 candidatePreferences?.targetRole?.trim() ||
                 candidatePreferences?.profession?.trim() ||
+                masterResume?.headline?.trim() ||
+                masterResume?.experiences?.[0]?.role?.trim() ||
                 masterResume?.skills.technical[0] ||
                 'software engineer';
               const targetHref = buildPortalShortcutUrl(shortcut.searchUrlTemplate, effectiveQuery);

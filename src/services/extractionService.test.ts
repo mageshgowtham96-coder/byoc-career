@@ -40,6 +40,31 @@ function mockPdf(pages: string[][]) {
   return pdf;
 }
 
+function makeRawDocxXmlFile(xml: string): File {
+  const bytes = new TextEncoder().encode(xml);
+  return {
+    name: 'resume.docx',
+    size: bytes.byteLength,
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    arrayBuffer: async () => bytes.buffer
+  } as File;
+}
+
+describe('DOCX table extraction', () => {
+  it('inserts boundaries between adjacent table cells instead of merging their text', async () => {
+    const xml = [
+      '<w:document><w:body>',
+      '<w:p><w:tc><w:t>Business Analyst</w:t></w:tc><w:tc><w:t>Acme Corporation</w:t></w:tc></w:p>',
+      '<w:p><w:t>Prepared monthly reports and reconciled accounts across regional teams.</w:t></w:p>',
+      '</w:body></w:document>'
+    ].join('');
+    const result = await extractResumeFile(makeRawDocxXmlFile(xml));
+    expect(result.success).toBe(true);
+    expect(result.rawText).toContain('Business Analyst\nAcme Corporation');
+    expect(result.rawText).not.toContain('Business AnalystAcme Corporation');
+  });
+});
+
 describe('PDF.js resume extraction', () => {
   beforeEach(() => {
     vi.clearAllMocks();

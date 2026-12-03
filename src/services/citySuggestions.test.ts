@@ -46,6 +46,13 @@ describe('offline city autocomplete', () => {
     expect(isIndiaLocation('New York, NY, USA')).toBe(false);
   });
 
+  it('rejects overseas work authorization unless the posting location explicitly identifies India', () => {
+    expect(isIndiaLocation('Remote', 'Applicants must be authorized to work in the United States')).toBe(false);
+    expect(isIndiaLocation('Remote', 'Must be a US citizen or authorized to work in Canada')).toBe(false);
+    expect(isIndiaLocation('Chennai, Tamil Nadu', 'Must be authorized to work in the United States')).toBe(true);
+    expect(isIndiaLocation('Remote - India', 'Global remote opportunity')).toBe(true);
+  });
+
   it('falls back to the bundled global city data when India has no matching prefix', () => {
     const indiaNames = (City.getCitiesOfCountry('IN') || []).map(city => city.name.toLocaleLowerCase());
     const globalSample = City.getAllCities().find(city => city.name.length >= 3 && !indiaNames.some(name => name.startsWith(city.name.slice(0, 3).toLocaleLowerCase())));

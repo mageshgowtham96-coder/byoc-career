@@ -68,6 +68,21 @@ describe('job URL extraction trust guards', () => {
 });
 
 describe('clipboard text parsing (no AI calls)', () => {
+  it('detects remote, hybrid, on-site, and unspecified workplace types', () => {
+    const parse = (workplace: string) => parsePastedJobDescription(
+      `Job Title: Operations Specialist
+Company: Example Corp
+Location: Chennai, Tamil Nadu
+Work Arrangement: ${workplace}
+Responsibilities include coordinating daily operations, supporting customers, documenting procedures, and working with cross-functional teams.`
+    ).workplaceType;
+
+    expect(parse('Fully remote - work from home')).toBe('Remote');
+    expect(parse('Hybrid work model with three office days')).toBe('Hybrid');
+    expect(parse('On-site, office-based role')).toBe('On-site');
+    expect(parse('')).toBe('Unspecified');
+  });
+
   it('extracts labeled job fields and skills deterministically', () => {
     const parsed = parsePastedJobDescription(`Job Title: Support Engineer
 Company: Example Corp

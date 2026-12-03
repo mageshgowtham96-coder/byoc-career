@@ -69,6 +69,14 @@ async function saveResumeFromManualPaste(page: Page, resumeText = sampleResume) 
 
 async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company', location = '') {
   await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
+  // Always remove stale search state before creating a fixture; the UI also
+  // clears these filters on save/import, but the test should isolate setup.
+  const activeTitleFilter = page.getByPlaceholder('Enter job title');
+  const activeCityFilter = page.getByPlaceholder('Enter preferred city');
+  await activeTitleFilter.fill('');
+  await activeCityFilter.fill('');
+  await expect(activeTitleFilter).toHaveValue('');
+  await expect(activeCityFilter).toHaveValue('');
   await page.getByRole('button', { name: 'Or paste job description text', exact: true }).click();
   const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
   await dialogForm.getByPlaceholder('Enter job title').fill(role);
@@ -204,8 +212,14 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(cityOptions.filter({hasText:/^Che$/})).toHaveCount(0);
     expect(geminiCalls).toBe(0);
 
+    // Clear both active search filters and wait for the first fixture to reappear
+    // before adding the next one; otherwise a stale/debounced query can hide it.
     await occupation.fill('');
     await city.fill('');
+    await expect(occupation).toHaveValue('');
+    await expect(city).toHaveValue('');
+    await expect(page.getByRole('heading', { name: 'City Fixture' })).toBeVisible({ timeout: 10_000 });
+
     await addCustomJob(page);
     const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
     const card = jobHeading.locator('xpath=../../..');

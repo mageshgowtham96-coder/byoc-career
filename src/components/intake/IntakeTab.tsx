@@ -42,6 +42,7 @@ export const IntakeTab: React.FC = () => {
     clearMasterResume,
     updateMasterResume,
     addExperienceMilestone,
+    removeExperienceMilestone,
     hasMasterResume,
     setActiveTab,
     addToast
@@ -175,51 +176,33 @@ export const IntakeTab: React.FC = () => {
   const handleManualPasteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (manualPasteText.trim().length < 30) {
-      addToast({
-        type: 'warning',
-        message: 'Please paste a complete resume with at least 30 characters.'
-      });
+      addToast({ type: 'warning', message: 'Please paste a complete resume with at least 30 characters.' });
       return;
     }
-
     setIsProcessing(true);
     setProcessingFileName('Manual_Text_Paste.txt');
-
-    setTimeout(() => {
-      try {
-        const words = manualPasteText.trim().split(/\s+/).filter(Boolean);
-        const wordCount = words.length;
-        const pages = Math.max(1, Math.ceil(wordCount / 450));
-
-        const parsed = parseRawResumeToStructured(
-          manualPasteText,
-          'Manual_Text_Paste.txt',
-          wordCount,
-          pages,
-          manualPasteText.length
-        );
-
-        const profileWithAccount = applyResumeAccountFallback(parsed, user?.name, user?.email);
-        setStagedParsedResume(profileWithAccount);
-        setLocalStagedProfile(profileWithAccount);
-        setShowReplaceMasterConfirm(false);
-        setAiStructuringError(null);
-        setEditableStagedSummary(profileWithAccount.summary);
-        setEditableHeadline(profileWithAccount.headline);
-        setEditableName(profileWithAccount.contactInfo.name || '');
-        setEditableEmail(profileWithAccount.contactInfo.email || '');
-        setScannedFallbackActive(false);
-        setManualPasteText('');
-
-        addToast({
-          type: 'info',
-          title: 'Manual Text Parsed',
-          message: `Parsed ${wordCount} words. Please review in the Confirmation slab below.`
-        });
-      } finally {
-        setIsProcessing(false);
-      }
-    }, 350);
+    try {
+      const words = manualPasteText.trim().split(/\s+/).filter(Boolean);
+      const wordCount = words.length;
+      const pages = Math.max(1, Math.ceil(wordCount / 450));
+      const parsed = parseRawResumeToStructured(manualPasteText, 'Manual_Text_Paste.txt', wordCount, pages, manualPasteText.length);
+      const profileWithAccount = applyResumeAccountFallback(parsed, user?.name, user?.email);
+      setStagedParsedResume(profileWithAccount);
+      setLocalStagedProfile(profileWithAccount);
+      setShowReplaceMasterConfirm(false);
+      setAiStructuringError(null);
+      setEditableStagedSummary(profileWithAccount.summary);
+      setEditableHeadline(profileWithAccount.headline);
+      setEditableName(profileWithAccount.contactInfo.name || '');
+      setEditableEmail(profileWithAccount.contactInfo.email || '');
+      setScannedFallbackActive(false);
+      setManualPasteText('');
+      addToast({ type: 'info', title: 'Manual Text Parsed', message: 'Parsed ' + wordCount + ' words. Please review in the Confirmation slab below.' });
+    } catch (error) {
+      addToast({ type: 'error', title: 'Parsing Error', message: error instanceof Error ? error.message : 'Could not parse pasted resume text.' });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleAiStructureResume = async () => {
@@ -440,6 +423,24 @@ export const IntakeTab: React.FC = () => {
               <span className="text-[10px] text-slate-400 uppercase font-mono">Source File</span>
               <p className="text-xs font-semibold text-slate-300 mt-1 truncate">{stagedParsedResume.stats.sourceFileName}</p>
             </div>
+          </div>
+
+          <div className="mb-5 rounded-2xl border border-slate-700 bg-slate-900/70 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-xs font-bold text-amber-200">Extracted Work Experience ({stagedParsedResume.experiences.length})</h4>
+              <span className="text-[10px] text-slate-400">Review before saving</span>
+            </div>
+            {stagedParsedResume.experiences.length ? stagedParsedResume.experiences.map((experience) => (
+              <div key={experience.id} className="rounded-xl border border-slate-700 bg-slate-950/60 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-white">{experience.role || 'Role not detected'}</p>
+                    <p className="text-[11px] text-slate-400">{experience.company || 'Company not detected'} · {[experience.startDate, experience.endDate].filter(Boolean).join(' – ') || 'Dates not detected'}</p>
+                  </div>
+                </div>
+                {experience.bullets.length > 0 && <ul className="mt-2 space-y-1">{experience.bullets.map((bullet, index) => <li key={index} className="text-[11px] text-slate-300">• {bullet}</li>)}</ul>}
+              </div>
+            )) : <p className="text-[11px] text-slate-400">No work experience entries were confidently detected. You can add them after reviewing the source text.</p>}
           </div>
 
           {/* Missing Mandatory Fields Alert Banner */}
@@ -846,10 +847,10 @@ export const IntakeTab: React.FC = () => {
             </div>
             <div className="space-y-3">
               {masterResume.experiences.map((exp) => (
-                <div key={exp.id} className="p-3.5 rounded-xl bg-slate-900/60 border border-amber-500/20">
+                <div key={exp.id} className="p-3.5 rounded-xl bg-slate-900/60 border border-amber-500/20 relative">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
                     <span className="text-sm font-bold text-white">{exp.role} — <span className="text-slate-400">{exp.company}</span></span>
-                    <span className="text-[11px] font-mono text-slate-400">{exp.startDate} - {exp.endDate}</span>
+                    <div className="flex items-center gap-2"><span className="text-[11px] font-mono text-slate-400">{exp.startDate} - {exp.endDate}</span><button type="button" aria-label={`Remove ${exp.role} experience`} onClick={() => removeExperienceMilestone(exp.id)} className="rounded-lg px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/10">Delete</button></div>
                   </div>
                   <ul className="space-y-1 text-xs text-slate-300">
                     {exp.bullets.map((b, idx) => (
@@ -871,12 +872,7 @@ export const IntakeTab: React.FC = () => {
             </h4>
             <div className="flex flex-wrap gap-1.5 mb-3">
               {masterResume.skills.technical.map((s, i) => (
-                <span
-                  key={i}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700/80 text-amber-300 text-xs font-mono"
-                >
-                  {s}
-                </span>
+                <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700/80 text-amber-300 text-xs font-mono">{s}<button type="button" aria-label={`Remove ${s}`} onClick={() => updateMasterResume(prev => ({...prev, skills: {...prev.skills, technical: prev.skills.technical.filter(skill => skill !== s)}}))} className="text-slate-400 hover:text-rose-300" title={`Remove ${s}`}>×</button></span>
               ))}
             </div>
 

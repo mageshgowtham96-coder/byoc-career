@@ -132,8 +132,15 @@ export function deduplicateJobs(jobs: JobPosting[]): JobPosting[] {
 
 /**
  * Calculates authentic match score strictly from verifiable profile facts vs job criteria.
- * Returns null if master resume is missing or profile data is insufficient.
+ * Returns null only when the master resume is unavailable; sparse profiles score conservatively.
  */
+const MATCH_STOP_WORDS = new Set(['the','and','for','with','from','that','this','you','your','our','are','will','have','has','been','being','into','about','their','they','them','who','what','when','where','while','which','must','should','can','able','ability','years','year','work','working','role','team','job','position','experience','responsibilities','requirements','preferred','required','including','such','across','using','use','all','any','more','other','also','not','but','per','etc']);
+function matchTokens(value: string): string[] {
+  return value.toLocaleLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]{1,}/gu)?.filter(token => token.length > 1 && !MATCH_STOP_WORDS.has(token)) || [];
+}
+function normalizeMatchText(value: string): string {
+  return value.toLocaleLowerCase().replace(/[()\[\]{}]/g, ' ').replace(/[\/|]/g, ' ').replace(/[^\p{L}\p{N}+#.-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
 export function calculateHonestMatch(
   job: JobPosting,
   masterResume: MasterResume | null
@@ -143,61 +150,46 @@ export function calculateHonestMatch(
   matchedKeywords: string[];
   missingKeywords: string[];
 } {
-  if (!masterResume || (!masterResume.rawText && masterResume.experiences.length === 0)) {
-    return {
-      score: null,
-      statusText: 'Insufficient profile data',
-      matchedKeywords: [],
-      missingKeywords: job.skillsRequired || []
-    };
+  if (!masterResume) {
+    return { score: null, statusText: 'Insufficient profile data', matchedKeywords: [], missingKeywords: job.skillsRequired || [] };
   }
 
-  const candidateSkills = [
-    ...(masterResume.skills?.technical || []),
-    ...(masterResume.skills?.tools || []),
-    ...(masterResume.skills?.soft || []),
-    ...(masterResume.skills?.domains || [])
-  ].map((s) => s.toLowerCase());
+  const experienceEvidence = (masterResume.experiences || []).flatMap(exp => [exp.role, exp.company, ...(exp.bullets || [])]).join(' ');
+  const profileParts = [
+    masterResume.headline, masterResume.summary, experienceEvidence,
+    ...(masterResume.skills?.technical || []), ...(masterResume.skills?.domains || []),
+    ...(masterResume.skills?.tools || []), ...(masterResume.skills?.soft || []),
+    ...(masterResume.certifications || []).map(cert => cert.name), masterResume.rawText || ''
+  ].filter(Boolean);
+  const profileText = normalizeMatchText(profileParts.join(' '));
+  const profileTokens = new Set(matchTokens(profileText));
+  const fullJobText = job.jobDescriptionRaw || '';
+  const jobTokens = [...new Set(matchTokens(normalizeMatchText(fullJobText)))];
+  const evidenceOverlap = jobTokens.length ? jobTokens.filter(token => profileTokens.has(token)).length / jobTokens.length : 0;
 
-  const rawResumeText = (masterResume.rawText || '').toLowerCase();
+  const titleTokens = [...new Set(matchTokens(normalizeMatchText(job.title)))];
+  const roleEvidence = normalizeMatchText([masterResume.headline, masterResume.summary, experienceEvidence, ...(masterResume.skills?.domains || [])].join(' '));
+  const roleEvidenceTokens = new Set(matchTokens(roleEvidence));
+  const roleAlignment = titleTokens.length ? titleTokens.filter(token => roleEvidenceTokens.has(token)).length / titleTokens.length : 0;
 
-  const matchedKeywords: string[] = [];
-  const missingKeywords: string[] = [];
+  const qualifications = [...new Set((job.skillsRequired || []).map(skill => skill.trim()).filter(Boolean))];
+  const matchedQualifications = qualifications.filter(skill => {
+    const phrase = normalizeMatchText(skill);
+    if (!phrase) return false;
+    const atoms = matchTokens(phrase);
+    return profileText.includes(phrase) || (atoms.length > 0 && atoms.every(atom => profileTokens.has(atom)));
+  });
+  const missingQualifications = qualifications.filter(skill => !matchedQualifications.includes(skill));
+  const qualificationOverlap = qualifications.length ? matchedQualifications.length / qualifications.length : null;
 
-  const requiredSkills = job.skillsRequired || [];
-  if (requiredSkills.length === 0) {
-    return {
-      score: null,
-      statusText: 'No job skill criteria specified',
-      matchedKeywords: [],
-      missingKeywords: []
-    };
-  }
-
-  for (const skill of requiredSkills) {
-    const sLower = skill.toLowerCase();
-    const isMatched =
-      candidateSkills.some((cs) => cs.includes(sLower) || sLower.includes(cs)) ||
-      rawResumeText.includes(sLower);
-
-    if (isMatched) {
-      matchedKeywords.push(skill);
-    } else {
-      missingKeywords.push(skill);
-    }
-  }
-
-  const rawRatio = matchedKeywords.length / requiredSkills.length;
-  const calculatedScore = Math.min(100, Math.max(0, Math.round(rawRatio * 100)));
-
-  return {
-    score: calculatedScore,
-    statusText: `${calculatedScore}% Verified Match`,
-    matchedKeywords,
-    missingKeywords
-  };
+  const scoreRatio = qualificationOverlap === null
+    ? evidenceOverlap * (2 / 3) + roleAlignment * (1 / 3)
+    : evidenceOverlap * 0.5 + roleAlignment * 0.25 + qualificationOverlap * 0.25;
+  const score = Math.max(0, Math.min(100, Math.round(scoreRatio * 100)));
+  const matchedKeywords = [...new Set([...matchedQualifications, ...jobTokens.filter(token => profileTokens.has(token))])].slice(0, 40);
+  const missingKeywords = [...new Set([...missingQualifications, ...jobTokens.filter(token => !profileTokens.has(token))])].slice(0, 40);
+  return { score, statusText: score + '% Full-profile Match', matchedKeywords, missingKeywords };
 }
-
 export function buildLocationScopeNotice(location?: string): string {
   const cleanLocation = (location || '').trim();
   return cleanLocation

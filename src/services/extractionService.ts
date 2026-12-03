@@ -273,16 +273,18 @@ function extractParagraphsFromDocumentXml(xml: string): string {
       .replace(/<w:tab(?:\s[^>]*)?\/>/gi, ' ')
       .replace(/<w:br(?:\s[^>]*)?\/>/gi, '\n');
 
-    const wtRegex = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/gi;
+    const wtRegex = /<w:tc(?:\s[^>]*)?>|<\/w:tc>|<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/gi;
     const pieces: string[] = [];
     let match: RegExpExecArray | null;
     while ((match = wtRegex.exec(normalizedBlock)) !== null) {
-      if (match[1]) {
+      if (/^<\/?w:tc/i.test(match[0])) {
+        pieces.push('\n');
+      } else if (match[1]) {
         pieces.push(decodeXmlEntities(match[1]));
       }
     }
 
-    const line = pieces.join('').replace(/[ \t]+/g, ' ').trim();
+    const line = pieces.join('').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
     if (line) {
       lines.push(line);
     }
@@ -410,49 +412,70 @@ async function extractDocxText(file: File): Promise<string> {
  * - NO fake companies (Premier Engineering Org), NO fake bullets, NO fake degrees, NO fake certifications.
  */
 function normalizeExplicitSkillLines(skillLines: string[]): string[] {
-  const hasDelimitedList = skillLines.some((line) => /[,;|•]/.test(line));
-  const unwrapped: string[] = [];
-  let buffer = '';
+  const sourceLines = skillLines.map(line => line.trim()).filter(Boolean);
+  const contentLines = sourceLines.filter((line, index) => {
+    const next = sourceLines[index + 1] || '';
+    // Skip short category labels such as "Customer Operations" and "Tools".
+    // Do not discard the skill lines on either side of these labels.
+    const isCategoryHeading =
+      line.split(/\s+/).length <= 5 &&
+      !/[,;|•.!?:]/.test(line) &&
+      /[,;|•]/.test(next);
+    return !isCategoryHeading;
+  });
 
-  for (const rawLine of skillLines) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    const nextStartsBullet = /^[•*\-]+\s*/.test(line);
-    const cleanedLine = line.replace(/^[•*\-]+\s*/, '').trim();
-    if (!cleanedLine) continue;
-
-    // Rejoin words split by a line-ending hyphen before tokenizing skill lists.
-    if (buffer && /[A-Za-z]-$/.test(buffer) && /^[a-z]/.test(cleanedLine)) {
-      buffer = buffer.slice(0, -1) + cleanedLine;
+  // Reconstruct soft-wrapped skill rows before splitting list items. A line
+  // continues the previous row when a parenthetical is still open, or when
+  // both sides of a delimiter boundary are single-word fragments of one item.
+  // This handles wrapped phrases without relying on particular skill names.
+  const wrappedLines: string[] = [];
+  for (const line of contentLines) {
+    const previous = wrappedLines[wrappedLines.length - 1];
+    if (!previous) {
+      wrappedLines.push(line);
       continue;
     }
 
-    if (!buffer) {
-      buffer = cleanedLine;
-      continue;
+    let depth = 0;
+    for (const character of previous) {
+      if (character === '(') depth += 1;
+      if (character === ')') depth = Math.max(0, depth - 1);
     }
 
-    const openParentheses = (buffer.match(/\(/g) || []).length - (buffer.match(/\)/g) || []).length;
-    const bufferEndsBoundary = /[,;|.]$/.test(buffer);
-    if (openParentheses > 0 || (hasDelimitedList && !bufferEndsBoundary && !nextStartsBullet)) {
-      buffer = `${buffer} ${line.trim()}`;
-      continue;
-    }
+    const previousItem = previous.split(/[,;|•]/).pop()?.trim() || '';
+    const nextItem = line.split(/[,;|•]/)[0]?.trim() || '';
+    const previousIsOpenItem = /[,;|•]/.test(previous) &&
+      previousItem.length > 0 &&
+      !/[,;|•.!?:]\s*$/.test(previous);
+    const previousIsTitleCasedFragment = /^\p{Lu}[\p{L}'’-]*$/u.test(previousItem);
+    const nextLooksLikeContinuation =
+      /^[a-z]/.test(nextItem) ||
+      (previousIsTitleCasedFragment &&
+        /[,;|•]/.test(line) &&
+        /^\p{Lu}[\p{L}'’-]*$/u.test(nextItem));
+    const isSoftWrappedDelimitedItem =
+      previousIsOpenItem &&
+      nextLooksLikeContinuation &&
+      !/[,;|•]$/.test(previousItem);
 
-    unwrapped.push(buffer);
-    buffer = cleanedLine;
+    if (depth > 0 || isSoftWrappedDelimitedItem) {
+      wrappedLines[wrappedLines.length - 1] = previous + ' ' + line;
+    } else {
+      wrappedLines.push(line);
+    }
   }
 
-  // Flush the final buffered line; otherwise a trailing wrapped skill is lost.
-  if (buffer) unwrapped.push(buffer);
+  const normalizedText = wrappedLines.join('\n')
+    .replace(/([A-Za-z])-\s*\n\s*([a-z])/g, '$1$2')
+    .replace(/([a-z])\s*\n\s*([a-z])/g, '$1 $2');
 
   const chips: string[] = [];
-  for (const line of unwrapped) {
+  for (const line of normalizedText.split('\n')) {
     let token = '';
     let parenthesisDepth = 0;
     const pushToken = () => {
       const value = token.trim().replace(/\.+$/, '').trim();
-      if (value.length >= 2 && value.length <= 60 && !chips.some((existing) => existing.toLowerCase() === value.toLowerCase())) {
+      if (value.length >= 2 && value.length <= 60 && !chips.some(existing => existing.toLowerCase() === value.toLowerCase())) {
         chips.push(value);
       }
       token = '';
@@ -483,10 +506,14 @@ export function parseRawResumeToStructured(
 
   // 1. Contact Info Extraction (strictly from regex matches)
   const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-  const phoneMatch = rawText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+  const phoneSource = rawText.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ');
+  const phoneMatch = phoneSource.match(/(?:\+?\s?91[-.\s]?)?(?:0[-.\s]?)?[6-9]\d{4}[-.\s]?\d{5}|(?:\+?\d{1,3}[-.\s]?)?\(?\d{2,5}\)?[-.\s]?\d{3,5}[-.\s]?\d{4,6}/);
   const linkedinMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
   const githubMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_-]+/i);
-  const portfolioMatch = rawText.match(/(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.(?:dev|me|io|com)/i);
+  const portfolioSource = rawText
+    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' ')
+    .replace(/(?:https?:\/\/)?(?:www\.)?(?:linkedin|github)\.com\/\S+/gi, ' ');
+  const portfolioMatch = portfolioSource.match(/(?:https?:\/\/|www\.)?(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:\/[a-zA-Z0-9._~:/?#-]*)?/i);
 
   // Name extraction: inspect top lines for a standalone personal name
   let detectedName = '';
@@ -606,6 +633,23 @@ export function parseRawResumeToStructured(
     }
   }
 
+  const labelledEvidence = lines.filter(line => /^[•*\-]?\s*[^:：]{2,40}[:：]\s*\S/.test(line) &&
+    !/^(?:[•*\-]\s*)?(email|phone|mobile|address|location|linkedin|github|website)\s*[:：]/i.test(line));
+  const labelledSkillNames: string[] = [];
+  const labelledDescriptions: string[] = [];
+  for (const line of labelledEvidence) {
+    const match = line.match(/^[•*\-]?\s*([^:：]{2,40})[:：]\s*(.*)$/);
+    if (!match) continue;
+    const label = match[1].trim();
+    const description = match[2].trim();
+    const genericLabel = /^(summary|profile|objective|work experience|experience|employment|responsibilities|achievements|projects|certifications?|education|skills?|technical skills|soft skills|tools?|languages?|interests?)$/i.test(label);
+    if (!genericLabel) labelledSkillNames.push(label);
+    if (description) labelledDescriptions.push(description);
+  }
+  for (const phrase of [...normalizeExplicitSkillLines(labelledSkillNames), ...normalizeExplicitSkillLines(labelledDescriptions)]) {
+    if (!technicalSkills.some(skill => skill.toLowerCase() === phrase.toLowerCase())) technicalSkills.push(phrase);
+  }
+
   commonSoft.forEach((soft) => {
     if (new RegExp(`\\b${soft}\\b`, 'i').test(rawText) && !softSkills.includes(soft)) {
       softSkills.push(soft);
@@ -619,7 +663,7 @@ export function parseRawResumeToStructured(
   const expIndex = lines.findIndex((line) => expHeader.test(line.replace(/[:：]$/, '').trim()));
   if (expIndex >= 0) {
     const expSlice = lines.slice(expIndex + 1);
-    const dateRange = /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)?\.?\s*(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)?\.?\s*(?:19|20)\d{2}|present|current)|(?:19|20)\d{2}\s*(?:[-–—]|to)\s*(?:(?:19|20)\d{2}|present|current)|\b(?:present|current)\b|\b\d+\+?\s+years?\b)/i;
+    const dateRange = /((?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2})\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2}|present|current)|\b(?:present|current)\b|\b\d+\+?\s+years?\b)/i;
     let current: Partial<ExperienceItem> | null = null;
     let bullets: string[] = [];
     const flush = () => {
@@ -638,7 +682,9 @@ export function parseRawResumeToStructured(
       bullets = [];
     };
     const parseHeader = (header: string): { role: string; company: string } => {
-      const cleaned = header.replace(/^[•*\-]+\s*/, '').trim();
+      const cleaned = header.replace(/^[•*\-]+\s*/, '').trim()
+        .replace(/\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2})\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2}|present|current).*$/i, '')
+        .trim();
       const at = cleaned.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
       if (at) return { role: at[1].trim(), company: at[2].trim() };
       const parts = cleaned.split(/\s*[|•,]\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean);
@@ -650,7 +696,7 @@ export function parseRawResumeToStructured(
       if (otherSection.test(line.replace(/[:：]$/, '').trim())) break;
       const isBullet = /^[•*\-]|^\d+[.)]/.test(line);
       const range = line.match(dateRange);
-      const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|\s[|•]\s|\s+[—–-]\s)/i.test(line));
+      const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|,\s*[^,]+$|\s*[|•]\s*|\s+[—–-]\s)/i.test(line));
       if (range) {
         // Dates may follow a separate title/company line, or share the same line.
         const dateText = range[0].replace(/\s+/g, ' ').trim();
@@ -685,7 +731,7 @@ export function parseRawResumeToStructured(
         } else {
           bullets.push(line);
         }
-      } else if (!current && looksHeader && /\s+(?:at|@)\s+|\s+[|•]\s+|\s+[—–-]\s+/.test(line)) {
+      } else if (!current && looksHeader && /(?:\s+(?:at|@)\s+|,|\s+[|•]\s+|\s+[—–-]\s+)/.test(line)) {
         const parsed = parseHeader(line);
         current = { role: parsed.role, company: parsed.company };
       }
@@ -753,6 +799,21 @@ export function parseRawResumeToStructured(
           issueDate: ''
         });
       }
+    }
+  }
+
+  const crossSectionEvidenceGroups = [
+    ...(experiences || []).flatMap(experience => (experience.bullets || []).map(bullet => [bullet])),
+    ...(projects || []).flatMap(project => [
+      [project.title],
+      [project.description],
+      ...(project.technologies || []).map(technology => [technology])
+    ]),
+    ...(certifications || []).map(certification => [certification.name])
+  ];
+  for (const group of crossSectionEvidenceGroups) {
+    for (const phrase of normalizeExplicitSkillLines(group.filter(Boolean))) {
+      if (!technicalSkills.some(skill => skill.toLowerCase() === phrase.toLowerCase())) technicalSkills.push(phrase);
     }
   }
 
