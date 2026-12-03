@@ -95,6 +95,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     addPortalShortcut,
     removePortalShortcut,
     updateJobUrl,
+    tailoringJob,
+    setTailoringJob,
     addToast
   } = useWizardStore();
 
@@ -125,7 +127,6 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   const [editingUrlJobId, setEditingUrlJobId] = useState<string | null>(null);
   const [inlineUrlDraft, setInlineUrlDraft] = useState('');
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
-  const [tailoringJob, setTailoringJob] = useState<JobPosting | null>(null);
 
   // Rejection collision alert modal state
   const [collisionRecord, setCollisionRecord] = useState<{ job: JobPosting; pastApp: ApplicationRecord } | null>(null);

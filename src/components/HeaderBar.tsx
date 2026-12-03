@@ -4,6 +4,7 @@ import { SudarshanaLogo } from './common/SudarshanaLogo';
 import { LanguageSwitcher } from './common/LanguageSwitcher';
 import { useIndianLanguage } from '../i18n/indianLanguages';
 import { Settings, LogOut } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export const HeaderBar: React.FC = () => {
  const {setActiveTab,signOut}=useWizardStore();
@@ -16,7 +17,8 @@ export const HeaderBar: React.FC = () => {
    </button>
    <div className="flex items-center gap-1.5">
     <LanguageSwitcher />
-    <button type="button" onClick={()=>setActiveTab('settings')} aria-label="Open quick settings" title={t('Settings')} className="min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-amber-500/20 bg-white/[.03] text-slate-300 hover:text-amber-300"><Settings className="w-4 h-4"/></button>
+    <div className="hidden md:flex"><PWAInstallButton /></div>
+    <button type="button" onClick={()=>setActiveTab('settings')} aria-label="Open quick settings" title={t('Settings')} className="hidden md:flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-amber-500/20 bg-white/[.03] text-slate-300 hover:text-amber-300"><Settings className="w-4 h-4"/></button>
     <button type="button" onClick={()=>signOut()} aria-label={t('Log Out')} title={t('Log Out')} className="min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-amber-500/20 bg-white/[.03] text-slate-300 hover:text-amber-300"><LogOut className="w-4 h-4"/></button>
    </div>
   </div>

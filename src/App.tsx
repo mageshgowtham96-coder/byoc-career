@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useCallback, useEffect, useRef } from 'react';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { useWizardStore } from './store/useWizardStore';
 import { LocalAuthGate } from './components/LocalAuthGate';
 import { BiometricSecurityGate } from './components/BiometricSecurityGate';
@@ -24,7 +26,11 @@ declare global { interface Window { __BYOC_SHARED_TEXT__?: string } }
 export default function App() {
  const {activeTab,setActiveTab,isAuthenticated,user}=useWizardStore();
  const [isOffline,setIsOffline]=React.useState(!navigator.onLine);
- const [sharedPayload,setSharedPayload]=React.useState<string|null>(null);
+ const [sharedPayload,setSharedPayload]=React.useState<string|null>(() => {
+  const initial = typeof window !== 'undefined' ? window.__BYOC_SHARED_TEXT__?.trim() : '';
+  if (initial) window.__BYOC_SHARED_TEXT__ = undefined;
+  return initial || null;
+ });
  const consumeSharedPayload=useCallback(()=>setSharedPayload(null),[]);
  useEffect(()=>{
   const initial=window.__BYOC_SHARED_TEXT__;
@@ -45,10 +51,16 @@ export default function App() {
  },[]);
  const lastBackPressAt = useRef(0);
  useEffect(() => {
+  let mounted = true;
+  let appBackListener: { remove: () => Promise<void> } | null = null;
   const pushShellEntry = () => window.history.pushState({ byocShell: true }, '');
-  pushShellEntry();
-  const handleAndroidBack = () => {
-   if (document.querySelector('[data-byoc-tailor-resume="true"]')) return;
+  const handleBack = () => {
+   const store = useWizardStore.getState();
+   if (store.tailoringJob) {
+    store.setTailoringJob(null);
+    pushShellEntry();
+    return;
+   }
    const modal = document.querySelector('[data-byoc-modal="true"]');
    if (modal) {
     const closeButton = modal.querySelector('[data-byoc-modal-close="true"]') as HTMLElement | null;
@@ -57,7 +69,6 @@ export default function App() {
     pushShellEntry();
     return;
    }
-   const store = useWizardStore.getState();
    if (store.activeTab === 'vetting') {
     store.setActiveTab('sourcing');
     pushShellEntry();
@@ -71,15 +82,28 @@ export default function App() {
    const now = Date.now();
    if (now - lastBackPressAt.current <= 2000) {
     lastBackPressAt.current = 0;
-    window.history.back();
+    if (Capacitor.isNativePlatform()) void CapApp.exitApp();
+    else pushShellEntry();
     return;
    }
    lastBackPressAt.current = now;
    store.addToast({ type: 'info', title: 'Press back again to exit', message: 'Press back once more within 2 seconds to exit BYOC.' });
    pushShellEntry();
   };
-  window.addEventListener('popstate', handleAndroidBack);
-  return () => window.removeEventListener('popstate', handleAndroidBack);
+  pushShellEntry();
+  const handlePopState = () => handleBack();
+  window.addEventListener('popstate', handlePopState);
+  void CapApp.addListener('backButton', handleBack).then((listener) => {
+   if (mounted) appBackListener = listener;
+   else void listener.remove();
+  }).catch(() => {
+   // Browser builds do not expose the native hardware-back listener.
+  });
+  return () => {
+   mounted = false;
+   window.removeEventListener('popstate', handlePopState);
+   if (appBackListener) void appBackListener.remove();
+  };
  }, []);
  return <IndianLanguageProvider><LocalAuthGate><BiometricSecurityGate>
   <div className="min-h-screen byoc-cosmic-canvas text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-[#060812] relative">
