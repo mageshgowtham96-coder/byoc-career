@@ -7,11 +7,10 @@ const CLICHES = ['spearheaded','mastered','facilitated seamless','orchestrated',
 const DOMAIN_TERMS = ['Chargebacks','Chargeback','AML','anti-money laundering','KYC','know your customer','sanctions screening','wire transfers','loan underwriting','credit underwriting','customer due diligence','SAR filings'];
 const TOOL_TERMS = ['Microsoft Access','Power BI','Power Query','Tableau','Salesforce','SAP','Oracle','Jira','ServiceNow','Splunk','SAS','Alteryx','QuickBooks','Python','JavaScript','TypeScript','Java','C#','C++','SQL','Excel','Google Analytics','AWS','Azure','Google Cloud','Kubernetes','Docker','GitHub','Git','Figma','MATLAB','Workday','Zendesk','HubSpot','Confluence','SharePoint','Visio','Outlook','PowerPoint','Word'];
 const hasPhrase = (text: string, phrase: string): boolean => {
-  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\const hasPhrase = (text: string, phrase: string): boolean => text.toLocaleLowerCase().includes(phrase.toLocaleLowerCase());');
-  const startsWithWord = /^[\\p{L}\\p{N}]/u.test(phrase);
-  const endsWithWord = /[\\p{L}\\p{N}]$/u.test(phrase);
-  const pattern = `${startsWithWord ? '\\b' : ''}${escaped}${endsWithWord ? '\\b' : ''}`;
-  return new RegExp(pattern, 'iu').test(text);
+  if (/^[a-z]{1,5}$/i.test(phrase)) {
+    return new RegExp('\\b' + phrase + '\\b', 'i').test(text);
+  }
+  return text.toLocaleLowerCase().includes(phrase.toLocaleLowerCase());
 };
 function hasUnsupportedNumber(source: string, candidate: string): boolean { const allowed = new Set(numbers(source).map(v => v.replace(/\s+/g, ''))); return numbers(candidate).some(v => !allowed.has(v.replace(/\s+/g, ''))); }
 function hasUnsupportedTool(source: string, candidate: string): boolean { return TOOL_TERMS.some(tool => hasPhrase(candidate, tool) && !hasPhrase(source, tool)) || DOMAIN_TERMS.some(term => hasPhrase(candidate, term) && !hasPhrase(source, term)); }

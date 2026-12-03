@@ -293,7 +293,7 @@ export function compactJobDescription(description: string, limit = 12000): strin
   const starts = lines.map((line, index) => heading.test(line) ? index : -1).filter(index => index >= 0);
   const marker = '\n[Job description shortened; requirements and responsibilities sections retained]';
   const prefixEnd = starts[0] ?? lines.length;
-  const prefix = lines.slice(0, prefixEnd).join('\n').slice(0, Math.min(2800, Math.max(0, limit - marker.length - 1)));
+  const prefix = lines.slice(0, prefixEnd).join('\n').slice(0, Math.min(1200, Math.max(0, limit - marker.length - 1)));
   const sections = starts.map((start, index) => lines.slice(start, starts[index + 1] ?? lines.length).join('\n').trim()).filter(Boolean);
   if (sections.length === 0) return normalized.slice(0, Math.max(0, limit - marker.length)) + marker;
   const available = Math.max(0, limit - prefix.length - marker.length - 2);
