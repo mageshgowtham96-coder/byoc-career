@@ -595,26 +595,7 @@ ${hasResume ? JSON.stringify({
   certifications: masterResume?.certifications
 }) : 'No candidate resume uploaded yet. Perform objective JD market vetting.'}`;
 
-  let rawJson: string;
-  try {
-    rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
-  } catch (error) {
-    const status = getGeminiErrorStatus(error);
-    const timeoutFailure = status === 504 || /DEADLINE_EXCEEDED|timed?\s*out|timeout/i.test(error instanceof Error ? error.message : String(error));
-    if (!timeoutFailure) throw error;
-    const compactPrompt = `Target Job: ${job.title} at ${job.company}
-Workplace: ${job.workplaceType}; Location: ${job.location}
-Job requirements: ${compactJobDescription(job.jobDescriptionRaw).slice(0, 4500)}
-Candidate evidence: ${JSON.stringify({
-      headline: masterResume.headline,
-      summary: masterResume.summary,
-      skills: masterResume.skills,
-      experiences: masterResume.experiences.slice(0, 12).map(item => ({ role: item.role, company: item.company, startDate: item.startDate, endDate: item.endDate, bullets: item.bullets.slice(0, 8) })),
-      education: masterResume.education,
-      certifications: masterResume.certifications
-    })}`;
-    rawJson = await callGeminiChat(systemPrompt, compactPrompt, apiKey);
-  }
+  const rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
 
   try {
     const cleaned = rawJson.replace(/```json\n?|\n?```/g, '').trim();
@@ -784,7 +765,26 @@ ${JSON.stringify({
   certifications: masterResume.certifications
 })}`;
 
-  const rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
+  let rawJson: string;
+  try {
+    rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
+  } catch (error) {
+    const status = getGeminiErrorStatus(error);
+    const timeoutFailure = status === 504 || /DEADLINE_EXCEEDED|timed?\\s*out|timeout/i.test(error instanceof Error ? error.message : String(error));
+    if (!timeoutFailure) throw error;
+    const compactPrompt = `Target Job: ${job.title} at ${job.company}
+Workplace: ${job.workplaceType}; Location: ${job.location}
+Job requirements: ${compactJobDescription(job.jobDescriptionRaw).slice(0, 4500)}
+Candidate evidence: ${JSON.stringify({
+      headline: masterResume.headline,
+      summary: masterResume.summary,
+      skills: masterResume.skills,
+      experiences: masterResume.experiences.slice(0, 12).map(item => ({ role: item.role, company: item.company, startDate: item.startDate, endDate: item.endDate, bullets: item.bullets.slice(0, 8) })),
+      education: masterResume.education,
+      certifications: masterResume.certifications
+    })}`;
+    rawJson = await callGeminiChat(systemPrompt, compactPrompt, apiKey);
+  }
 
   try {
     const cleaned = rawJson.replace(/```json\n?|\n?```/g, '').trim();
