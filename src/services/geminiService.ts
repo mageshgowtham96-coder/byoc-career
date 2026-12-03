@@ -356,7 +356,7 @@ function getGeminiErrorStatus(err: unknown): number | undefined {
 }
 
 function isFallbackStatus(status: number | undefined): boolean {
-  return status === 503 || status === 429 || status === 404 || status === 504;
+  return status === 503 || status === 429 || status === 404 || status === 504 || status === 408;
 }
 
 async function generateWithModelFallback<T>(
