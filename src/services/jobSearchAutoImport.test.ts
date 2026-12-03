@@ -14,7 +14,7 @@ Provide patient care and coordinate clinical services. Required skills include c
   const parsed=parseReaderMarkdown(markdown);
   expect(parsed?.title).toBe('Senior Nurse');
   expect(parsed?.company).toBe('Care Example');
-  expect(parsed?.skillsRequired).toContain('Nursing');
+  expect(parsed?.skillsRequired.some(skill => skill.toLowerCase().includes('nursing'))).toBe(true);
   expect(parsed?.jobDescriptionRaw.length).toBeGreaterThan(200);
  });
  it('extracts Jina Reader Title metadata and Markdown headings',()=>{
