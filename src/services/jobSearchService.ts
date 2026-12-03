@@ -149,10 +149,12 @@ export function calculateHonestMatch(
   matchedKeywords: string[];
   missingKeywords: string[];
 } {
+  const qualifications = [...new Set((job.skillsRequired || [])
+    .map(skill => skill.trim())
+    .filter(skill => skill.length > 1 && matchTokens(normalizeMatchText(skill)).length > 0))];
   if (!masterResume) {
-    return { score: null, statusText: 'Insufficient profile data', matchedKeywords: [], missingKeywords: job.skillsRequired || [] };
+    return { score: null, statusText: 'Insufficient profile data', matchedKeywords: [], missingKeywords: qualifications };
   }
-
   const experienceEvidence = (masterResume.experiences || []).flatMap(exp => [exp.role, exp.company, ...(exp.bullets || [])]).join(' ');
   const profileParts = [
     masterResume.headline, masterResume.summary, experienceEvidence,
@@ -162,32 +164,20 @@ export function calculateHonestMatch(
   ].filter(Boolean);
   const profileText = normalizeMatchText(profileParts.join(' '));
   const profileTokens = new Set(matchTokens(profileText));
-  const fullJobText = job.jobDescriptionRaw || '';
-  const jobTokens = [...new Set(matchTokens(normalizeMatchText(fullJobText)))];
-  const evidenceOverlap = jobTokens.length ? jobTokens.filter(token => profileTokens.has(token)).length / jobTokens.length : 0;
-
   const titleTokens = [...new Set(matchTokens(normalizeMatchText(job.title)))];
   const roleEvidence = normalizeMatchText([masterResume.headline, masterResume.summary, experienceEvidence, ...(masterResume.skills?.domains || [])].join(' '));
   const roleEvidenceTokens = new Set(matchTokens(roleEvidence));
   const roleAlignment = titleTokens.length ? titleTokens.filter(token => roleEvidenceTokens.has(token)).length / titleTokens.length : 0;
-
-  const qualifications = [...new Set((job.skillsRequired || []).map(skill => skill.trim()).filter(Boolean))];
   const matchedQualifications = qualifications.filter(skill => {
     const phrase = normalizeMatchText(skill);
-    if (!phrase) return false;
     const atoms = matchTokens(phrase);
-    return profileText.includes(phrase) || (atoms.length > 0 && atoms.every(atom => profileTokens.has(atom)));
+    return Boolean(phrase) && (profileText.includes(phrase) || (atoms.length > 0 && atoms.every(atom => profileTokens.has(atom)));
   });
   const missingQualifications = qualifications.filter(skill => !matchedQualifications.includes(skill));
   const qualificationOverlap = qualifications.length ? matchedQualifications.length / qualifications.length : null;
-
-  const scoreRatio = qualificationOverlap === null
-    ? evidenceOverlap * (2 / 3) + roleAlignment * (1 / 3)
-    : evidenceOverlap * 0.5 + roleAlignment * 0.25 + qualificationOverlap * 0.25;
+  const scoreRatio = qualificationOverlap === null ? roleAlignment : qualificationOverlap * 0.75 + roleAlignment * 0.25;
   const score = Math.max(0, Math.min(100, Math.round(scoreRatio * 100)));
-  const matchedKeywords = [...new Set([...matchedQualifications, ...jobTokens.filter(token => profileTokens.has(token))])].slice(0, 40);
-  const missingKeywords = [...new Set([...missingQualifications, ...jobTokens.filter(token => !profileTokens.has(token))])].slice(0, 40);
-  return { score, statusText: score + '% Full-profile Match', matchedKeywords, missingKeywords };
+  return { score, statusText: score + '% Full-profile Match', matchedKeywords: matchedQualifications.slice(0, 40), missingKeywords: missingQualifications.slice(0, 40) };
 }
 export function buildLocationScopeNotice(location?: string): string {
   const cleanLocation = (location || '').trim();
