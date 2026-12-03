@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { tailorResumeWithGemini, formatGeminiError } from '../services/geminiService';
 import type { PracticeQuestion } from '../types';
-import { TailorResumeView } from '../components/tailoring/TailorResumeView';
 import { useIndianLanguage } from '../i18n/indianLanguages';
 
 export const PrepZone: React.FC = () => {
@@ -34,6 +33,7 @@ export const PrepZone: React.FC = () => {
     jobs,
     tailoredArtifacts,
     saveTailoredArtifact,
+    setTailoringJob,
     geminiApiKey,
     candidatePreferences,
     setActiveTab,
@@ -47,12 +47,16 @@ export const PrepZone: React.FC = () => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isGeneratingPrep, setIsGeneratingPrep] = useState(false);
   const [prepError, setPrepError] = useState<string | null>(null);
-  const [showTailorResume, setShowTailorResume] = useState(false);
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
   const currentTailored = selectedJob ? tailoredArtifacts[selectedJob.id] || null : null;
 
-  const candidateSkills = (masterResume?.skills.technical || [])
+  const candidateSkills = [
+    ...(masterResume?.skills.technical || []),
+    ...(masterResume?.skills.tools || []),
+    ...(masterResume?.skills.domains || []),
+    ...(masterResume?.skills.soft || [])
+  ]
     .map((s) => s.trim())
     .filter(Boolean);
   const primaryDomain =
@@ -235,7 +239,23 @@ export const PrepZone: React.FC = () => {
     setIsGeneratingPrep(true);
     setPrepError(null);
     try {
-      const artifact = await tailorResumeWithGemini(selectedJob, masterResume, geminiApiKey);
+      const generated = await tailorResumeWithGemini(selectedJob, masterResume, geminiApiKey);
+      const existing = tailoredArtifacts[selectedJob.id];
+      const preservedVariantId = existing?.selectedVariantId && generated.variants.some((variant) => variant.id === existing.selectedVariantId)
+        ? existing.selectedVariantId
+        : generated.selectedVariantId;
+      const selected = generated.variants.find((variant) => variant.id === preservedVariantId) || generated.variants[0];
+      if (!selected) throw new Error('Gemini returned no tailoring variants.');
+      const artifact = {
+        ...generated,
+        selectedVariantId: selected.id,
+        tailoredSummary: selected.tailoredSummary,
+        highlightedSkills: selected.highlightedSkills,
+        optimizedBullets: selected.optimizedBullets,
+        coverLetter: selected.coverLetter,
+        interviewPrepQuestions: selected.interviewPrepQuestions,
+        exportedMaterials: existing?.exportedMaterials || generated.exportedMaterials || []
+      };
       saveTailoredArtifact(selectedJob.id, artifact);
       addToast({
         type: 'success',
@@ -276,7 +296,7 @@ export const PrepZone: React.FC = () => {
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex p-1 bg-slate-800/90 rounded-2xl border border-slate-700/80 self-start sm:self-auto">
+        <div className="flex p-1 bg-slate-800/90 rounded-2xl border border-amber-500/20/80 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveTabState('domain')}
@@ -308,7 +328,7 @@ export const PrepZone: React.FC = () => {
       {activeTab === 'domain' && (
         <div className="space-y-5 animate-in fade-in">
           {/* Domain Overview Slab */}
-          <div className="p-5 rounded-3xl bg-slate-800/90 border border-slate-700 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-5 rounded-3xl bg-slate-800/90 border border-amber-500/20 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               {hasVerifiedProfile ? (
                 <>
@@ -368,7 +388,7 @@ export const PrepZone: React.FC = () => {
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     selectedCategory === cat
                       ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'bg-slate-900 border border-slate-700 text-slate-400 hover:text-white'
+                      : 'bg-[#0B0F24] border border-amber-500/20 text-slate-400 hover:text-white'
                   }`}
                 >
                   {cat}
@@ -388,7 +408,7 @@ export const PrepZone: React.FC = () => {
                   className={`rounded-3xl border transition-all text-left overflow-hidden ${
                     isExpanded
                       ? 'border-indigo-500/80 bg-slate-800/95 shadow-xl shadow-indigo-950/30'
-                      : 'border-slate-800 bg-slate-800/70 hover:border-slate-700'
+                      : 'border-amber-500/20 bg-slate-800/70 hover:border-amber-500/20'
                   }`}
                 >
                   <div
@@ -397,7 +417,7 @@ export const PrepZone: React.FC = () => {
                   >
                     <div className="space-y-1.5 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] font-mono text-indigo-300 font-bold uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-[#0B0F24] border border-amber-500/20 text-[10px] font-mono text-indigo-300 font-bold uppercase">
                           {q.category}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/20 text-[10px] font-mono text-sky-400">
@@ -428,7 +448,7 @@ export const PrepZone: React.FC = () => {
 
                   {/* Expanded Breakdown */}
                   {isExpanded && (
-                    <div className="px-5 pb-5 pt-2 border-t border-slate-700/60 space-y-4">
+                    <div className="px-5 pb-5 pt-2 border-t border-amber-500/20/60 space-y-4">
                       {/* Key Concepts */}
                       <div>
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
@@ -438,7 +458,7 @@ export const PrepZone: React.FC = () => {
                           {q.keyConcepts.map((concept, i) => (
                             <span
                               key={i}
-                              className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-sky-300 text-xs font-mono"
+                              className="px-2.5 py-1 rounded-lg bg-[#0B0F24] border border-amber-500/20 text-sky-300 text-xs font-mono"
                             >
                               {concept}
                             </span>
@@ -455,7 +475,7 @@ export const PrepZone: React.FC = () => {
                       </div>
 
                       {/* Evidence Anchor or Honest Missing-Evidence State */}
-                      <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700 text-xs text-slate-300 space-y-2">
+                      <div className="p-3.5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 text-xs text-slate-300 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           {q.hasEvidence ? (
                             <span className="font-bold text-emerald-400 flex items-center gap-1.5">
@@ -489,18 +509,18 @@ export const PrepZone: React.FC = () => {
                           </button>
                         </div>
                         {q.hasEvidence ? (
-                          <p className="leading-relaxed text-slate-200 italic font-sans bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
+                          <p className="leading-relaxed text-slate-200 italic font-sans bg-slate-950/60 p-2.5 rounded-xl border border-amber-500/20">
                             {q.sampleEvidencePrompt}
                           </p>
                         ) : (
-                          <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="bg-slate-950/60 p-2.5 rounded-xl border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <p className="leading-relaxed text-slate-400 font-sans">
                               No verified skill or experience milestone is available in your profile for this question. Configure your Master Resume in Intake before copying personalized talking points.
                             </p>
                             <button
                               type="button"
                               onClick={() => setActiveTab('intake')}
-                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-[11px] font-semibold shrink-0 cursor-pointer self-start sm:self-auto"
+                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/20 text-amber-300 text-[11px] font-semibold shrink-0 cursor-pointer self-start sm:self-auto"
                             >
                               Configure in Intake
                             </button>
@@ -520,7 +540,7 @@ export const PrepZone: React.FC = () => {
                             setCandidateNotes({ ...candidateNotes, [q.id]: e.target.value })
                           }
                           placeholder="Jot down how you will frame your past project milestones for this question..."
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500 font-sans"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F24] border border-amber-500/20 text-white text-xs leading-relaxed focus:outline-none focus:border-indigo-500 font-sans"
                         />
                       </div>
                     </div>
@@ -562,12 +582,12 @@ export const PrepZone: React.FC = () => {
                 <div className="flex items-center gap-2 self-start sm:self-auto">
                   <button
                     onClick={() => setActiveTab('sourcing')}
-                    className="px-3.5 py-1.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-semibold transition cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-xl border border-amber-500/20 bg-[#0B0F24] hover:bg-slate-800 text-slate-300 text-xs font-semibold transition cursor-pointer"
                   >
                     Change Target Job
                   </button>
                   <button
-                    onClick={() => selectedJob ? setShowTailorResume(true) : setActiveTab('sourcing')}
+                    onClick={() => selectedJob ? setTailoringJob(selectedJob) : setActiveTab('sourcing')}
                     className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-1.5"
                   >
                     <span>{t('Open Tailor Resume')}</span>
@@ -577,7 +597,7 @@ export const PrepZone: React.FC = () => {
               </div>
 
               {/* Evidence-Anchored AI Interview Questions (Gemini) */}
-              <div className="p-5 rounded-3xl bg-slate-800/90 border border-slate-700 space-y-3 text-left">
+              <div className="p-5 rounded-3xl bg-slate-800/90 border border-amber-500/20 space-y-3 text-left">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
@@ -635,7 +655,7 @@ export const PrepZone: React.FC = () => {
                       return (
                         <div
                           key={idx}
-                          className="p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 space-y-2"
+                          className="p-4 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20/80 space-y-2"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="space-y-1">
@@ -676,7 +696,7 @@ export const PrepZone: React.FC = () => {
                     })}
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800 text-xs text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="p-3.5 rounded-2xl bg-[#0B0F24]/70 border border-amber-500/20 text-xs text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <span>
                       {!hasVerifiedProfile
                         ? 'Upload your Master Resume in Intake first so AI prep questions anchor strictly to your verified experience.'
@@ -696,7 +716,7 @@ export const PrepZone: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setActiveTab('settings')}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold text-[11px] shrink-0 cursor-pointer self-start sm:self-auto"
+                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/20 text-sky-300 font-semibold text-[11px] shrink-0 cursor-pointer self-start sm:self-auto"
                       >
                         Configure Gemini Key
                       </button>
@@ -714,32 +734,32 @@ export const PrepZone: React.FC = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {/* Round 1 */}
-                  <div className="p-4 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2 text-left">
+                  <div className="p-4 rounded-2xl bg-slate-800/90 border border-amber-500/20 space-y-2 text-left">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-mono uppercase font-bold text-sky-400">Round 01</span>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-900 text-[10px] text-slate-400 font-mono">30-45 Mins</span>
+                      <span className="px-2 py-0.5 rounded-md bg-[#0B0F24] text-[10px] text-slate-400 font-mono">30-45 Mins</span>
                     </div>
                     <h5 className="text-sm font-bold text-white">Recruiter & Engineering Screen</h5>
                     <p className="text-[11px] text-slate-300 leading-relaxed">
                       Assesses background alignment, availability ({candidatePreferences.noticePeriod || 'Not set'}), compensation target ({candidatePreferences.expectedCtc || 'Not set'}), and team fit.
                     </p>
-                    <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800 text-[10px] text-slate-400">
+                    <div className="p-2 rounded-xl bg-[#0B0F24]/60 border border-amber-500/20 text-[10px] text-slate-400">
                       <strong>Focus:</strong> Concise 2-minute overview covering{' '}
                       {selectedJob.skillsRequired.slice(0, 3).join(', ') || selectedJob.title}.
                     </div>
                   </div>
 
                   {/* Round 2 */}
-                  <div className="p-4 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2 text-left">
+                  <div className="p-4 rounded-2xl bg-slate-800/90 border border-amber-500/20 space-y-2 text-left">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-mono uppercase font-bold text-indigo-400">Round 02</span>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-900 text-[10px] text-slate-400 font-mono">60 Mins</span>
+                      <span className="px-2 py-0.5 rounded-md bg-[#0B0F24] text-[10px] text-slate-400 font-mono">60 Mins</span>
                     </div>
                     <h5 className="text-sm font-bold text-white">Core Craft &amp; Applied Problem Solving</h5>
                     <p className="text-[11px] text-slate-300 leading-relaxed">
                       Deep-dive into real execution workflows, domain design decisions, and measurable trade-offs relevant to {selectedJob.title}.
                     </p>
-                    <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800 text-[10px] text-slate-400">
+                    <div className="p-2 rounded-xl bg-[#0B0F24]/60 border border-amber-500/20 text-[10px] text-slate-400">
                       <strong>Focus:</strong>{' '}
                       {skill1
                         ? `Practical scenario walkthroughs grounded in your verified skill (${skill1}) and requirements at ${selectedJob.company}.`
@@ -750,16 +770,16 @@ export const PrepZone: React.FC = () => {
                   </div>
 
                   {/* Round 3 */}
-                  <div className="p-4 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2 text-left">
+                  <div className="p-4 rounded-2xl bg-slate-800/90 border border-amber-500/20 space-y-2 text-left">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-mono uppercase font-bold text-purple-400">Round 03</span>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-900 text-[10px] text-slate-400 font-mono">45-60 Mins</span>
+                      <span className="px-2 py-0.5 rounded-md bg-[#0B0F24] text-[10px] text-slate-400 font-mono">45-60 Mins</span>
                     </div>
                     <h5 className="text-sm font-bold text-white">Leadership &amp; Cross-Functional Collaboration</h5>
                     <p className="text-[11px] text-slate-300 leading-relaxed">
                       Assesses handling conflicting stakeholder goals, cross-team communication, mentoring, and quality stewardship.
                     </p>
-                    <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800 text-[10px] text-slate-400">
+                    <div className="p-2 rounded-xl bg-[#0B0F24]/60 border border-amber-500/20 text-[10px] text-slate-400">
                       <strong>Focus:</strong> Defending project proposals and documented stakeholder alignment examples.
                     </div>
                   </div>
@@ -767,7 +787,7 @@ export const PrepZone: React.FC = () => {
               </div>
 
               {/* Reverse-Interview Questions (To Ask the Interviewer) */}
-              <div className="p-5 rounded-3xl bg-slate-800/90 border border-slate-700 space-y-3 text-left">
+              <div className="p-5 rounded-3xl bg-slate-800/90 border border-amber-500/20 space-y-3 text-left">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                     <MessageSquareQuote className="w-4 h-4 text-emerald-400" />
@@ -789,7 +809,7 @@ export const PrepZone: React.FC = () => {
                   ].map((qText, idx) => (
                     <div
                       key={idx}
-                      className="p-3 rounded-2xl bg-slate-900/80 border border-slate-700/80 flex items-start justify-between gap-3"
+                      className="p-3 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20/80 flex items-start justify-between gap-3"
                     >
                       <p className="text-xs text-slate-200 leading-relaxed font-sans">{qText}</p>
                       <button
@@ -806,7 +826,7 @@ export const PrepZone: React.FC = () => {
               </div>
 
               {/* Compensation & Negotiation Anchors */}
-              <div className="p-5 rounded-3xl bg-slate-800/90 border border-slate-700 space-y-3 text-left">
+              <div className="p-5 rounded-3xl bg-slate-800/90 border border-amber-500/20 space-y-3 text-left">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                     <DollarSign className="w-4 h-4 text-amber-400" />
@@ -818,7 +838,7 @@ export const PrepZone: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                  <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 text-xs">
                     <span className="text-[10px] text-slate-400 uppercase font-mono block mb-1">Target Base Range</span>
                     <p className="text-sm font-bold text-white">{candidatePreferences.expectedCtc || 'Not configured'}</p>
                     <p className="text-[11px] text-slate-400 mt-1">
@@ -826,7 +846,7 @@ export const PrepZone: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 text-xs">
                     <span className="text-[10px] text-slate-400 uppercase font-mono block mb-1">Notice Period</span>
                     <p className="text-sm font-bold text-sky-400">{candidatePreferences.noticePeriod || 'Not configured'}</p>
                     <p className="text-[11px] text-slate-400 mt-1">
@@ -834,7 +854,7 @@ export const PrepZone: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 text-xs">
                     <span className="text-[10px] text-slate-400 uppercase font-mono block mb-1">Equity &amp; Benefits</span>
                     <p className="text-sm font-bold text-purple-300">Vesting &amp; Terms</p>
                     <p className="text-[11px] text-slate-400 mt-1">
@@ -845,7 +865,7 @@ export const PrepZone: React.FC = () => {
               </div>
             </>
           ) : (
-            <div className="p-8 rounded-3xl bg-slate-800/50 border border-slate-700 text-center space-y-3">
+            <div className="p-8 rounded-3xl bg-slate-800/50 border border-amber-500/20 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto">
                 <Briefcase className="w-6 h-6" />
               </div>
@@ -864,7 +884,6 @@ export const PrepZone: React.FC = () => {
           )}
         </div>
       )}
-      {showTailorResume && selectedJob && <TailorResumeView job={selectedJob} onClose={() => { setShowTailorResume(false); setActiveTab('sourcing'); }} />}
     </div>
   );
 };

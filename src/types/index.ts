@@ -187,6 +187,7 @@ export interface ApplicationRecord {
   salary: string;
   appliedDate: string;
   status: ApplicationStatus;
+  detectedStatusTransition?: ApplicationStatus;
   jobDescriptionRaw: string; // Immutable raw JD cache
   tailoredResumeSnapshot: TailoredArtifact; // Immutable frozen JSON snapshot
   notes: string;
@@ -239,6 +240,7 @@ export interface UnsavedApplicationCandidate {
   role: string;
   sourceEmailId: string;
   detectedReferenceNumber?: string;
+  detectedStatusTransition?: ApplicationStatus;
   infrastructure: string;
   dateReceived: string;
   snippet: string;

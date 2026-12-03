@@ -811,9 +811,25 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard.writeText(createdRecoveryPhrase);
-                setHasCopiedRecovery(true);
-                addToast({ type: 'success', message: 'Recovery phrase copied to clipboard.' });
+                const copyRecoveryPhrase = async () => {
+                  try {
+                    await navigator.clipboard.writeText(createdRecoveryPhrase);
+                  } catch {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = createdRecoveryPhrase;
+                    textarea.setAttribute('readonly', '');
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    const copied = document.execCommand('copy');
+                    document.body.removeChild(textarea);
+                    if (!copied) { addToast({ type: 'error', message: 'Could not copy the recovery code. Select and copy it manually.' }); return; }
+                  }
+                  setHasCopiedRecovery(true);
+                  addToast({ type: 'success', message: 'Recovery phrase copied to clipboard.' });
+                };
+                void copyRecoveryPhrase();
               }}
               className="w-full py-2.5 rounded-xl byoc-primary hover:brightness-110 text-[#060812] font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
@@ -1164,7 +1180,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
 
         {/* Emergency Recovery Modal */}
         {showRecoveryModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+          <div data-byoc-modal="true" className="fixed inset-0 z-[110] flex items-start sm:items-center bg-black/80 backdrop-blur-md p-4">
             <div className="w-full max-w-sm bg-slate-900 border border-amber-500/20 rounded-3xl p-6 shadow-2xl relative text-left">
               <div className="flex items-center justify-between mb-4 pb-2 border-b border-amber-500/20">
                 <div className="flex items-center gap-2">
@@ -1173,7 +1189,7 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowRecoveryModal(false)}
+                  data-byoc-modal-close="true" onClick={() => setShowRecoveryModal(false)}
                   className="text-slate-400 hover:text-white text-sm cursor-pointer"
                 >
                   ✕

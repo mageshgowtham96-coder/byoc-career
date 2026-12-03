@@ -80,6 +80,6 @@ describe('SettingsTab Test Connection', () => {
 
     expect(getAvailableGeminiModels).toHaveBeenCalledWith('test-api-key');
     expect(getAvailableGeminiModels).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toContain('Connection verified (1 model reachable)');
+    expect(container.textContent).toContain('Verified & Saved — connection verified (1 model reachable)');
   });
 });

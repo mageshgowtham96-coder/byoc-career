@@ -920,7 +920,7 @@ export const IntakeTab: React.FC = () => {
 
       {/* Clear Master Resume Confirmation Modal */}
       {showClearConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in">
+        <div data-byoc-modal="true" className="fixed inset-0 z-[110] flex items-start sm:items-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in">
           <div className="w-full max-w-md bg-slate-800 border border-rose-500/40 rounded-3xl p-6 shadow-2xl relative text-left">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
@@ -943,7 +943,7 @@ export const IntakeTab: React.FC = () => {
             <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-700/80">
               <button
                 type="button"
-                onClick={() => setShowClearConfirmModal(false)}
+                data-byoc-modal-close="true" onClick={() => setShowClearConfirmModal(false)}
                 className="px-4 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:text-white text-xs font-semibold transition cursor-pointer"
               >
                 Cancel
@@ -963,7 +963,7 @@ export const IntakeTab: React.FC = () => {
 
       {/* Add Work Experience Modal */}
       {showBuilderModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
+        <div data-byoc-modal="true" className="fixed inset-0 z-[110] flex items-start sm:items-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
           <div className="w-full max-w-lg bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl relative text-left my-8">
             <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
               <Wrench className="w-5 h-5 text-amber-400" />
@@ -1035,7 +1035,7 @@ export const IntakeTab: React.FC = () => {
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-700">
                 <button
                   type="button"
-                  onClick={() => setShowBuilderModal(false)}
+                  data-byoc-modal-close="true" onClick={() => setShowBuilderModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold"
                 >
                   Cancel

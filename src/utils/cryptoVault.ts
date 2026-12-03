@@ -587,7 +587,11 @@ export async function decryptVault(
       recoverySalt: envelope.recoverySalt,
       recoveryVerifier: envelope.recoveryVerifier
     };
-    await persistActiveMvkSession(mvk);
+    try {
+      await persistActiveMvkSession(mvk);
+    } catch {
+      // Keep the in-memory session unlocked; storage failures are not passphrase failures.
+    }
 
     return parsed;
   } catch {

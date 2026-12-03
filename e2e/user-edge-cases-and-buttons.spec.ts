@@ -91,6 +91,34 @@ async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Cas
 }
 
 test.describe('BYOC user-facing edge cases and interactive controls', () => {
+  test('browser back closes a registered modal before leaving Find Jobs', async ({ page }) => {
+    await register(page);
+    await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
+    await page.getByRole('button', { name: 'Or paste job description text', exact: true }).click();
+    const modal = page.locator('[data-byoc-modal="true"]');
+    await expect(modal).toBeVisible();
+    await expect(modal).toHaveClass(/z-\[110\]/);
+    await expect(modal.locator('[data-byoc-modal-close="true"]').first()).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible();
+  });
+
+  test('Tailor Resume closes without navigating Find Jobs back to My Resume', async ({ page }) => {
+    await register(page);
+    await saveResumeFromManualPaste(page);
+    await addCustomJob(page);
+    await page.route('https://example.test/**', route => route.abort());
+    await page.getByRole('button', { name: 'Tailor Resume', exact: true }).last().click();
+    const tailorView = page.locator('[data-byoc-tailor-resume="true"]');
+    await expect(tailorView).toBeVisible();
+    await expect(tailorView.getByRole('alert')).toBeVisible();
+    await tailorView.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(tailorView).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Find Jobs', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Resume', exact: true })).toHaveCount(0);
+  });
+
   test('Android share event opens a prefilled custom job description for plain shared text', async ({ page }) => {
     await register(page);
     const sharedDescription = [
@@ -115,7 +143,12 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
   test('external API-key links are safe; Settings link and language control work', async ({ page, diagnostics }) => {
     await register(page);
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Open quick settings', exact: true })).toHaveCount(1);
+    const quickSettings = page.getByRole('button', { name: 'Open quick settings', exact: true });
+    if (await page.evaluate(() => window.innerWidth < 768)) {
+      await expect(quickSettings).toBeHidden();
+    } else {
+      await expect(quickSettings).toHaveCount(1);
+    }
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     const settingsLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });

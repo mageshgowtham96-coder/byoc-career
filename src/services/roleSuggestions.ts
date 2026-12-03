@@ -84,7 +84,7 @@ function distance(a:string,b:string):number {
 const SENTENCE_START = /^(maintained|managed|led|developed|created|implemented|provided|achieved|improved|delivered|coordinated|supported|responsible for|worked on|built|handled|ensured|conducted|performed|executed|increased|decreased|reduced|resolved|processed|trained|assisted|collaborated|analysed|analyzed|reviewed|prepared|facilitated|streamlined|generated|monitored|tracked|completed|utilized|leveraged)\b/i;
 export function isConciseJobTitle(value:string):boolean {
  const title=value.trim();
- return title.length>=2&&title.length<=55&&!/[.:;!?\n\r•]/.test(title)&&!SENTENCE_START.test(title);
+ return title.length>=2&&title.length<=55&&!/[.:;!?\n\r\u2022]/.test(title)&&!SENTENCE_START.test(title);
 }
 export function getOccupationSuggestions(query:string, experienceRoles:string[] = [], cachedJobTitles:string[]=[]):string[] {
   const q=normalize(query); if(q.length<2)return [];

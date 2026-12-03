@@ -411,6 +411,7 @@ export async function syncAndProcessIncomingEmails(
           role: rawEmail.detectedRole || 'Unspecified Role',
           sourceEmailId: emailId,
           detectedReferenceNumber: rawEmail.detectedJobIdRef || jobIdMatch?.[0],
+          detectedStatusTransition: rawEmail.detectedStatusTransition,
           infrastructure: rawEmail.infrastructureName || 'Recruiting Portal',
           dateReceived: rawEmail.receivedDate,
           snippet: rawEmail.snippet,

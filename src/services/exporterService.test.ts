@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ExportedMaterialRecord, TailoredArtifact, MasterResume } from '../types';
-import { generatePlainTextResume, generatePdfResume, generateDocxResume, previewPdfOnDevice } from './exporterService';
+import { generatePlainTextResume, generatePdfResume, generateDocxResume, previewPdfOnDevice, wrapText } from './exporterService';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -34,6 +34,7 @@ vi.mock('docx', () => ({
     HEADING_1: 'HEADING_1',
     HEADING_2: 'HEADING_2'
   },
+  TabStopType: { RIGHT: 'RIGHT' },
   RegisterFont: vi.fn(),
   FileType: '.docx'
 }));
@@ -248,6 +249,12 @@ describe('Export Service', () => {
       expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     });
 
+    it('right-aligns experience date tab stops', async () => {
+      const { Paragraph } = await import('docx');
+      await generateDocxResume(createMockArtifact(), createMockResume());
+      expect(Paragraph).toHaveBeenCalledWith(expect.objectContaining({ tabStops: [{ type: 'RIGHT', position: 9000 }] }));
+    });
+
     it('calls Packer.toBlob with document', async () => {
       const { Packer } = await import('docx');
       const artifact = createMockArtifact();
@@ -306,8 +313,10 @@ describe('Export Service', () => {
       vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
       const blob = { arrayBuffer: vi.fn().mockResolvedValue(new TextEncoder().encode('pdf-content').buffer) } as unknown as Blob;
       const result = await previewPdfOnDevice(blob, 'BYOC-Test-Resume.pdf');
+      const cachedPath = vi.mocked(Filesystem.writeFile).mock.calls[0][0].path;
+      expect(cachedPath).toMatch(/^BYOC-Test-Resume-\d+-[a-z0-9]+\.pdf$/);
       expect(Filesystem.writeFile).toHaveBeenCalledWith({
-        path: 'BYOC-Test-Resume.pdf', data: btoa('pdf-content'), directory: Directory.Cache
+        path: cachedPath, data: btoa('pdf-content'), directory: Directory.Cache
       });
       expect(Share.share).toHaveBeenCalledWith({
         title: 'BYOC-Test-Resume.pdf', url: 'file:///cache/test.pdf', dialogTitle: 'Preview Tailored PDF'
@@ -423,5 +432,17 @@ describe('Export Service', () => {
       expect(bullet.tailoredBullet).toBeDefined();
       expect(bullet.matchRationale).toBeDefined();
     });
+  });
+});
+
+
+describe('PDF line wrapping', () => {
+  it('breaks long unbroken URLs into printable lines', () => {
+    const url = 'https://example.com/' + 'verylongsegment'.repeat(8);
+    const font = { widthOfTextAtSize: (value: string) => value.length * 5 };
+    const lines = wrapText(url, 40, 9, font);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join('')).toBe(url);
+    expect(lines.every((line) => font.widthOfTextAtSize(line) <= 40)).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import type {
   TailoredVariant,
   InterviewQuestion
 } from '../types';
-import { filterVerifiedTailoredSkills, sanitizeTailoredResumeBullets } from '../utils/tailoredResumeGuard';
+import { filterVerifiedTailoredSkills, sanitizeTailoredResumeBullets, validateTailoredResumeStructure } from '../utils/tailoredResumeGuard';
 
 /**
  * Factuality instructions supplied to the model for generated drafts.
@@ -269,8 +269,8 @@ export async function parseResumeWithGemini(
   }
 }
 
-export const GEMINI_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
-export const GEMINI_FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-3.6-flash'] as const;
+export const GEMINI_PRIMARY_MODEL = 'gemini-2.5-flash';
+export const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.0-flash'] as const;
 const GEMINI_MODELS = [GEMINI_PRIMARY_MODEL, ...GEMINI_FALLBACK_MODELS] as const;
 const GEMINI_BUSY_MESSAGE = 'Google Gemini servers are temporarily busy. Your API key is valid—please try again in a minute.';
 const GEMINI_TIMEOUT_MS = 45000;
@@ -285,6 +285,23 @@ export function compactGeminiInput(input: string, limit = GEMINI_INPUT_LIMIT): s
   const marker = '\n[Input shortened to protect the free-tier request budget]';
   return compact.slice(0, Math.max(0, limit - marker.length)).trimEnd() + marker;
 }
+export function compactJobDescription(description: string, limit = 12000): string {
+  const normalized = description.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (normalized.length <= limit) return normalized;
+  const lines = normalized.split('\n');
+  const heading = /^\s*(?:#{1,6}\s*)?(?:job\s+)?(?:requirements?|responsibilities|qualifications?|duties|what you(?:'|’)ll do|what you will do|what you(?:'|’)ll bring|what you will bring|minimum qualifications|preferred qualifications|key responsibilities|essential duties)\b.*$/i;
+  const starts = lines.map((line, index) => heading.test(line) ? index : -1).filter(index => index >= 0);
+  const marker = '\n[Job description shortened; requirements and responsibilities sections retained]';
+  const prefixEnd = starts[0] ?? lines.length;
+  const prefix = lines.slice(0, prefixEnd).join('\n').slice(0, Math.min(1200, Math.max(0, limit - marker.length - 1)));
+  const sections = starts.map((start, index) => lines.slice(start, starts[index + 1] ?? lines.length).join('\n').trim()).filter(Boolean);
+  if (sections.length === 0) return normalized.slice(0, Math.max(0, limit - marker.length)) + marker;
+  const available = Math.max(0, limit - prefix.length - marker.length - 2);
+  const perSection = Math.max(180, Math.floor(available / sections.length));
+  const preserved = sections.map(section => section.slice(0, perSection)).join('\n\n').slice(0, available);
+  return [prefix, marker.trim(), preserved].filter(Boolean).join('\n\n').slice(0, limit);
+}
+
 function geminiHash(input: string): string {
   let hash = 2166136261;
   for (let i = 0; i < input.length; i++) hash = Math.imul(hash ^ input.charCodeAt(i), 16777619);
@@ -413,7 +430,7 @@ export async function callGeminiChat(
   const compactSystem = systemPrompt.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const compactUser = compactGeminiInput(userPrompt);
   const language = extractPromptLanguage(compactSystem, compactUser, targetLanguage);
-  const cacheKey = `g35fl:v2:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
+  const cacheKey = `g25f:v3:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
   const cached = geminiResponseCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const pending = geminiInFlight.get(cacheKey);
@@ -529,7 +546,7 @@ export async function vetJobWithGemini(
   masterResume: MasterResume | null,
   apiKey?: string
 ): Promise<JobVetting> {
-  const hasResume = Boolean(masterResume && masterResume.experiences.length > 0);
+  const hasResume = Boolean(masterResume && (masterResume.experiences.length > 0 || masterResume.education.length > 0 || masterResume.certifications.length > 0));
 
   const systemPrompt = `You are an elite executive career strategist and job vetting analyst.
 ${SYSTEMIC_AUTHENTICITY_FILTER}
@@ -558,14 +575,16 @@ Workplace: ${job.workplaceType}
 Location: ${job.location}
 Salary: ${job.salary || 'Not specified'}
 Job Description:
-${job.jobDescriptionRaw}
+${compactJobDescription(job.jobDescriptionRaw)}
 
 Candidate Master Profile:
 ${hasResume ? JSON.stringify({
   headline: masterResume?.headline,
   summary: masterResume?.summary,
   skills: masterResume?.skills,
-  experience: masterResume?.experiences.map(e => ({ role: e.role, company: e.company, bullets: e.bullets }))
+  experience: masterResume?.experiences.map(e => ({ role: e.role, company: e.company, bullets: e.bullets })),
+  education: masterResume?.education,
+  certifications: masterResume?.certifications
 }) : 'No candidate resume uploaded yet. Perform objective JD market vetting.'}`;
 
   const rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
@@ -636,20 +655,29 @@ export function validateTailoredOutput(parsed: any, job: JobPosting, masterResum
     const rv = rawVariants[idx] || {};
 
     const optimizedBullets = sanitizeTailoredResumeBullets(masterResume, rv.optimizedBullets);
-
     const interviewPrepQuestions = validateInterviewPrepQuestions(rv.interviewPrepQuestions);
-
     const highlightedSkills = filterVerifiedTailoredSkills(masterResume, rv.highlightedSkills);
+    const tailoredSummary = String(rv.tailoredSummary || masterResume.summary || '');
+    const coverLetter = String(rv.coverLetter || '');
+    const structure = validateTailoredResumeStructure(masterResume, optimizedBullets, [tailoredSummary, coverLetter], highlightedSkills);
+    if (!structure.valid) {
+      throw new GeminiApiError(
+        `Tailored output failed evidence validation: ${structure.issues.slice(0, 3).join(' ')}`,
+        502,
+        'UNVERIFIED_EVIDENCE',
+        'Retry tailoring after reviewing the Master Resume evidence.'
+      );
+    }
 
     return {
       id: def.id,
       name: String(rv.name || def.name),
       badge: String(rv.badge || def.badge),
       description: String(rv.description || `Specialized tailoring focusing on ${def.badge}.`),
-      tailoredSummary: String(rv.tailoredSummary || masterResume.summary || ''),
+      tailoredSummary,
       highlightedSkills: highlightedSkills.length > 0 ? highlightedSkills : filterVerifiedTailoredSkills(masterResume, masterResume.skills.technical.slice(0, 8)),
       optimizedBullets,
-      coverLetter: String(rv.coverLetter || ''),
+      coverLetter,
       interviewPrepQuestions
     };
   });
@@ -716,7 +744,7 @@ Workplace: ${job.workplaceType}
 Location: ${job.location}
 Skills Required: ${(job.skillsRequired || []).join(', ')}
 Raw Job Description:
-${job.jobDescriptionRaw}
+${compactJobDescription(job.jobDescriptionRaw)}
 
 Candidate Master Profile Evidence:
 ${JSON.stringify({
@@ -724,7 +752,9 @@ ${JSON.stringify({
   headline: masterResume.headline,
   summary: masterResume.summary,
   skills: masterResume.skills,
-  experiences: masterResume.experiences
+  experiences: masterResume.experiences,
+  education: masterResume.education,
+  certifications: masterResume.certifications
 })}`;
 
   const rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);

@@ -171,6 +171,8 @@ interface WizardState {
   // Job Sourcing & Selection
   jobs: JobPosting[];
   selectedJobId: string | null;
+  tailoringJob: JobPosting | null;
+  setTailoringJob: (job: JobPosting | null) => void;
   setJobs: (jobs: JobPosting[]) => void;
   addJob: (job: JobPosting) => void;
   setSelectedJobId: (id: string | null) => void;
@@ -394,6 +396,7 @@ export const useWizardStore = create<WizardState>()(
           emailInteractions: [],
           jobs: [],
           selectedJobId: null,
+          tailoringJob: null,
           tailoredArtifacts: {},
           applications: [],
           unsavedQueue: [],
@@ -479,6 +482,7 @@ export const useWizardStore = create<WizardState>()(
           masterResume: null,
           stagedParsedResume: null,
           careerFormDraft: null,
+          tailoringJob: null,
           tailoredArtifacts: {}
         });
         void syncVaultFromStoreNow();
@@ -487,6 +491,8 @@ export const useWizardStore = create<WizardState>()(
       // Sourcing
       jobs: [],
       selectedJobId: null,
+      tailoringJob: null,
+      setTailoringJob: (job) => set({ tailoringJob: job }),
       setJobs: (jobs) => set({ jobs }),
       addJob: (job) => {
         const exists = get().jobs.some((j) => j.id === job.id);
@@ -769,10 +775,11 @@ export const useWizardStore = create<WizardState>()(
         const candidateName = get().masterResume?.contactInfo.name || get().user?.name || '';
         const candidateEmail = get().masterResume?.contactInfo.email || get().user?.email || '';
         const prefs = get().candidatePreferences;
-        const techSkills = get().masterResume?.skills.technical || [];
+        const skills = get().masterResume?.skills;
+        const verifiedSkills = [...(skills?.technical || []), ...(skills?.domains || []), ...(skills?.tools || []), ...(skills?.soft || [])];
         const topSkillsLine =
-          techSkills.length > 0
-            ? `\n\nWith direct experience working with ${techSkills.slice(0, 3).join(', ')}, I remain very interested in contributing to ${app.company}.`
+          verifiedSkills.length > 0
+            ? `\n\nWith direct experience working with ${verifiedSkills.slice(0, 3).join(', ')}, I remain very interested in contributing to ${app.company}.`
             : `\n\nI remain very interested in the opportunity to contribute to ${app.company}.`;
 
         const appliedFormatted = new Date(app.appliedDate).toLocaleDateString(undefined, {
@@ -827,7 +834,12 @@ export const useWizardStore = create<WizardState>()(
           jobDescriptionRaw: item.rawEmailBody,
           url: '#',
           source: item.infrastructure,
-          skillsRequired: [],
+          skillsRequired: [
+            ...(get().masterResume?.skills.technical || []),
+            ...(get().masterResume?.skills.domains || []),
+            ...(get().masterResume?.skills.tools || []),
+            ...(get().masterResume?.skills.soft || [])
+          ],
           fitScore: null,
           matchedKeywords: [],
           missingKeywords: [],
@@ -846,6 +858,7 @@ export const useWizardStore = create<WizardState>()(
           salary: newJob.salary,
           appliedDate: item.dateReceived,
           status: 'Applied',
+          detectedStatusTransition: item.detectedStatusTransition,
           jobDescriptionRaw: newJob.jobDescriptionRaw,
           tailoredResumeSnapshot: {
             id: 'snap-ext-' + Date.now(),
@@ -1106,6 +1119,7 @@ export function restoreVaultDataToStore(
     emailInteractions: Array.isArray(data.emailInteractions) ? data.emailInteractions : [],
     jobs: Array.isArray(data.jobs) ? data.jobs : [],
     selectedJobId: data.selectedJobId || null,
+    tailoringJob: null,
     tailoredArtifacts: data.tailoredArtifacts || {},
     applications: Array.isArray(data.applications) ? data.applications : [],
     unsavedQueue: Array.isArray(data.unsavedQueue) ? data.unsavedQueue : [],

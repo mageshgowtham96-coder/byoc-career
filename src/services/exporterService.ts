@@ -33,8 +33,9 @@ export type PdfPreviewResult =
 /** Open a generated PDF with the native device viewer, or return a browser Blob URL. */
 export async function previewPdfOnDevice(blob: Blob, filename: string): Promise<PdfPreviewResult> {
   if (Capacitor.isNativePlatform()) {
+    const cacheFilename = `${filename.replace(/\.pdf$/i, '')}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.pdf`;
     const saved = await Filesystem.writeFile({
-      path: filename,
+      path: cacheFilename,
       data: await blobToBase64(blob),
       directory: Directory.Cache
     });
@@ -234,6 +235,7 @@ function toPdfSafeText(text: string): string {
 export async function generatePdfResume(artifact: TailoredArtifact, resume: MasterResume): Promise<Blob> {
   const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const resolved = resolveTailoredResumeForExportAndPreview(artifact, resume);
+  const isMasterResume = artifact.selectedVariantId === 'master-baseline';
   const pdfDoc = await PDFDocument.create();
   let page = pdfDoc.addPage([612, 792]); // Standard US Letter (points)
   const { width, height } = page.getSize();
@@ -365,7 +367,7 @@ export async function generatePdfResume(artifact: TailoredArtifact, resume: Mast
 
   // Core Competencies
   if (resolved.skills.length > 0) {
-    drawSectionHeader('Target Core Competencies');
+    drawSectionHeader(isMasterResume ? 'Core Competencies' : 'Target Core Competencies');
     const skillsLine = toPdfSafeText(resolved.skills.join('  •  '));
     const skillLines = wrapText(skillsLine, contentWidth, 8.5, fontRegular);
     skillLines.forEach((line) => {
@@ -384,7 +386,7 @@ export async function generatePdfResume(artifact: TailoredArtifact, resume: Mast
 
   // Professional Experience
   if (resolved.experiences.length > 0) {
-    drawSectionHeader('Tailored Professional Experience');
+    drawSectionHeader(isMasterResume ? 'Professional Experience' : 'Tailored Professional Experience');
     resolved.experiences.forEach(({ experience: exp, bullets }) => {
       checkPageSpace(45);
 
@@ -443,7 +445,7 @@ export async function generatePdfResume(artifact: TailoredArtifact, resume: Mast
         bulletLines.forEach((bLine, idx) => {
           checkPageSpace(12);
           if (idx === 0) {
-            page.drawText('•', {
+            page.drawText('\u2022', {
               x: margin + 3,
               y: cursorY,
               size: 9,
@@ -580,6 +582,21 @@ export async function generatePdfResume(artifact: TailoredArtifact, resume: Mast
     });
   }
 
+  if (resolved.coverLetter) {
+    page = pdfDoc.addPage([612, 792]);
+    cursorY = height - margin;
+    drawSectionHeader('Cover Letter');
+    resolved.coverLetter.split(/\r?\n/).forEach((paragraph) => {
+      if (!paragraph.trim()) { cursorY -= 6; return; }
+      wrapText(toPdfSafeText(paragraph), contentWidth, 9, fontRegular).forEach((line) => {
+        checkPageSpace(14);
+        page.drawText(line, { x: margin, y: cursorY, size: 9, font: fontRegular, color: rgb(0.15, 0.2, 0.25) });
+        cursorY -= 13;
+      });
+      cursorY -= 4;
+    });
+  }
+
   const pdfBytes = await pdfDoc.save();
   return new Blob([pdfBytes as unknown as BlobPart], { type: 'application/pdf' });
 }
@@ -588,7 +605,7 @@ export async function generatePdfResume(artifact: TailoredArtifact, resume: Mast
  * Real DOCX Generator using the official 'docx' package
  */
 export async function generateDocxResume(artifact: TailoredArtifact, resume: MasterResume): Promise<Blob> {
-  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel, TabStopType } = await import('docx');
   const resolved = resolveTailoredResumeForExportAndPreview(artifact, resume);
   const children: Paragraph[] = [];
 
@@ -725,7 +742,8 @@ export async function generateDocxResume(artifact: TailoredArtifact, resume: Mas
                 ]
               : [])
           ],
-          spacing: { before: 120, after: 80 }
+          spacing: { before: 120, after: 80 },
+          tabStops: [{ type: TabStopType.RIGHT, position: 9000 }]
         })
       );
 
@@ -884,18 +902,38 @@ export async function generateDocxResume(artifact: TailoredArtifact, resume: Mas
 /**
  * Text line wrapping helper for canvas/PDF coordinates
  */
-function wrapText(text: string, maxWidth: number, fontSize: number, font: { widthOfTextAtSize: (t: string, s: number) => number }): string[] {
+export function wrapText(text: string, maxWidth: number, fontSize: number, font: { widthOfTextAtSize: (t: string, s: number) => number }): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const lines: string[] = [];
   let currentLine = '';
 
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i];
-    const testLine = currentLine ? `${currentLine} ${word}` : word;
-    const width = font.widthOfTextAtSize(testLine, fontSize);
+  const splitLongWord = (word: string): string[] => {
+    const chunks: string[] = [];
+    let chunk = '';
+    for (const character of word) {
+      const candidate = chunk + character;
+      if (chunk && font.widthOfTextAtSize(candidate, fontSize) > maxWidth) {
+        chunks.push(chunk);
+        chunk = character;
+      } else {
+        chunk = candidate;
+      }
+    }
+    if (chunk) chunks.push(chunk);
+    return chunks;
+  };
 
-    if (width <= maxWidth) {
+  for (const word of words) {
+    if (font.widthOfTextAtSize(word, fontSize) > maxWidth) {
+      if (currentLine) { lines.push(currentLine); currentLine = ''; }
+      const chunks = splitLongWord(word);
+      lines.push(...chunks.slice(0, -1));
+      currentLine = chunks[chunks.length - 1] || '';
+      continue;
+    }
+    const testLine = currentLine ? `${currentLine} ${word}` : word;
+    if (font.widthOfTextAtSize(testLine, fontSize) <= maxWidth) {
       currentLine = testLine;
     } else {
       if (currentLine) lines.push(currentLine);
