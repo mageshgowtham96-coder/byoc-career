@@ -314,7 +314,7 @@ describe('Export Service', () => {
       const blob = { arrayBuffer: vi.fn().mockResolvedValue(new TextEncoder().encode('pdf-content').buffer) } as unknown as Blob;
       const result = await previewPdfOnDevice(blob, 'BYOC-Test-Resume.pdf');
       const cachedPath = vi.mocked(Filesystem.writeFile).mock.calls[0][0].path;
-      expect(cachedPath).toMatch(/^BYOC-Test-Resume-\\d+-[a-z0-9]+\\.pdf$/);
+      expect(cachedPath).toMatch(/^BYOC-Test-Resume-\d+-[a-z0-9]+\.pdf$/);
       expect(Filesystem.writeFile).toHaveBeenCalledWith({
         path: cachedPath, data: btoa('pdf-content'), directory: Directory.Cache
       });

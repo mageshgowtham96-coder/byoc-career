@@ -85,12 +85,12 @@ describe('Gemini service', () => {
 
 
   describe('Settings Test Connection model fallback', () => {
-    it('uses Flash-Lite as the primary model', async () => {
+    it('uses Flash as the primary model', async () => {
       generateContent.mockResolvedValueOnce({ text: 'OK' });
 
-      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.5-flash-lite']);
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-2.5-flash']);
       expect(generateContent).toHaveBeenCalledTimes(1);
-      expect(generateContent.mock.calls[0][0].model).toBe('gemini-3.5-flash-lite');
+      expect(generateContent.mock.calls[0][0].model).toBe('gemini-2.5-flash');
     });
 
     it.each([503, 404])('falls back in order after primary HTTP %i', async (status) => {
@@ -98,9 +98,9 @@ describe('Gemini service', () => {
         .mockRejectedValueOnce(Object.assign(new Error('primary unavailable'), { status }))
         .mockResolvedValueOnce({ text: 'OK' });
 
-      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-4-hydrogen']);
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-2.5-flash-lite']);
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
     });
 
     it('surfaces HTTP 429 immediately during Test Connection without trying fallback models', async () => {
@@ -113,7 +113,7 @@ describe('Gemini service', () => {
         recoveryHint: 'Check your Gemini API quota and retry later.'
       });
       expect(generateContent).toHaveBeenCalledTimes(1);
-      expect(generateContent.mock.calls[0][0].model).toBe('gemini-3.5-flash-lite');
+      expect(generateContent.mock.calls[0][0].model).toBe('gemini-2.5-flash');
     });
 
     it('tries the final fallback when both earlier models are unavailable', async () => {
@@ -122,9 +122,9 @@ describe('Gemini service', () => {
         .mockRejectedValueOnce(Object.assign(new Error('fallback unavailable'), { status: 404 }))
         .mockResolvedValueOnce({ text: 'OK' });
 
-      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-3.6-flash']);
+      await expect(getAvailableGeminiModels('test-api-key')).resolves.toEqual(['gemini-2.0-flash']);
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.6-flash']);
+        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']);
     });
 
     it('surfaces HTTP 429 as a recoverable quota error without continuing fallback', async () => {
@@ -140,7 +140,7 @@ describe('Gemini service', () => {
       });
       expect(generateContent).toHaveBeenCalledTimes(2);
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
     });
   });
 
@@ -174,14 +174,14 @@ describe('Gemini service', () => {
       expect(generateContent).not.toHaveBeenCalled();
     });
 
-    it('sends the system and user prompts to Gemini Flash-Lite and returns its text', async () => {
+    it('sends the system and user prompts to Gemini Flash and returns its text', async () => {
       generateContent.mockResolvedValueOnce({ text: '  {"answer":"grounded"}  ' });
 
       const result = await callGeminiChat('Use only evidence.', 'Candidate evidence.', '  test-api-key  ');
 
       expect(result).toBe('{"answer":"grounded"}');
       expect(generateContent).toHaveBeenCalledWith({
-        model: 'gemini-3.5-flash-lite',
+        model: 'gemini-2.5-flash',
         contents: 'Candidate evidence.',
         config: {
           systemInstruction: 'Use only evidence.',
@@ -200,7 +200,7 @@ describe('Gemini service', () => {
       await expect(callGeminiChat('Use only evidence.', 'Candidate evidence.', 'test-api-key'))
         .resolves.toBe('{"answer":"fallback"}');
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen']);
+        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
     });
 
     it('tries all three models in order and shows the friendly busy message for repeated 503/429 errors', async () => {
@@ -214,7 +214,7 @@ describe('Gemini service', () => {
         code: 'GEMINI_TEMPORARILY_BUSY'
       });
       expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.6-flash']);
+        .toEqual(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']);
     });
 
     it('does not retry authentication or unrelated server errors', async () => {
@@ -360,6 +360,25 @@ describe('Gemini service', () => {
       expect(result.selectedVariantId).toBe('variant-a');
       expect(result.variants[0].highlightedSkills).toEqual(['TypeScript']);
       expect(result.authenticityGuaranteed).toBe(false);
+    });
+
+    it('applies the shared evidence structure guard to every tailored variant narrative', () => {
+      const resume = createMasterResume();
+      const bullets = resume.experiences.flatMap((experience) => experience.bullets.map((originalBullet) => ({
+        experienceId: experience.id,
+        company: experience.company,
+        role: experience.role,
+        originalBullet,
+        tailoredBullet: originalBullet,
+        matchRationale: 'Exact source evidence retained.'
+      })));
+      const variants = [0, 1, 2].map(() => ({
+        tailoredSummary: 'Improved performance by 99%.',
+        highlightedSkills: resume.skills.technical,
+        optimizedBullets: bullets,
+        interviewPrepQuestions: []
+      }));
+      expect(() => validateTailoredOutput({ variants }, createJob(), resume)).toThrow(GeminiApiError);
     });
 
     it('filters JD-only skills and reverts tailored bullets with invented tools or metrics', () => {

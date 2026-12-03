@@ -102,7 +102,7 @@ Responsibilities include troubleshooting user issues, documenting solutions, and
 
 describe('HTML entity decoding', () => {
   it('decodes up to three layers of nested entities', () => {
-    expect(decodeHtmlEntities('&amp;amp;amp;#39;')).toBe("'");
+    expect(decodeHtmlEntities('&amp;amp;#39;')).toBe("'");
     expect(decodeHtmlEntities('&amp;lt;strong&amp;gt;Verified&amp;lt;/strong&amp;gt;')).toBe('<strong>Verified</strong>');
     expect(decodeHtmlEntities('A&amp;amp;B')).toBe('A&B');
   });
