@@ -73,20 +73,18 @@ export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, 
   const bodyHits=expanded.filter(term=>term.includes(' ')?bodyText.includes(' '+term+' '):body.has(term)).length;
   return Math.min(100,Math.round((titleHits/expanded.length)*75+(bodyHits/expanded.length)*25));
 }
-export function rankAtsJobs(jobs:JobPosting[], query:string, city:string):JobPosting[] {
-  const preferred=tokens(city);
+export function rankAtsJobs(jobs:JobPosting[], query:string, _city:string):JobPosting[]{
+  const postedTime = (value:string):number => {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
   return [...jobs].sort((a,b)=>{
     const scoreA=a.fitScore??-1,scoreB=b.fitScore??-1;
     if(scoreA!==scoreB)return scoreB-scoreA;
-    const aLocation=new Set(tokens(a.location)),bLocation=new Set(tokens(b.location));
-    const ac=preferred.some(token=>aLocation.has(token))?1:0;
-    const bc=preferred.some(token=>bLocation.has(token))?1:0;
-    if(ac!==bc)return bc-ac;
-    const am=matchAtsRole(a,query),bm=matchAtsRole(b,query);
-    if(am!==bm)return bm-am;
-    const aBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(a.location);
-    const bBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(b.location);
-    if(aBroad!==bBroad)return aBroad?1:-1;
+    const roleA=matchAtsRole(a,query),roleB=matchAtsRole(b,query);
+    if(roleA!==roleB)return roleB-roleA;
+    const recencyA=postedTime(a.postedDate),recencyB=postedTime(b.postedDate);
+    if(recencyA!==recencyB)return recencyB-recencyA;
     return a.title.localeCompare(b.title);
   });
 }
@@ -194,6 +192,22 @@ function decodeHtmlEntities(value:string):string {
     return Number.isFinite(code)&&code>=0&&code<=0x10ffff?String.fromCodePoint(code):match;
   });
 }
+const NON_EVALUATIVE_SECTION = /^(?:about (?:the )?(?:company|us)|company overview|who we are|our company|our story|benefits(?: and perks| & perks)?|perks|what we offer|why join us|job alerts?|similar jobs|related jobs|recommended jobs|equal opportunity(?: employer)?|eeo(?: statement)?|privacy(?: notice| policy)?|application (?:form|questions|instructions)|how to apply|follow us|connect with us|social links)$/i;
+const EVALUATIVE_SECTION = /^(?:job (?:description|overview|summary)|role overview|position overview|responsibilities|what you(?:'|’)ll do|what you will do|duties|qualifications|requirements|required qualifications|minimum qualifications|preferred qualifications|what you bring|skills|experience|education|certifications|knowledge and skills|essential criteria|about the role)$/i;
+function stripNonEvaluativeSections(value: string): string {
+  let excluded = false;
+  const output: string[] = [];
+  for (const raw of value.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^#{1,6}\s*/, '').replace(/^\*\*(.*?)\*\*:?$/, '$1').replace(/:$/, '').trim();
+    if (!line) { if (!excluded) output.push(''); continue; }
+    const heading = line.length <= 90 && !/[.!?]$/.test(line);
+    if (heading && NON_EVALUATIVE_SECTION.test(line)) { excluded = true; continue; }
+    if (heading && EVALUATIVE_SECTION.test(line)) { excluded = false; output.push(raw); continue; }
+    if (!excluded) output.push(raw);
+  }
+  return output.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function htmlToPlainText(value:string):string {
   let decoded=value;
   for(let pass=0;pass<3;pass++){
@@ -273,7 +287,12 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
   };
   await runWave(WAVE1,'wave1');
   await runWave([...WORKDAY,ORACLE],'wave2');
-  const jobs=rankAtsJobs([...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query)),query,city);
+  const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query));
+  const scored=unique.map(job=>{
+    const match=calculateHonestMatch(job,resume);
+    return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
+  });
+  const jobs=rankAtsJobs(scored,query,city);
   const result={jobs,loadedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,sources};
   cache.set(key,{at:Date.now(),result});return result;
 }
