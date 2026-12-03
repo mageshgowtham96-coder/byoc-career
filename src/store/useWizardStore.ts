@@ -396,6 +396,7 @@ export const useWizardStore = create<WizardState>()(
           emailInteractions: [],
           jobs: [],
           selectedJobId: null,
+          tailoringJob: null,
           tailoredArtifacts: {},
           applications: [],
           unsavedQueue: [],

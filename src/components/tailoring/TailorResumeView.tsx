@@ -91,9 +91,10 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
     let cancelled = false;
     void fetchAndExtractJobFromUrl(safeApplyUrl).then((hydrated) => {
       if (cancelled || !isMountedRef.current || (hydrated.jobDescriptionRaw || '').trim().length <= (job.jobDescriptionRaw || '').trim().length) return;
-      setJobDescriptionDraft(hydrated.jobDescriptionRaw);
-      setTailoringJob(hydrated);
-      setJobs(jobs.map((item) => item.id === job.id ? hydrated : item));
+      const hydratedJob = { ...hydrated, id: job.id, url: job.url, source: job.source, postedDate: job.postedDate };
+      setJobDescriptionDraft(hydratedJob.jobDescriptionRaw);
+      setTailoringJob(hydratedJob);
+      setJobs(jobs.map((item) => item.id === job.id ? hydratedJob : item));
       setTailorError(null);
     }).catch(() => {
       if (!cancelled && isMountedRef.current) setTailorError('The full job description could not be retrieved automatically. Paste the complete description below.');
@@ -284,7 +285,10 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2"><h3 className="text-sm font-bold text-white">{t('Experience bullet review')}</h3><span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-200">{variant.optimizedBullets.length} {t('tailored bullets')}</span></div>
-                <button type="button" onClick={() => setShowTailoredBullets((value) => !value)} className="min-h-10 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-200">{showTailoredBullets ? t('Show Original') : t('Show Tailored')}</button>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setShowTailoredBullets((value) => !value)} className="min-h-10 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-200">{showTailoredBullets ? t('Show Original') : t('Show Tailored')}</button>
+                  {variant.coverLetter && <button type="button" onClick={() => { void navigator.clipboard.writeText(variant.coverLetter).then(() => addToast({ type: 'success', message: 'Cover letter copied to clipboard.' })).catch(() => addToast({ type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' })); }} className="min-h-10 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-100">{t('Copy Cover Letter')}</button>}
+                </div>
               </div>
               {masterResume?.experiences.map((experience) => (
                 <div key={experience.id} className="space-y-2 rounded-xl border border-slate-800 p-3">
@@ -321,7 +325,6 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
                     <button type="button" onClick={() => void handleExport('pdf')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50"><Share2 className="h-4 w-4" />{t('Confirm & Save / Share PDF')}</button>
                     <button type="button" onClick={() => void handleExport('docx')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50"><Download className="h-4 w-4" />{t('Download DOCX')}</button>
                     <button type="button" onClick={() => setShowCoverLetter((value) => !value)} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100">{t('Generate Cover Letter')}</button>
-                    {variant.coverLetter && <button type="button" onClick={() => { void navigator.clipboard.writeText(variant.coverLetter).then(() => addToast({ type: 'success', message: 'Cover letter copied to clipboard.' })).catch(() => addToast({ type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' })); }} className="min-h-11 rounded-xl border border-amber-500/30 px-4 text-sm font-semibold text-amber-100">{t('Copy Cover Letter')}</button>}
                   </div>
                   {showCoverLetter && <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter || t('No cover letter was generated.')}</div>}
                 </>

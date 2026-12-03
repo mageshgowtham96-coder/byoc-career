@@ -320,7 +320,7 @@ export const SettingsTab: React.FC = () => {
       </section>
 
       {/* Client-Side Email Vault */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-4">
+      <section className="p-3 sm:p-4 rounded-2xl bg-[#0B0F24]/80 border border-amber-500/20 space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">

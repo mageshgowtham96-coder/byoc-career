@@ -70,7 +70,7 @@ export default function App() {
     return;
    }
    if (store.activeTab === 'vetting') {
-    store.setActiveTab('sourcing');
+    store.setActiveTab('intake');
     pushShellEntry();
     return;
    }
