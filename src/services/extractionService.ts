@@ -728,18 +728,23 @@ export function parseRawResumeToStructured(
           current.endDate = isCurrent ? 'Present' : splitDates?.[2]?.trim() || '';
           current.isCurrent = isCurrent;
         }
+      } else if (current && !isBullet && (/^[A-Z][A-Za-z0-9 &/()'-]{1,36}:\s+\S/.test(line) || /^[A-Z][A-Za-z0-9 &/()'-]{1,36}\s+[–—-]\s+[a-z]/.test(line))) {
+        // Inline sub-labels remain child bullets even when the label resembles a role noun.
+        bullets.push(line);
       } else if (looksHeader && /\s+(?:at|@)\s+|\s+[|\u2022]\s+|\s+[—–-]\s+/.test(line)) {
         const parsed = parseHeader(line);
         if (parsed.role && parsed.company) pendingHeader = parsed;
+      } else if (pendingHeader && !pendingHeader.company && !isBullet && line.length <= 80 && !/[.!?]$/.test(line) && !dateRange.test(line) && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
+        // A role and organization may occupy adjacent lines; the date cue still gates entry creation.
+        pendingHeader = { ...pendingHeader, company: line };
+      } else if (looksHeader && !isBullet && !/\s+(?:at|@)\s+|\s+[|\u2022]\s+|\s+[—–-]\s+/.test(line)) {
+        pendingHeader = { role: line, company: '' };
       } else if (current && !current.company && !isBullet && line.length <= 80 && !/[.!?]$/.test(line) && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
         // Some resumes place company and title on separate lines.
         current.company = line;
       } else if (isBullet && current) {
         const text = line.replace(/^[\u2022*\-]+\s*|^\d+[.)]\s*/, '').trim();
         if (text) bullets.push(text);
-      } else if (current && /^[A-Z][A-Za-z0-9 &/()'-]{1,36}:\s+\S/.test(line) && !/^(?:location|remote|hybrid|on-site|dates?)\s*:/i.test(line)) {
-        // Inline sub-labels are separate child bullets of the active role, never role headers.
-        bullets.push(line);
       } else if (current && line.length > 2 && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
         const previousBullet = bullets[bullets.length - 1];
         if (previousBullet) {
