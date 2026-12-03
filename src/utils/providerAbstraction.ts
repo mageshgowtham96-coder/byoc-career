@@ -42,7 +42,7 @@ export interface ProviderState {
 export const PROVIDER_CONFIGS = {
   gemini: {
     name: 'Gemini',
-    models: ['gemini-2.5-flash'],
+    models: ['gemini-3.8-flash'],
     timeoutMs: 45000
   }
 } as const;
