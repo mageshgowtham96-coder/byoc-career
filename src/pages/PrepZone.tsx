@@ -34,6 +34,8 @@ export const PrepZone: React.FC = () => {
     jobs,
     tailoredArtifacts,
     saveTailoredArtifact,
+    tailoringJob,
+    setTailoringJob,
     geminiApiKey,
     candidatePreferences,
     setActiveTab,
@@ -47,7 +49,6 @@ export const PrepZone: React.FC = () => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isGeneratingPrep, setIsGeneratingPrep] = useState(false);
   const [prepError, setPrepError] = useState<string | null>(null);
-  const [showTailorResume, setShowTailorResume] = useState(false);
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
   const currentTailored = selectedJob ? tailoredArtifacts[selectedJob.id] || null : null;
@@ -587,7 +588,7 @@ export const PrepZone: React.FC = () => {
                     Change Target Job
                   </button>
                   <button
-                    onClick={() => selectedJob ? setShowTailorResume(true) : setActiveTab('sourcing')}
+                    onClick={() => selectedJob ? setTailoringJob(selectedJob) : setActiveTab('sourcing')}
                     className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-1.5"
                   >
                     <span>{t('Open Tailor Resume')}</span>
@@ -884,7 +885,7 @@ export const PrepZone: React.FC = () => {
           )}
         </div>
       )}
-      {showTailorResume && selectedJob && <TailorResumeView job={selectedJob} onClose={() => { setShowTailorResume(false); setActiveTab('sourcing'); }} />}
+      {tailoringJob && <TailorResumeView job={tailoringJob} onClose={() => setTailoringJob(null)} />}
     </div>
   );
 };

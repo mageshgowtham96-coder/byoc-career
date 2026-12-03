@@ -9,7 +9,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 export const HeaderBar: React.FC = () => {
  const {setActiveTab,signOut}=useWizardStore();
  const {t}=useIndianLanguage();
- return <header style={{paddingTop:'max(.5rem,env(safe-area-inset-top,0px)'}} className="sticky top-0 z-40 w-full bg-[#060812]/90 backdrop-blur-xl border-b border-amber-500/20 px-3 pb-2.5">
+ return <header style={{paddingTop:'max(.5rem,env(safe-area-inset-top,0px))'}} className="sticky top-0 z-40 w-full bg-[#060812]/90 backdrop-blur-xl border-b border-amber-500/20 px-3 pb-2.5">
   <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
    <button type="button" onClick={()=>setActiveTab('intake')} className="flex items-center gap-2 group text-left shrink-0">
     <SudarshanaLogo size={34}/>
