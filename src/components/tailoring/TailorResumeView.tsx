@@ -67,6 +67,28 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
     () => artifact?.variants.find((item) => item.id === selectedVariantId) || artifact?.variants[0] || null,
     [artifact, selectedVariantId]
   );
+  const handleCopyCoverLetter = async () => {
+    if (!variant?.coverLetter) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
+      await navigator.clipboard.writeText(variant.coverLetter);
+      addToast({ type: 'success', message: 'Cover letter copied to clipboard.' });
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = variant.coverLetter;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      addToast(copied
+        ? { type: 'success', message: 'Cover letter copied to clipboard.' }
+        : { type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' });
+    }
+  };
+
   const exportArtifact = useMemo(() => {
     if (!artifact || !variant) return null;
     return {
@@ -95,9 +117,11 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       setJobDescriptionDraft(hydratedJob.jobDescriptionRaw);
       setTailoringJob(hydratedJob);
       setJobs(jobs.map((item) => item.id === job.id ? hydratedJob : item));
-      setTailorError(null);
+      if (!masterResume) setTailorError(t('Add your master resume before tailoring.'));
+      else if (!geminiApiKey.trim()) setTailorError(t('Add your Gemini API key in Settings to generate a tailored resume.'));
+      else setTailorError(null);
     }).catch(() => {
-      if (!cancelled && isMountedRef.current) setTailorError('The full job description could not be retrieved automatically. Paste the complete description below.');
+      if (!cancelled && isMountedRef.current && masterResume && geminiApiKey.trim()) setTailorError('The full job description could not be retrieved automatically. Paste the complete description below.');
     });
     return () => { cancelled = true; };
   }, [job.id, job.jobDescriptionRaw, safeApplyUrl]);
@@ -257,7 +281,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
           {tailorError && <div role="alert" className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
             <p>{tailorError}</p>
             {!geminiApiKey.trim() && <button type="button" onClick={() => { onClose(); setActiveTab('settings'); }} className="mt-2 min-h-10 rounded-lg border border-amber-500/40 px-3 text-xs font-bold text-amber-200">{t('Open Settings')}</button>}
-            {jobDescriptionDraft.trim().length < 80 && <div className="mt-3 space-y-1"><label className="block text-xs font-semibold text-slate-200">{t('Paste Full Job Description')}</label><textarea value={jobDescriptionDraft} onChange={(event) => { setJobDescriptionDraft(event.target.value); if (event.target.value.trim().length >= 180) setTailorError(null); }} rows={6} className="w-full rounded-lg border border-amber-500/30 bg-slate-950 p-3 text-xs text-white" placeholder={t('Paste the complete job description here')} /></div>}
+            {jobDescriptionDraft.trim().length < 180 && <div className="mt-3 space-y-1"><label className="block text-xs font-semibold text-slate-200">{t('Paste Full Job Description')}</label><textarea value={jobDescriptionDraft} onChange={(event) => { setJobDescriptionDraft(event.target.value); if (event.target.value.trim().length >= 180 && masterResume && geminiApiKey.trim()) setTailorError(null); }} rows={6} className="w-full rounded-lg border border-amber-500/30 bg-slate-950 p-3 text-xs text-white" placeholder={t('Paste the complete job description here')} /></div>}
           </div>}
           {masterResume && masterResume.experiences.length === 0 && <p role="status" className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">{t('No work experience entries are saved in your Master Resume. Add experience before generating tailored experience bullets.')}</p>}
         </section>
@@ -287,7 +311,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
                 <div className="flex items-center gap-2"><h3 className="text-sm font-bold text-white">{t('Experience bullet review')}</h3><span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-200">{variant.optimizedBullets.length} {t('tailored bullets')}</span></div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => setShowTailoredBullets((value) => !value)} className="min-h-10 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-200">{showTailoredBullets ? t('Show Original') : t('Show Tailored')}</button>
-                  {variant.coverLetter && <button type="button" onClick={() => { void navigator.clipboard.writeText(variant.coverLetter).then(() => addToast({ type: 'success', message: 'Cover letter copied to clipboard.' })).catch(() => addToast({ type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' })); }} className="min-h-10 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-100">{t('Copy Cover Letter')}</button>}
+                  {variant.coverLetter && <button type="button" onClick={() => void handleCopyCoverLetter()} className="min-h-10 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-100">{t('Copy Cover Letter')}</button>}
                 </div>
               </div>
               {masterResume?.experiences.map((experience) => (
