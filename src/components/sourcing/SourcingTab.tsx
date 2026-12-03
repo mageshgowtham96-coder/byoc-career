@@ -176,13 +176,13 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       const result=await searchMultiAtsJobs(role,optionalLocation,masterResume,progress=>{
         if(requestId!==searchRequestIdRef.current)return;
         setAtsLoadedBoards(progress.completedBoards);
-        setLiveSearchReport({jobs:progress.jobs,totalFound:progress.jobs.length,sourcesQueried:progress.sources,locationNotice:progress.wave==='wave1'?t('Fast employer boards loaded. Enterprise boards are loading in the background.'):t('All employer-board waves completed. Preferred-city roles are ranked first; India-wide and remote roles follow.'),lastUpdated:new Date().toISOString()});
+        setLiveSearchReport({jobs:progress.jobs,totalFound:progress.jobs.length,sourcesQueried:progress.sources,locationNotice:progress.wave==='wave1'?t('Fast employer boards loaded. Enterprise boards are loading in the background.'):t('All employer-board waves completed. Highest ATS match scores appear first; role relevance and recency break ties.'),lastUpdated:new Date().toISOString()});
         setJobs([...retainedJobs,...progress.jobs]);
       });
       if(requestId!==searchRequestIdRef.current)return;
       setAtsLoadedBoards(result.loadedBoards);
       setJobs([...retainedJobs,...result.jobs]);
-      setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:t('Preferred-city matches are ranked first, followed by India-wide and remote opportunities.'),lastUpdated:new Date().toISOString()});
+      setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:t('Highest ATS match scores appear first; role relevance and recency break ties.'),lastUpdated:new Date().toISOString()});
       addToast({type:result.jobs.length?'success':'info',title:result.jobs.length?t('Employer Jobs Loaded'):t('No Live Roles Found'),message:`${t('Loaded')} ${result.loadedBoards}/${MULTI_ATS_BOARD_COUNT} ${t('employer boards')} · ${t('Found')} ${result.jobs.length} ${t('live roles')}`});
     }catch(err){if(requestId===searchRequestIdRef.current)addToast({type:'warning',message:err instanceof Error?err.message:t('Employer-board search unavailable.')});}
     finally{if(requestId===searchRequestIdRef.current)setIsDiscoveringJobs(false);}
@@ -195,7 +195,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       if(cached){setSelectedJobId(cached.id);setJobUrlInput('');setJobImportStatus(t('Job already imported. Reused the locally cached description.'));addToast({type:'info',title:'Already Imported',message:'Reusing the locally cached job description; no page fetch was needed.'});return;}
       const extracted=await importJobFromUrl(url);
       const match=calculateHonestMatch(extracted,masterResume);
-      const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
+      const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
       // Imported opportunities use the shared workspace commit path.
       commitNewJobToWorkspace(fullJob);
       setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
@@ -219,7 +219,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     const requiredTerms=expandOccupationSearchTermsLocally(searchQuery);
     const scored=jobs.map(job=>{
       const match=calculateHonestMatch(job,masterResume);
-      return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,_roleScore:matchAtsRole(job,searchQuery)};
+      return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,eligibility:match.eligibility,_roleScore:matchAtsRole(job,searchQuery)};
     }).filter(job=>{
       if(!searchQuery.trim())return true;
       if(!requiredTerms.length)return false;
@@ -433,6 +433,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       url: cleanListingUrl || '#',
       skillsRequired: skillsArray,
       fitScore: honest.score,
+      eligibility: honest.eligibility,
       matchedKeywords: honest.matchedKeywords,
       missingKeywords: honest.missingKeywords,
       experienceLevel: 'Unspecified',
@@ -673,7 +674,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
           </div>
           <p className="text-[11px] text-slate-400">{liveSearchReport.locationNotice}</p>
           <p className="text-[10px] text-slate-400">{t('Loaded')} {atsLoadedBoards}/{MULTI_ATS_BOARD_COUNT} {t('employer boards')} · {t('Found')} {liveSearchReport.totalFound} {t('live roles')}</p>
-          <p className="text-[10px] text-slate-400">{t('Preferred-city matches first; India-wide and Remote opportunities are included below.')}</p>
+          <p className="text-[10px] text-slate-400">{t('Highest ATS match scores first; role relevance and recency break ties.')}</p>
         </div>
       )}
 

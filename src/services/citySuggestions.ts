@@ -87,7 +87,7 @@ export function getCitySuggestions(query: string, savedLocations: string[] = [],
   if (q.length < 1) return [];
   const localMatches = offlineCityIndex.filter(city => normalize(city.name).startsWith(q));
   const fallbackMatches = localMatches.length ? [] : globalCityIndex.filter(city => normalize(city.name).startsWith(q));
-  const savedMatches = savedLocations.map(savedCity).filter((city): city is RankedCity => city !== null && normalize(city.name) !== q);
+  const savedMatches = savedLocations.flatMap(value => value.split(';').map(part => part.trim()).filter(Boolean)).map(savedCity).filter((city): city is RankedCity => city !== null && normalize(city.name) !== q);
   const candidates = [...localMatches, ...fallbackMatches, ...savedMatches, ...geocodedResults.map(geocodedCity).filter((city): city is RankedCity => Boolean(city))];
   const filtered = candidates.filter(city => normalize(city.name).startsWith(q));
   const unique = new Map<string, RankedCity>();

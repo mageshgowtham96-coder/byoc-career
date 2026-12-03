@@ -15,6 +15,33 @@ describe('job URL extraction trust guards', () => {
     expect(result?.jobDescriptionRaw).not.toContain('<p>');
     expect(result?.extractionSource).toBe('structured-json-ld');
   });
+  it('keeps evaluative role sections while discarding company overview and benefit prose', () => {
+    const description = [
+      '<h2>About the Company</h2><p>We are a global organization with a vibrant culture and exciting story.</p>',
+      '<h2>Responsibilities</h2><p>Coordinate payroll reconciliation and maintain accurate operational records.</p>',
+      '<h2>Benefits &amp; Perks</h2><p>Enjoy paid time off, free meals and team events.</p>',
+      '<h2>Requirements</h2><p>Experience with payroll reconciliation and Excel reporting.</p>'
+    ].join('');
+    const html = `<script type="application/ld+json">${JSON.stringify({'@type':'JobPosting',title:'Payroll Specialist',hiringOrganization:{name:'Example Employer'},description})}</script>`;
+    const result = extractJobPostingFromHtml(html);
+    expect(result?.jobDescriptionRaw).toContain('Coordinate payroll reconciliation');
+    expect(result?.jobDescriptionRaw).toContain('Excel reporting');
+    expect(result?.skillsRequired).toEqual(expect.arrayContaining(['payroll reconciliation', 'Excel reporting']));
+    expect(result?.jobDescriptionRaw).not.toContain('global organization');
+    expect(result?.jobDescriptionRaw).not.toContain('paid time off');
+  });
+
+  it('strips inline company, alert, application and social sections while extracting requirement phrases', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({
+      '@type':'JobPosting', title:'Operations Specialist', hiringOrganization:{name:'Example Employer'},
+      description:'About the Company: We are a global culture focused on exciting stories.\nRequirements: Experience with payroll reconciliation and Excel reporting.\nWe are looking for enthusiastic people.\nResponsibilities: Coordinate daily operations and maintain records.\nBenefits & Perks: Enjoy paid time off and free meals.\nApplication Form Fields: Enter your name and email.\nFollow us: Join our social channels.\nJob Alert Prompts: Subscribe for updates.'
+    })}</script>`;
+    const result = extractJobPostingFromHtml(html);
+    expect(result?.jobDescriptionRaw).toContain('payroll reconciliation');
+    expect(result?.jobDescriptionRaw).not.toMatch(/global culture|paid time off|enter your name|social channels|subscribe for updates/i);
+    expect(result?.skillsRequired).toEqual(expect.arrayContaining(['payroll reconciliation', 'Excel reporting']));
+  });
+
   it('extracts long job descriptions from Next.js __NEXT_DATA__ hydrated payloads', () => {
     const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({props:{pageProps:{job:{job_title:'Operations Manager',company_name:'Veho Tech Inc',job_description:'<p>'+longDescription+'</p>',responsibilities:'Lead ground operations.'}}}})}</script>`;
     const result = extractJobPostingFromHtml(html);
@@ -68,6 +95,15 @@ describe('job URL extraction trust guards', () => {
 });
 
 describe('clipboard text parsing (no AI calls)', () => {
+  it('extracts unfamiliar qualification phrases from structure without a hard-coded skill dictionary', () => {
+    const parsed = parsePastedJobDescription(`Job Title: Operations Specialist
+Company: Example Corp
+Location: Chennai
+Required Skills: Payroll reconciliation; vendor onboarding; inventory controls
+About the Company: We are a global team with a vibrant culture.`);
+    expect(parsed.skills).toEqual(['Payroll reconciliation', 'vendor onboarding', 'inventory controls']);
+  });
+
   it('detects remote, hybrid, on-site, and unspecified workplace types', () => {
     const parse = (workplace: string) => parsePastedJobDescription(
       `Job Title: Operations Specialist

@@ -1,5 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { JobPosting } from '../types';
+import { extractWorkAuthorizationEligibility } from './jobSearchService';
 
 export type JobExtractionSource = 'structured-json-ld' | 'hydrated-json' | 'reader-markdown' | 'manual';
 export interface ParsedJobDetails {
@@ -11,7 +12,6 @@ export interface ParsedJobDetails {
   jobDescriptionRaw: string;
   extractionSource: Exclude<JobExtractionSource, 'manual'>;
 }
-const SKILLS = ['JavaScript','TypeScript','Python','Java','SQL','Excel','Communication','Sales','Customer Service','Accounting','Nursing','Project Management','Logistics','Marketing','Leadership','React','Node.js','AWS','Healthcare','Teaching','Risk Management','Compliance','Human Resources','Recruiting','Operations','Customer Support','Quality Assurance','Data Analysis','Power BI','Tableau','SAP','CRM','Microsoft Office','Financial Analysis','Audit','Documentation','Research','Scheduling','Inventory','Procurement','Cybersecurity','Cloud','Linux','Git'];
 const BLOCKED = /sign in to view|join now to see|access denied|just a moment\.\.\.|enable javascript and cookies|login required|captcha|verify you are human/i;
 const GENERIC_TITLE = /^(login|log in|404|not found|just a moment|access denied|job listing|careers?)$/i;
 const MIN_DESCRIPTION_LENGTH = 180;
@@ -43,7 +43,78 @@ function htmlToReadableText(html: string): string {
     .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+const NON_EVALUATIVE_SECTION = /^(?:about (?:(?:the|our) )?(?:company|us|team)|company (?:overview|profile|background)|employer (?:overview|profile)|who we are|our company|our story|our culture|culture|benefits(?: and perks| & perks)?|perks|what we offer|why join us|job alerts?(?: prompts?)?|similar jobs|related jobs|recommended jobs|equal opportunity(?: employer)?|eeo(?: statement)?|privacy(?: notice| policy)?|application (?:form(?: fields?)?|questions|instructions)|how to apply|follow us(?: on social media)?|connect with us|social links|social media)$/i;
+const EVALUATIVE_SECTION = /^(?:required skills|preferred skills|technical skills|core competencies|key qualifications|must-have qualifications|job (?:description|overview|summary)|role overview|position overview|responsibilities|what you(?:'|’)ll do|what you will do|duties|qualifications|requirements|required qualifications|minimum qualifications|preferred qualifications|what you bring|skills|experience|education|certifications|knowledge and skills|essential criteria|about the role)$/i;
+function stripNonEvaluativeSections(value: string): string {
+  let excluded = false;
+  const output: string[] = [];
+  for (const raw of value.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^#{1,6}\s*/, '').replace(/^\*\*(.*?)\*\*:?$/, '$1').trim();
+    if (!line) { if (!excluded) output.push(''); continue; }
+    const inline = line.match(/^(.{1,80}?):\s+(.+)$/);
+    const heading = (inline?.[1] || line).replace(/:$/, '').trim();
+    const isHeading = heading.length <= 90 && !/[.!?]$/.test(heading);
+    if (isHeading && NON_EVALUATIVE_SECTION.test(heading)) { excluded = true; continue; }
+    if (isHeading && EVALUATIVE_SECTION.test(heading)) {
+      excluded = false;
+      output.push(heading);
+      if (inline?.[2]) output.push(inline[2].trim());
+      continue;
+    }
+    if (!excluded) output.push(raw);
+  }
+  return output.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function extractQualificationPhrases(description: string): string[] {
+  const candidates: string[] = [];
+  const addRequirement = (value: string) => {
+    let phrase = value.trim().replace(/[.!?]+$/,'').trim();
+    phrase = phrase.replace(/^(?:(?:candidates?|applicants?)\s+)?(?:must|should|will|have to)\s+(?:have\s+)?/i,'');
+    const hasQualificationPrefix = /^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\s+(?:with|in|of|to)\s+/i.test(phrase);
+    phrase = phrase.replace(/^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\s+(?:with|in|of|to)\s+/i,'');
+    const pieces = hasQualificationPrefix ? phrase.split(/\s+(?:and|or)\s+/i) : [phrase];
+    candidates.push(...pieces.map(item => item.trim()));
+  };
+  const genericWords = new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork','player','problem','solving','equal','opportunity','employer']);
+  let inRequirements = false;
+  for (const raw of stripNonEvaluativeSections(description).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const heading = line.replace(/^#{1,6}\s*/,'').replace(/^\*\*(.*?)\*\*:?$/,'$1').replace(/:$/,'').trim();
+    const isHeading = heading.length <= 80 && !/[.!?]$/.test(heading) && !/^[-•*]\s/.test(line) && !/:\s+\S/.test(line) && !/[,;|]/.test(line);
+    if (isHeading) {
+      if (/(?:qualif|require|skill|competenc|experience|education|certification|knowledge|what you bring|what you need)/i.test(heading)) inRequirements = true;
+      else if (/(?:responsibilit|duties|job description|job overview|role overview|position overview|about|company|benefit|perk|culture|application|how to apply|equal opportunity|privacy|social|job alert|compensation)/i.test(heading)) inRequirements = false;
+      continue;
+    }
+    const explicitLabel = line.match(/\b(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)(?:\s*:\s*|\s+(include|are)\s+)([^.!?]+)(?:[.!?]|$)/i);
+    if (explicitLabel) {
+      const parts = explicitLabel[1]
+        ? explicitLabel[2].split(/[,;|]|\s+(?:and|or)\s+/i)
+        : explicitLabel[2].split(/[,;|]/);
+      candidates.push(...parts.map(item => item.trim()));
+      inRequirements = true;
+      continue;
+    }
+    if (!inRequirements) continue;
+    const bullet = line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
+    if (bullet) addRequirement(bullet[1].trim());
+    else if (/[,;|]/.test(line)) candidates.push(...line.split(/[,;|]/).map(item => item.trim()));
+    else if (/^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\s+(?:with|in|of|to)\s+/i.test(line) || /^(?:(?:candidates?|applicants?)\s+)?(?:must|should|will|have to)\s+/i.test(line)) addRequirement(line);
+  }
+  return [...new Map(candidates
+    .map(value => value.replace(/^[\s•*\-–—]+/,'').replace(/[.!]+$/,'').replace(/\s+/g,' ').trim())
+    .filter(value => value.length >= 2 && value.length <= 56 && value.split(/\s+/).length <= 6)
+    .filter(value => {
+      const words = value.toLowerCase().match(/[\p{L}\p{N}+#.-]+/gu) || [];
+      return words.some(word => !genericWords.has(word));
+    })
+    .map(value => [value.toLowerCase(), value])
+  ).values()].slice(0, 16);
+}
+
 function meaningful(text: string): string {
+  text = stripNonEvaluativeSections(text);
   return text.split(/\r?\n/).map(line => line.trim())
     .filter(line => line && !/^(home|jobs|careers|sign in|log in|join now|cookie settings|privacy policy|terms of use|all rights reserved|follow us|share this job|apply now)$/i.test(line))
     .join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -83,11 +154,10 @@ function locationValue(value: unknown): string {
 function makeDetails(title: string, company: string, location: string, description: string, source: ParsedJobDetails['extractionSource'], remote = false): ParsedJobDetails | null {
   const clean = meaningful(description);
   if (!validTitle(title) || BLOCKED.test(clean)) return null;
-  const lower = clean.toLowerCase();
   return {
     title: title.trim(), company: company.trim() || 'Company not listed', location: location || 'Location unspecified',
     workplaceType: remote ? 'Remote' : /\bremote\b/i.test(location + ' ' + clean) ? 'Remote' : /\bhybrid\b/i.test(clean) ? 'Hybrid' : 'Unspecified',
-    skillsRequired: SKILLS.filter(skill => lower.includes(skill.toLowerCase())),
+    skillsRequired: extractQualificationPhrases(clean),
     jobDescriptionRaw: clean, extractionSource: source
   };
 }
@@ -242,7 +312,7 @@ async function importJobFromUrlUncached(url: string): Promise<JobPosting> {
     location: details.location, workplaceType: details.workplaceType, salary: 'Undisclosed',
     postedDate: 'Imported just now', jobDescriptionRaw: details.jobDescriptionRaw, url,
     source: 'URL Auto-Import', extractionSource: details.extractionSource,
-    skillsRequired: details.skillsRequired, fitScore: null, matchedKeywords: [],
+    skillsRequired: details.skillsRequired, fitScore: null, eligibility: extractWorkAuthorizationEligibility(details.jobDescriptionRaw), matchedKeywords: [],
     missingKeywords: [], experienceLevel: 'Unspecified'
   };
 }
@@ -257,6 +327,7 @@ export type ParsedPastedJobDescription = {
 };
 
 export function parsePastedJobDescription(text: string): ParsedPastedJobDescription {
+  const normalized = text.toLowerCase();
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const labeled = (pattern: RegExp) => lines.find(line => pattern.test(line))?.replace(/^[^:–—]+[:–—]\s*/, '').trim() || '';
   const titleLine = lines.find(line => line.length < 120 && !/^(company|location|job type|employment type|salary|skills)\s*[:–—]/i.test(line));
@@ -267,8 +338,7 @@ export function parsePastedJobDescription(text: string): ParsedPastedJobDescript
   const contextParts = contextLine?.split(/[·|]/).map(part => part.trim()).filter(Boolean) || [];
   const company = labeledCompany || titleLine?.match(/\s+at\s+(.+)$/i)?.[1]?.trim() || contextParts[0] || '';
   const location = labeledLocation || contextParts.slice(1).join(', ') || '';
-  const normalized = text.normalize('NFKC').toLocaleLowerCase();
-  const skills = SKILLS.filter(skill => normalized.includes(skill.toLocaleLowerCase()));
+  const skills = extractQualificationPhrases(text);
   // Prefer explicit remote/hybrid phrases before on-site synonyms because postings
   // often mention an office address alongside a remote or hybrid work arrangement.
   const workplaceType: JobPosting['workplaceType'] =

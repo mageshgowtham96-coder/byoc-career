@@ -1,7 +1,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { JobPosting, MasterResume } from '../types';
 import { isIndiaLocation } from './citySuggestions';
-import { calculateHonestMatch } from './jobSearchService';
+import { calculateHonestMatch, extractWorkAuthorizationEligibility } from './jobSearchService';
 
 export type AtsWave = 'wave1' | 'wave2';
 export interface MultiAtsProgress {
@@ -73,20 +73,18 @@ export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, 
   const bodyHits=expanded.filter(term=>term.includes(' ')?bodyText.includes(' '+term+' '):body.has(term)).length;
   return Math.min(100,Math.round((titleHits/expanded.length)*75+(bodyHits/expanded.length)*25));
 }
-export function rankAtsJobs(jobs:JobPosting[], query:string, city:string):JobPosting[] {
-  const preferred=tokens(city);
+export function rankAtsJobs(jobs:JobPosting[], query:string, _city:string):JobPosting[]{
+  const postedTime = (value:string):number => {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
   return [...jobs].sort((a,b)=>{
     const scoreA=a.fitScore??-1,scoreB=b.fitScore??-1;
     if(scoreA!==scoreB)return scoreB-scoreA;
-    const aLocation=new Set(tokens(a.location)),bLocation=new Set(tokens(b.location));
-    const ac=preferred.some(token=>aLocation.has(token))?1:0;
-    const bc=preferred.some(token=>bLocation.has(token))?1:0;
-    if(ac!==bc)return bc-ac;
-    const am=matchAtsRole(a,query),bm=matchAtsRole(b,query);
-    if(am!==bm)return bm-am;
-    const aBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(a.location);
-    const bBroad=/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(b.location);
-    if(aBroad!==bBroad)return aBroad?1:-1;
+    const roleA=matchAtsRole(a,query),roleB=matchAtsRole(b,query);
+    if(roleA!==roleB)return roleB-roleA;
+    const recencyA=postedTime(a.postedDate),recencyB=postedTime(b.postedDate);
+    if(recencyA!==recencyB)return recencyB-recencyA;
     return a.title.localeCompare(b.title);
   });
 }
@@ -115,39 +113,48 @@ async function request(url:string,method:'GET'|'POST'='GET',data?:unknown):Promi
   })(),8000);
 }
 function text(value:unknown):string{return typeof value==='string'?value:'';}
-const GENERIC_QUALIFICATION_PILLS = new Set([
-  'experience','years of experience','years','skills','qualifications','requirements',
-  'responsibilities','job description','job summary','about us','about the role',
-  'equal opportunity employer','team player','communication skills','problem solving',
-  'strong communication','excellent communication','good communication'
-]);
 export function cleanQualificationPillList(values:string[]):string[]{
-  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including']);
-  const genericSoftSkill=/^(?:strong\s+communication\s+skills|communication\s+skills|interpersonal\s+skills|team\s+player)$/i;
+  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork','player','problem','solving','equal','opportunity','employer','about','us','perks','benefits']);
   return [...new Map(values
     .map(value=>value.trim().replace(/\s+/g,' '))
     .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6)
-    .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase())&&!genericWords.has(value.toLowerCase()))
-    .filter(value=>!genericSoftSkill.test(value))
+    .filter(value=>{
+      const words=value.toLowerCase().match(/[\p{L}\p{N}+#.-]+/gu)||[];
+      return words.some(word=>!genericWords.has(word));
+    })
     .map(value=>[value.toLowerCase(),value])
   ).values()].slice(0,16);
 }
 export function extractQualificationPills(description:string):string[]{
-  const start=description.search(/(?:qualifications|requirements|skills|what you bring|what you(?:'|’)ll need|what we(?:'|’)re looking for)/i);
-  const source=start>=0?description.slice(start):description;
-  const section=source.split(/(?:benefits\s*&\s*perks|benefits|perks|what we offer|about us|equal opportunity|compensation)/i)[0].slice(0,2400);
-  const candidates=section
-    .replace(/<[^>]*>/g,' ')
-    .split(/\n|\u2022|[;|]+|,(?=\s*[A-Z0-9])/)
-    .map(value=>value.replace(/^[\s*\u2022\-–—]+/,'').replace(/^(?:required|preferred|must have|nice to have)\s*:\s*/i,'').trim().replace(/[.!]+$/,''))
-    .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6&&!/:$/.test(value))
-    .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase()))
-    .filter(value=>!/^(?:required skills|desirable skills|technical skills|preferred skills|benefits|benefits & perks|perks|what we offer|about us|equal opportunity|compensation)$/i.test(value))
-    .filter(value=>!/^(?:meal allowance|holidays?|paid time off|life insurance|health coverage|mental health benefits)$/i.test(value))
-    .filter(value=>(value.match(/\(/g)||[]).length===(value.match(/\)/g)||[]).length)
-    .filter(value=>!/^(?:and|or|with|to|of|in|for|the|a|an|as|by|from|including|such as)\b/i.test(value))
-    .filter(value=>!/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must be|ability to)\b/i.test(value))
-    .filter(value=>!/\b(?:we are|you will|you must|the successful candidate|equal opportunity)\b/i.test(value));
+  const lines=stripNonEvaluativeSections(description).split(/\r?\n/);
+  const candidates:string[]=[];
+  const addRequirement=(value:string)=>{
+    let phrase=value.trim().replace(/[.!?]+$/,'').trim();
+    phrase=phrase.replace(/^(?:(?:candidates?|applicants?)\s+)?(?:must|should|will|have to)\s+(?:have\s+)?/i,'');
+    const hasQualificationPrefix=/^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\s+(?:with|in|of|to)\s+/i.test(phrase);
+    phrase=phrase.replace(/^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\s+(?:with|in|of|to)\s+/i,'');
+    const pieces=hasQualificationPrefix?phrase.split(/\s+(?:and|or)\s+/i):[phrase];
+    candidates.push(...pieces.map(item=>item.trim()));
+  };
+  let inRequirements=false;
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line)continue;
+    const heading=line.replace(/^#{1,6}\s*/,'').replace(/^\*\*(.*?)\*\*:?$/,'$1').replace(/:$/,'').trim();
+    const isHeading=heading.length<=80&&!/[.!?]$/.test(heading)&&!/^[-•*]\s/.test(line)&&!/:\s+\S/.test(line)&&!/[,;|]/.test(line);
+    if(isHeading){
+      if(/(?:qualif|require|skill|competenc|experience|education|certification|knowledge|what you bring|what you need)/i.test(heading))inRequirements=true;
+      else if(/(?:responsibilit|duties|about|company|benefit|perk|culture|application|how to apply|equal opportunity|privacy|social|job alert|compensation)/i.test(heading))inRequirements=false;
+      continue;
+    }
+    const labeled=line.match(/\b(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)(?:\s*:\s*|\s+(include|are)\s+)([^.!?]+)(?:[.!?]|$)/i);
+    if(labeled){const parts=labeled[1]?labeled[2].split(/[,;|]|\s+(?:and|or)\s+/i):labeled[2].split(/[,;|]/);candidates.push(...parts.map(item=>item.trim()));inRequirements=true;continue;}
+    if(!inRequirements)continue;
+    const bullet=line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
+    if(bullet){addRequirement(bullet[1].trim());continue;}
+    if(/[,;|]/.test(line)){candidates.push(...line.split(/[,;|]/).map(item=>item.trim()));continue;}
+    if(/^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\s+(?:with|in|of|to)\s+/i.test(line)||/^(?:(?:candidates?|applicants?)\s+)?(?:must|should|will|have to)\s+/i.test(line))addRequirement(line);
+  }
   return cleanQualificationPillList(candidates);
 }
 function mapJob(raw:any,board:Board):JobPosting|null{
@@ -158,7 +165,7 @@ function mapJob(raw:any,board:Board):JobPosting|null{
   const description=htmlToPlainText(text(raw?.content||raw?.description||raw?.descriptionHtml||raw?.jobDescription||raw?.jobPostingDescription||raw?.externalDescription||''));
   const workplaceType=/remote/i.test(location+' '+description)?'Remote':/hybrid/i.test(location+' '+description)?'Hybrid':/on.?site|office/i.test(location+' '+description)?'On-site':'Unspecified';
   const skills=extractQualificationPills(description);
-  return {id:'ats-'+board.ats+'-'+board.slug+'-'+text(raw?.id||raw?.jobId||title).replace(/[^a-z0-9-]/gi,'-'),title,company:text(raw?.company?.name||raw?.companyName||board.company),location,workplaceType,salary:text(raw?.compensation?.summary||raw?.salary||'Undisclosed'),postedDate:text(raw?.updatedAt||raw?.createdAt||raw?.postedOn||'Current listing'),jobDescriptionRaw:description,url,source:board.ats+' · '+board.company,skillsRequired:skills,fitScore:null,matchedKeywords:[],missingKeywords:[],experienceLevel:'Unspecified'};
+  return {id:'ats-'+board.ats+'-'+board.slug+'-'+text(raw?.id||raw?.jobId||title).replace(/[^a-z0-9-]/gi,'-'),title,company:text(raw?.company?.name||raw?.companyName||board.company),location,workplaceType,salary:text(raw?.compensation?.summary||raw?.salary||'Undisclosed'),postedDate:text(raw?.updatedAt||raw?.createdAt||raw?.postedOn||'Current listing'),jobDescriptionRaw:description,url,source:board.ats+' · '+board.company,skillsRequired:skills,fitScore:null,matchedKeywords:[],missingKeywords:[],eligibility:extractWorkAuthorizationEligibility(description),experienceLevel:'Unspecified'};
 }
 async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
   let data:any;
@@ -194,6 +201,28 @@ function decodeHtmlEntities(value:string):string {
     return Number.isFinite(code)&&code>=0&&code<=0x10ffff?String.fromCodePoint(code):match;
   });
 }
+const NON_EVALUATIVE_SECTION = /^(?:about (?:(?:the|our) )?(?:company|us|team)|company (?:overview|profile|background)|employer (?:overview|profile)|who we are|our company|our story|our culture|culture|benefits(?: and perks| & perks)?|perks|what we offer|why join us|job alerts?(?: prompts?)?|similar jobs|related jobs|recommended jobs|equal opportunity(?: employer)?|eeo(?: statement)?|privacy(?: notice| policy)?|application (?:form(?: fields?)?|questions|instructions)|how to apply|follow us(?: on social media)?|connect with us|social links|social media)$/i;
+const EVALUATIVE_SECTION = /^(?:required skills|preferred skills|technical skills|core competencies|key qualifications|must-have qualifications|job (?:description|overview|summary)|role overview|position overview|responsibilities|what you(?:'|’)ll do|what you will do|duties|qualifications|requirements|required qualifications|minimum qualifications|preferred qualifications|what you bring|skills|experience|education|certifications|knowledge and skills|essential criteria|about the role)$/i;
+function stripNonEvaluativeSections(value: string): string {
+  let excluded = false;
+  const output: string[] = [];
+  for (const raw of value.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^#{1,6}\s*/, '').replace(/^\*\*(.*?)\*\*:?$/, '$1').trim();
+    if (!line) { if (!excluded) output.push(''); continue; }
+    const inline = line.match(/^(.{1,80}?):\s+(.+)$/);
+    const heading = (inline?.[1] || line).replace(/:$/, '').trim();
+    const isHeading = heading.length <= 90 && !/[.!?]$/.test(heading);
+    if (isHeading && NON_EVALUATIVE_SECTION.test(heading)) { excluded = true; continue; }
+    if (isHeading && EVALUATIVE_SECTION.test(heading)) {
+      excluded = false;
+      output.push(heading);
+      if (inline?.[2]) output.push(inline[2].trim());
+      continue;
+    }
+    if (!excluded) output.push(raw);
+  }
+  return output.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 export function htmlToPlainText(value:string):string {
   let decoded=value;
   for(let pass=0;pass<3;pass++){
@@ -201,7 +230,8 @@ export function htmlToPlainText(value:string):string {
     if(next===decoded)break;
     decoded=next;
   }
-  return decoded.replace(/<li\b[^>]*>/gi,'\n\u2022 ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
+  const plain = decoded.replace(/<li\b[^>]*>/gi,'\n\u2022 ').replace(/<\/p>|<\/div>|<\/section>|<\/h[1-6]>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
+  return stripNonEvaluativeSections(plain);
 }
 
 /** Hydrate incomplete Workday and Oracle postings using their public posting endpoints. */
@@ -266,14 +296,19 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
     const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query));
     const scored=unique.map(job=>{
       const match=calculateHonestMatch(job,resume);
-      return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
+      return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
     });
     const ranked=rankAtsJobs(scored,query,city);
     onProgress?.({wave,completedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:ranked,sources:[...sources]});
   };
   await runWave(WAVE1,'wave1');
   await runWave([...WORKDAY,ORACLE],'wave2');
-  const jobs=rankAtsJobs([...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query)),query,city);
+  const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query));
+  const scored=unique.map(job=>{
+    const match=calculateHonestMatch(job,resume);
+    return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
+  });
+  const jobs=rankAtsJobs(scored,query,city);
   const result={jobs,loadedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,sources};
   cache.set(key,{at:Date.now(),result});return result;
 }

@@ -4,7 +4,7 @@ import { ArrowLeft, Download, ExternalLink, FileText, Loader2, RefreshCw, Share2
 import type { JobPosting, TailoredArtifact } from '../../types';
 import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
-import { tailorResumeWithGemini } from '../../services/geminiService';
+import { formatGeminiError, generateCoverLetterWithGemini, tailorResumeWithGemini } from '../../services/geminiService';
 import { calculateHonestMatch, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
 import { dispatchExportFile, generateDocxResume, generatePdfResume, previewPdfOnDevice } from '../../services/exporterService';
 import { validateTailoredResumeStructure } from '../../utils/tailoredResumeGuard';
@@ -41,6 +41,8 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const [hasClickedApply, setHasClickedApply] = useState(false);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [showCoverLetter, setShowCoverLetter] = useState(false);
+  const [isGeneratingCoverLetter, setIsGeneratingCoverLetter] = useState(false);
+  const [retryAction, setRetryAction] = useState<'tailor' | 'cover-letter' | null>(null);
 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -75,6 +77,28 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
     addToast(copied
       ? { type: 'success', message: 'Cover letter copied to clipboard.' }
       : { type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' });
+  };
+
+  const handleGenerateCoverLetter = async () => {
+    if (!masterResume || !geminiApiKey.trim() || !artifact || !variant) return;
+    setIsGeneratingCoverLetter(true);
+    setShowCoverLetter(true);
+    setTailorError(null);
+    try {
+      const coverLetter = await generateCoverLetterWithGemini({ ...job, jobDescriptionRaw: jobDescriptionDraft }, masterResume, geminiApiKey);
+      const next = { ...artifact, coverLetter, variants: artifact.variants.map(item => item.id === variant.id ? { ...item, coverLetter } : item) };
+      setArtifact(next);
+      saveTailoredArtifact(job.id, next);
+      setShowCoverLetter(true);
+      setRetryAction(null);
+    } catch (error) {
+      setRetryAction('cover-letter');
+      const message = formatGeminiError(error, t('Cover letter generation failed. Please retry.'));
+      setTailorError(message);
+      addToast({ type: 'warning', message });
+    } finally {
+      setIsGeneratingCoverLetter(false);
+    }
   };
 
   const exportArtifact = useMemo(() => {
@@ -149,12 +173,15 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       }
       const selected = generated.variants.find((item) => item.id === generated.selectedVariantId) || generated.variants[0];
       setArtifact(generated);
+      setRetryAction(null);
       setSelectedVariantId(selected.id);
       saveTailoredArtifact(job.id, generated);
       addToast({ type: 'success', title: t('Tailored resume ready'), message: t('Review every change before exporting or applying.') });
     } catch (error) {
-      setTailorError(error instanceof Error ? error.message : t('Resume tailoring failed. Please try again.'));
-      addToast({ type: 'warning', message: error instanceof Error ? error.message : t('Resume tailoring failed. Please try again.') });
+      const message = formatGeminiError(error, t('Resume tailoring failed. Please try again.'));
+      setRetryAction('tailor');
+      setTailorError(message);
+      addToast({ type: 'warning', message });
     } finally {
       setIsGenerating(false);
     }
@@ -268,6 +295,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
           {!safeApplyUrl && <p role="status" className="mt-3 text-xs text-slate-400">{t('No external URL saved for this posting')}</p>}
           {tailorError && <div role="alert" className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
             <p>{tailorError}</p>
+            {masterResume && geminiApiKey.trim() && jobDescriptionDraft.trim().length >= 180 && <button type="button" onClick={() => retryAction === 'cover-letter' ? void handleGenerateCoverLetter() : void handleGenerate()} disabled={isGenerating || isGeneratingCoverLetter} className="mt-2 min-h-10 rounded-lg border border-amber-500/40 px-3 text-xs font-bold text-amber-200 disabled:opacity-50">{isGenerating || isGeneratingCoverLetter ? t('Retrying…') : t('Retry')}</button>}
             {!geminiApiKey.trim() && <button type="button" onClick={() => { onClose(); setActiveTab('settings'); }} className="mt-2 min-h-10 rounded-lg border border-amber-500/40 px-3 text-xs font-bold text-amber-200">{t('Open Settings')}</button>}
             {jobDescriptionDraft.trim().length < 180 && <div className="mt-3 space-y-1"><label className="block text-xs font-semibold text-slate-200">{t('Paste Full Job Description')}</label><textarea value={jobDescriptionDraft} onChange={(event) => { setJobDescriptionDraft(event.target.value); if (event.target.value.trim().length >= 180 && masterResume && geminiApiKey.trim()) setTailorError(null); }} rows={6} className="w-full rounded-lg border border-amber-500/30 bg-slate-950 p-3 text-xs text-white" placeholder={t('Paste the complete job description here')} /></div>}
           </div>}
@@ -336,9 +364,11 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => void handleExport('pdf')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50"><Share2 className="h-4 w-4" />{t('Confirm & Save / Share PDF')}</button>
                     <button type="button" onClick={() => void handleExport('docx')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50"><Download className="h-4 w-4" />{t('Download DOCX')}</button>
-                    <button type="button" onClick={() => setShowCoverLetter((value) => !value)} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100">{t('Generate Cover Letter')}</button>
+                    <button type="button" onClick={() => void handleGenerateCoverLetter()} disabled={isGeneratingCoverLetter || !geminiApiKey.trim()} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50">{isGeneratingCoverLetter ? t('Generating Cover Letter…') : t('Generate Cover Letter')}</button>
                   </div>
-                  {showCoverLetter && <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter || t('No cover letter was generated.')}</div>}
+                  {showCoverLetter && (variant.coverLetter
+                    ? <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter}</div>
+                    : <p role="status" className="rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm text-slate-300">{isGeneratingCoverLetter ? t('Generating your cover letter…') : t('Your cover letter will appear here after generation.')}</p>)}
                 </>
               )}
             </section>

@@ -11,6 +11,8 @@ import {
   clearGeminiResponseCache,
   expandOccupationSearchTermsWithGemini,
   formatGeminiError,
+  generateCoverLetterWithGemini,
+  tailorResumeWithGemini,
   mergeGeminiResumeProfile,
   validateInterviewPrepQuestions,
   validateJobVetting,
@@ -160,11 +162,43 @@ describe('Gemini service', () => {
       expect(formatGeminiError(new GeminiApiError('Rate limited', 429, 'RATE_LIMITED', 'Retry later')))
         .toBe('Rate limited Retry later');
       expect(formatGeminiError(new Error('Network unavailable'))).toBe('Network unavailable');
+      expect(formatGeminiError(new Error('{\"error\":{\"message\":\"Quota exceeded\"}}'))).toBe('Quota exceeded');
       expect(formatGeminiError(null, 'Fallback message')).toBe('Fallback message');
     });
   });
 
+  describe('on-demand cover letters', () => {
+    it('generates a cover letter only through the dedicated explicit action', async () => {
+      generateContent.mockResolvedValueOnce({ text: '{"coverLetter":"Dear hiring team, I am interested in this role."}' });
+      await expect(generateCoverLetterWithGemini(createJob(), createMasterResume(), 'test-api-key'))
+        .resolves.toBe('Dear hiring team, I am interested in this role.');
+      expect(generateContent).toHaveBeenCalledTimes(1);
+      expect(generateContent.mock.calls[0][0].contents).toContain('Software Engineer');
+    });
+  });
+
   describe('callGeminiChat', () => {
+    it('retries a timed-out tailoring request once with a compact payload on the fallback model', async () => {
+      const resume = createMasterResume();
+      const job = createJob();
+      const bullets = resume.experiences.flatMap(experience => experience.bullets.map(originalBullet => ({
+        experienceId: experience.id, company: experience.company, role: experience.role,
+        originalBullet, tailoredBullet: originalBullet, matchRationale: 'Exact source evidence retained.'
+      })));
+      const variants = [0, 1, 2].map(() => ({
+        tailoredSummary: resume.summary, highlightedSkills: ['TypeScript'],
+        optimizedBullets: bullets, interviewPrepQuestions: [], coverLetter: ''
+      }));
+      generateContent
+        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
+        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
+        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
+        .mockResolvedValueOnce({ text: JSON.stringify({ variants }) });
+      await expect(tailorResumeWithGemini(job, resume, 'test-api-key')).resolves.toMatchObject({ variants: expect.any(Array), coverLetter: '' });
+      expect(generateContent.mock.calls.map(([request]) => request.model))
+        .toEqual([GEMINI_PRIMARY_MODEL, ...GEMINI_FALLBACK_MODELS, GEMINI_FALLBACK_MODELS[0]]);
+    });
+
     it('rejects missing API keys before calling the SDK', async () => {
       await expect(callGeminiChat('system', 'user')).rejects.toMatchObject({
         name: 'GeminiApiError',
@@ -192,7 +226,7 @@ describe('Gemini service', () => {
       });
     });
 
-    it.each([503, 429, 404])('retries on HTTP %i and succeeds on the next Free-Tier model', async (status) => {
+    it.each([503, 429, 404, 504, 408])('retries on HTTP %i and succeeds on the next Free-Tier model', async (status) => {
       generateContent
         .mockRejectedValueOnce(Object.assign(new Error('model unavailable'), { status }))
         .mockResolvedValueOnce({ text: '{"answer":"fallback"}' });
@@ -419,6 +453,16 @@ describe('Gemini service', () => {
       expect(result.summary).toBe('Structured summary');
       expect(result.skills.technical).toEqual(['TypeScript', 'React']);
       expect(result.experiences).toEqual(local.experiences);
+      const complete = mergeGeminiResumeProfile({
+        skills: { technical: ['SQL'], tools: ['Excel'], domains: ['Payroll'], soft: ['Accuracy'] },
+        experiences: [{ company: 'Example Services', role: 'Operations Analyst', startDate: '2021', endDate: 'Present', bullets: ['Reconciled records.'] }],
+        education: [{ institution: 'Example University', degree: 'Bachelor degree', field: 'Business', gradYear: '2020' }],
+        certifications: [{ name: 'Payroll Certification', issuer: 'Example Board', issueDate: '2022' }]
+      }, local);
+      expect(complete.skills).toEqual({ technical: ['SQL'], tools: ['Excel'], domains: ['Payroll'], soft: ['Accuracy'] });
+      expect(complete.experiences[0].bullets).toEqual(['Reconciled records.']);
+      expect(complete.education[0].degree).toBe('Bachelor degree');
+      expect(complete.certifications[0].name).toBe('Payroll Certification');
     });
 
     it('rejects malformed top-level responses', () => {

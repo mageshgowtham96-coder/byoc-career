@@ -31,6 +31,21 @@ describe('multi ATS employer search',()=>{
     expect(MULTI_ATS_BOARD_COUNT).toBe(31);
   });
 
+  it('strips company-overview and benefits sections before retaining qualification sections',()=>{
+    const clean=htmlToPlainText('About the Company\nWe build a global culture of innovation.\nRequirements\n• Payroll reconciliation\nBenefits & Perks\n• Paid time off');
+    expect(clean).toContain('Payroll reconciliation');
+    expect(clean).not.toContain('global culture');
+    expect(clean).not.toContain('Paid time off');
+  });
+
+  it('removes inline non-evaluative sections and extracts requirement phrases structurally',()=>{
+    const clean=htmlToPlainText('About the Company: We are a global culture.\nRequirements: Experience with payroll reconciliation and Excel reporting.\nWe are looking for enthusiastic people.\nApplication Form Fields: Enter your name.\nFollow us: Social channels.');
+    expect(clean).toContain('Requirements');
+    expect(clean).toContain('payroll reconciliation');
+    expect(clean).not.toMatch(/global culture|Enter your name|Social channels/i);
+    expect(extractQualificationPills(clean)).toEqual(['payroll reconciliation','Excel reporting']);
+  });
+
   it('decodes nested HTML entities across multiple passes and preserves list breaks',()=>{
     expect(htmlToPlainText('&amp;lt;p&amp;gt;Required&amp;nbsp;skills&amp;lt;/p&amp;gt; &amp;lt;ul&amp;gt;&amp;lt;li&amp;gt;Payroll&amp;lt;/li&amp;gt;&amp;lt;/ul&amp;gt;'))
       .toBe('Required skills\n• Payroll');
@@ -57,6 +72,12 @@ describe('multi ATS employer search',()=>{
     expect(pills).not.toContain('Communication skills');
     expect(pills).not.toContain('Interpersonal skills');
     expect(pills).not.toContain('Team player');
+    expect(pills).not.toContain('Team player');
+  });
+
+  it('extracts competencies from full-sentence qualification clauses without narrative tokenization',()=>{
+    expect(extractQualificationPills('Requirements:\nExperience with payroll reconciliation and Excel reporting.'))
+      .toEqual(['payroll reconciliation','Excel reporting']);
   });
 
   it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
@@ -81,13 +102,14 @@ describe('multi ATS employer search',()=>{
     expect(pills).not.toContain('Team culture');
   });
 
-  it('ranks preferred-city matches before India-wide and remote roles',()=>{
+  it('uses role relevance and recency as tie-breakers after ATS score, not preferred city',()=>{
     const ranked=rankAtsJobs([
-      job('Data Analyst','Remote','data analyst'),
-      job('Data Analyst','Chennai, Tamil Nadu','data analyst'),
-      job('Data Analyst','Bengaluru, Karnataka','data analyst')
-    ],'Data Analyst','Chennai, Tamil Nadu');
-    expect(ranked.map(item=>item.location)).toEqual(['Chennai, Tamil Nadu','Bengaluru, Karnataka','Remote']);
+      {...job('Business Analyst','Chennai','reporting'),fitScore:75,postedDate:'2026-11-20'},
+      {...job('Fraud Analyst','Remote','fraud investigation'),fitScore:75,postedDate:'2026-11-29'},
+      {...job('Fraud Analyst','Chennai','fraud investigation'),fitScore:75,postedDate:'2026-11-25'}
+    ],'Fraud Analyst','Chennai');
+    expect(ranked.map(item=>item.title)).toEqual(['Fraud Analyst','Fraud Analyst','Business Analyst']);
+    expect(ranked[0].postedDate).toBe('2026-11-29');
   });
 
   it('ranks full-profile fit before preferred-city and role-title tie-breakers',()=>{

@@ -35,12 +35,20 @@ export class GeminiApiError extends Error {
 }
 
 export function formatGeminiError(err: unknown, fallbackMessage = 'Gemini request failed.'): string {
+  const readable = (message: string): string => {
+    const clean = message.trim();
+    if (!clean.startsWith('{')) return clean;
+    try {
+      const parsed = JSON.parse(clean) as { message?: unknown; error?: { message?: unknown } };
+      const candidate = parsed.error?.message || parsed.message;
+      return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : fallbackMessage;
+    } catch { return fallbackMessage; }
+  };
   if (err instanceof GeminiApiError) {
-    return err.recoveryHint ? `${err.message} ${err.recoveryHint}` : err.message;
+    const message = readable(err.message);
+    return err.recoveryHint ? `${message} ${err.recoveryHint}` : message;
   }
-  if (err instanceof Error && err.message.trim()) {
-    return err.message;
-  }
+  if (err instanceof Error && err.message.trim()) return readable(err.message);
   return fallbackMessage;
 }
 
@@ -348,15 +356,16 @@ function getGeminiErrorStatus(err: unknown): number | undefined {
 }
 
 function isFallbackStatus(status: number | undefined): boolean {
-  return status === 503 || status === 429 || status === 404;
+  return status === 503 || status === 429 || status === 404 || status === 504 || status === 408;
 }
 
 async function generateWithModelFallback<T>(
   generate: (model: string) => Promise<T>,
-  options: { retryRateLimits?: boolean } = {}
+  options: { retryRateLimits?: boolean; models?: readonly string[] } = {}
 ): Promise<{ result: T; model: string }> {
   const failures: Array<{ error: unknown; status?: number }> = [];
-  for (const model of GEMINI_MODELS) {
+  const modelOrder = options.models || GEMINI_MODELS;
+  for (const model of modelOrder) {
     try {
       return { result: await generate(model), model };
     } catch (error: unknown) {
@@ -371,7 +380,7 @@ async function generateWithModelFallback<T>(
   }
 
   const lastFailure = failures[failures.length - 1];
-  const allCapacityFailures = failures.length === GEMINI_MODELS.length &&
+  const allCapacityFailures = failures.length === modelOrder.length &&
     failures.every(({ status }) => status === 503 || status === 429);
   if (allCapacityFailures) {
     throw new GeminiApiError(GEMINI_BUSY_MESSAGE, lastFailure?.status, 'GEMINI_TEMPORARILY_BUSY');
@@ -422,7 +431,8 @@ export async function callGeminiChat(
   systemPrompt: string,
   userPrompt: string,
   apiKey?: string,
-  targetLanguage?: string
+  targetLanguage?: string,
+  preferredModel?: string
 ): Promise<string> {
   if (!apiKey || !apiKey.trim()) {
     throw new GeminiApiError('Gemini API key is missing. Add your free Gemini API key in Settings to unlock AI tailoring.', 401, 'API_KEY_REQUIRED');
@@ -430,7 +440,7 @@ export async function callGeminiChat(
   const compactSystem = systemPrompt.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   const compactUser = compactGeminiInput(userPrompt);
   const language = extractPromptLanguage(compactSystem, compactUser, targetLanguage);
-  const cacheKey = `g25f:v3:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
+  const cacheKey = `g25f:v4:${preferredModel || 'auto'}:${geminiHash(compactSystem)}:${geminiHash(compactUser)}:${language}:${geminiHash(apiKey.trim())}`;
   const cached = geminiResponseCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const pending = geminiInFlight.get(cacheKey);
@@ -443,6 +453,9 @@ export async function callGeminiChat(
         apiKey: apiKey.trim(),
         httpOptions: { timeout: GEMINI_TIMEOUT_MS, retryOptions: { attempts: 1 } }
       });
+      const modelOrder = preferredModel
+        ? [preferredModel, ...GEMINI_MODELS.filter(model => model !== preferredModel)]
+        : GEMINI_MODELS;
       const { result: response } = await generateWithModelFallback((model) =>
         withGeminiTimeout(ai.models.generateContent({
           model,
@@ -453,8 +466,8 @@ export async function callGeminiChat(
             maxOutputTokens: GEMINI_OUTPUT_LIMIT,
             responseMimeType: 'application/json'
           }
-        }))
-      );
+        })),
+      { models: modelOrder });
       const content = response.text?.trim();
       if (!content) throw new GeminiApiError('Gemini returned an empty response.', 502, 'EMPTY_RESPONSE', 'Retry the request.');
       geminiResponseCache.set(cacheKey, content);
@@ -734,7 +747,7 @@ OUTPUT CONTRACT:
 - Produce exactly THREE sibling variants with different emphasis, all obeying the same factual and structural rules.
 - highlightedSkills may contain only exact skills already listed in the Master Resume; reorder or group them, but never append JD-only skills.
 - Every optimized bullet must preserve exact experienceId, company, role, and originalBullet from its source slot. Rephrase tailoredBullet only with supported facts.
-- Summaries and cover letters may reframe supported evidence but must not add facts, tools, skills, credentials, or metrics.
+- Summaries may reframe supported evidence but must not add facts, tools, skills, credentials, or metrics. Do not generate a cover letter in this request; set every coverLetter field to an empty string.
 - Return only valid JSON matching the requested schema. Never imply a missing requirement is met.`;
 
   const userPrompt = `Target Job:
@@ -757,12 +770,36 @@ ${JSON.stringify({
   certifications: masterResume.certifications
 })}`;
 
-  const rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
+  let rawJson: string;
+  try {
+    rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
+  } catch (error) {
+    const status = getGeminiErrorStatus(error);
+    const timeoutFailure = status === 504 || /DEADLINE_EXCEEDED|timed?\s*out|timeout/i.test(error instanceof Error ? error.message : String(error));
+    if (!timeoutFailure) throw error;
+    const compactPrompt = `Target Job: ${job.title} at ${job.company}
+Workplace: ${job.workplaceType}; Location: ${job.location}
+Job requirements: ${compactJobDescription(job.jobDescriptionRaw).slice(0, 4500)}
+Candidate evidence: ${JSON.stringify({
+      headline: masterResume.headline,
+      summary: masterResume.summary,
+      skills: masterResume.skills,
+      experiences: masterResume.experiences.slice(0, 12).map(item => ({ role: item.role, company: item.company, startDate: item.startDate, endDate: item.endDate, bullets: item.bullets.slice(0, 8) })),
+      education: masterResume.education,
+      certifications: masterResume.certifications
+    })}`;
+    rawJson = await callGeminiChat(systemPrompt, compactPrompt, apiKey, undefined, GEMINI_FALLBACK_MODELS[0]);
+  }
 
   try {
     const cleaned = rawJson.replace(/```json\n?|\n?```/g, '').trim();
     const parsed = JSON.parse(cleaned);
-    return validateTailoredOutput(parsed, job, masterResume);
+    const validated = validateTailoredOutput(parsed, job, masterResume);
+    return {
+      ...validated,
+      coverLetter: '',
+      variants: validated.variants.map(variant => ({ ...variant, coverLetter: '' }))
+    };
   } catch (err: unknown) {
     if (err instanceof GeminiApiError) throw err;
     throw new GeminiApiError(
@@ -774,6 +811,36 @@ ${JSON.stringify({
   }
 }
 
+
+/** Generates a cover letter only after the user explicitly requests it. */
+export async function generateCoverLetterWithGemini(
+  job: JobPosting,
+  masterResume: MasterResume,
+  apiKey?: string
+): Promise<string> {
+  const systemPrompt = `Write a concise, natural cover letter grounded only in the candidate's Master Resume. Do not invent qualifications, tools, metrics, employers, dates, achievements, or responsibilities. Use the job description only to select relevant documented evidence. Return JSON only: {"coverLetter":"..."}.`;
+  const userPrompt = `Job: ${job.title} at ${job.company}
+Location: ${job.location}
+Job requirements: ${compactJobDescription(job.jobDescriptionRaw).slice(0, 5000)}
+Candidate evidence: ${JSON.stringify({
+    name: masterResume.contactInfo.name,
+    headline: masterResume.headline,
+    summary: masterResume.summary,
+    skills: masterResume.skills,
+    experiences: masterResume.experiences,
+    education: masterResume.education,
+    certifications: masterResume.certifications
+  })}`;
+  const raw = await callGeminiChat(systemPrompt, userPrompt, apiKey);
+  try {
+    const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()) as { coverLetter?: unknown };
+    const letter = typeof parsed.coverLetter === 'string' ? parsed.coverLetter.trim() : '';
+    if (!letter || letter.length > 8000) throw new Error('empty or oversized');
+    return letter;
+  } catch {
+    throw new GeminiApiError('Gemini could not create a usable cover letter.', 502, 'COVER_LETTER_INVALID', 'Please retry the cover letter request.');
+  }
+}
 
 /** Optional title expansion for broader job searches. Offline/keyless callers get local-only terms. */
 export async function expandOccupationSearchTermsWithGemini(query: string, apiKey?: string): Promise<string[]> {

@@ -666,8 +666,9 @@ export function parseRawResumeToStructured(
     const dateRange = /((?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2})\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2}|present|current)|\b(?:present|current)\b|\b\d+\+?\s+years?\b)/i;
     let current: Partial<ExperienceItem> | null = null;
     let bullets: string[] = [];
-    const flush = () => {
-      if (!current || (!current.role && !current.company && bullets.length === 0)) return;
+    let pendingHeader: { role: string; company: string } | null = null;
+     const flush = () => {
+      if (!current || !current.role || !current.company || !current.startDate) return;
       experiences.push({
         id: 'exp-' + experiences.length,
         company: current.company || '',
@@ -703,19 +704,41 @@ export function parseRawResumeToStructured(
         const splitDates = dateText.match(/(.+?)\s*(?:[-–—]|\bto\b)\s*(.+)$/i);
         const isCurrent = /present|current/i.test(dateText);
         const headerOnLine = line.replace(range[0], '').replace(/[|,–—-]+\s*$/, '').trim();
-        if (current && !headerOnLine) {
+        if (headerOnLine) {
+          const parsed = parseHeader(headerOnLine);
+          if (parsed.role && parsed.company) {
+            flush();
+            current = { role: parsed.role, company: parsed.company, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
+            pendingHeader = null;
+          } else if (pendingHeader) {
+            flush();
+            current = { ...pendingHeader, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
+            pendingHeader = null;
+          } else if (current) {
+            current.startDate = splitDates?.[1]?.trim() || dateText;
+            current.endDate = isCurrent ? 'Present' : splitDates?.[2]?.trim() || '';
+            current.isCurrent = isCurrent;
+          }
+        } else if (pendingHeader) {
+          flush();
+          current = { ...pendingHeader, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
+          pendingHeader = null;
+        } else if (current) {
           current.startDate = splitDates?.[1]?.trim() || dateText;
           current.endDate = isCurrent ? 'Present' : splitDates?.[2]?.trim() || '';
           current.isCurrent = isCurrent;
-        } else {
-          flush();
-          const parsed = parseHeader(headerOnLine || line);
-          current = { role: parsed.role, company: parsed.company, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
         }
-      } else if (looksHeader && /\s+(?:at|@)\s+|\s+[|\u2022]\s+|\s+[—–-]\s+/.test(line) && current && (bullets.length > 0 || current.role || current.company)) {
-        flush();
+      } else if (current && !isBullet && (/^[A-Z][A-Za-z0-9 &/()'-]{1,36}:\s+\S/.test(line) || /^[A-Z][A-Za-z0-9 &/()'-]{1,36}\s+[–—-]\s+[a-z]/.test(line))) {
+        // Inline sub-labels remain child bullets even when the label resembles a role noun.
+        bullets.push(line);
+      } else if (looksHeader && /\s+(?:at|@)\s+|\s+[|\u2022]\s+|\s+[—–-]\s+/.test(line)) {
         const parsed = parseHeader(line);
-        current = { role: parsed.role, company: parsed.company };
+        if (parsed.role && parsed.company) pendingHeader = parsed;
+      } else if (pendingHeader && !pendingHeader.company && !isBullet && line.length <= 80 && !/[.!?]$/.test(line) && !dateRange.test(line) && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
+        // A role and organization may occupy adjacent lines; the date cue still gates entry creation.
+        pendingHeader = { role: (pendingHeader as { role: string; company: string }).role, company: line };
+      } else if (looksHeader && !isBullet && !/\s+(?:at|@)\s+|\s+[|\u2022]\s+|\s+[—–-]\s+/.test(line)) {
+        pendingHeader = { role: line, company: '' };
       } else if (current && !current.company && !isBullet && line.length <= 80 && !/[.!?]$/.test(line) && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
         // Some resumes place company and title on separate lines.
         current.company = line;
@@ -733,7 +756,7 @@ export function parseRawResumeToStructured(
         }
       } else if (!current && looksHeader && /(?:\s+(?:at|@)\s+|,|\s+[|\u2022]\s+|\s+[—–-]\s+)/.test(line)) {
         const parsed = parseHeader(line);
-        current = { role: parsed.role, company: parsed.company };
+        if (parsed.role && parsed.company) pendingHeader = parsed;
       }
     }
     flush();

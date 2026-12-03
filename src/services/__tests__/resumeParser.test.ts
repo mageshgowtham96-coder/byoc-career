@@ -50,6 +50,28 @@ describe('offline resume parsing', () => {
     });
   });
 
+  it('keeps inline sub-labeled bullet lines attached to their active experience entry', () => {
+    const parsed = parseRawResumeToStructured([
+      'Work Experience',
+      'Operations Manager',
+      'Example Services',
+      'Jan 2021 - Present',
+      '- Managed daily operations and service quality.',
+      'Reporting: prepared weekly operational reports.',
+      'Compliance: reviewed records against internal procedures.',
+      'Inventory – reconciled weekly stock records.',
+      'Education',
+      'Bachelor of Business Administration'
+    ].join('\n'));
+    expect(parsed.experiences).toHaveLength(1);
+    expect(parsed.experiences[0].bullets).toEqual([
+      'Managed daily operations and service quality.',
+      'Reporting: prepared weekly operational reports.',
+      'Compliance: reviewed records against internal procedures.',
+      'Inventory – reconciled weekly stock records.'
+    ]);
+  });
+
   it('extracts email, headline, and skills from resume text', () => {
     const parsed = parseRawResumeToStructured(source);
     expect(parsed.contactInfo.email).toBe('ananya.rao@example.com');

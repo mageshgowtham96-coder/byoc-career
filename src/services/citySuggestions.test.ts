@@ -38,6 +38,12 @@ describe('offline city autocomplete', () => {
     expect(suggestions.filter(label => label === 'Chennai, Tamil Nadu')).toHaveLength(1);
   });
 
+  it('splits semicolon-delimited saved locations into separate deduplicated suggestions', () => {
+    const suggestions = getCitySuggestions('Ch', ['Chennai, Tamil Nadu; Chandigarh, Chandigarh; Chennai, Tamil Nadu'], []);
+    expect(suggestions.filter(label => label === 'Chennai, Tamil Nadu')).toHaveLength(1);
+    expect(suggestions).toContain('Chandigarh, Chandigarh');
+  });
+
   it('accepts India cities, states and India-eligible remote roles but rejects overseas roles', () => {
     expect(isIndiaLocation('Chennai, Tamil Nadu')).toBe(true);
     expect(isIndiaLocation('Remote - India')).toBe(true);
