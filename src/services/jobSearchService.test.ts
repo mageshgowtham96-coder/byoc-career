@@ -143,6 +143,7 @@ describe('local job search', () => {
       countryRestricted: true,
       countries: ['United States']
     });
+    expect(extractWorkAuthorizationEligibility('Applicants must be authorized to work in India.')).toMatchObject({ countryRestricted: true, countries: ['India'] });
     expect(extractWorkAuthorizationEligibility('Open to applicants worldwide.')).toBeUndefined();
   });
 
