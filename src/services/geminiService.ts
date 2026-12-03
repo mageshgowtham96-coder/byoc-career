@@ -361,10 +361,11 @@ function isFallbackStatus(status: number | undefined): boolean {
 
 async function generateWithModelFallback<T>(
   generate: (model: string) => Promise<T>,
-  options: { retryRateLimits?: boolean } = {}
+  options: { retryRateLimits?: boolean; models?: readonly string[] } = {}
 ): Promise<{ result: T; model: string }> {
   const failures: Array<{ error: unknown; status?: number }> = [];
-  for (const model of GEMINI_MODELS) {
+  const modelOrder = options.models || GEMINI_MODELS;
+  for (const model of modelOrder) {
     try {
       return { result: await generate(model), model };
     } catch (error: unknown) {
@@ -379,7 +380,7 @@ async function generateWithModelFallback<T>(
   }
 
   const lastFailure = failures[failures.length - 1];
-  const allCapacityFailures = failures.length === GEMINI_MODELS.length &&
+  const allCapacityFailures = failures.length === modelOrder.length &&
     failures.every(({ status }) => status === 503 || status === 429);
   if (allCapacityFailures) {
     throw new GeminiApiError(GEMINI_BUSY_MESSAGE, lastFailure?.status, 'GEMINI_TEMPORARILY_BUSY');
@@ -454,7 +455,7 @@ export async function callGeminiChat(
       });
       const modelOrder = preferredModel
         ? [preferredModel, ...GEMINI_MODELS.filter(model => model !== preferredModel)]
-        : [...GEMINI_MODELS];
+        : GEMINI_MODELS;
       const { result: response } = await generateWithModelFallback((model) =>
         withGeminiTimeout(ai.models.generateContent({
           model,
@@ -466,7 +467,7 @@ export async function callGeminiChat(
             responseMimeType: 'application/json'
           }
         })),
-      );
+      { models: modelOrder });
       const content = response.text?.trim();
       if (!content) throw new GeminiApiError('Gemini returned an empty response.', 502, 'EMPTY_RESPONSE', 'Retry the request.');
       geminiResponseCache.set(cacheKey, content);
