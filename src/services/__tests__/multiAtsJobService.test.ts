@@ -32,7 +32,7 @@ describe('multi ATS employer search',()=>{
   });
 
   it('strips company-overview and benefits sections before retaining qualification sections',()=>{
-    const clean=htmlToPlainText('About the Company\\nWe build a global culture of innovation.\\nRequirements\\n• Payroll reconciliation\\nBenefits & Perks\\n• Paid time off');
+    const clean=htmlToPlainText('About the Company\nWe build a global culture of innovation.\nRequirements\n• Payroll reconciliation\nBenefits & Perks\n• Paid time off');
     expect(clean).toContain('Payroll reconciliation');
     expect(clean).not.toContain('global culture');
     expect(clean).not.toContain('Paid time off');
