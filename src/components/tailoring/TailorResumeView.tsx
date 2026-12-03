@@ -5,9 +5,11 @@ import type { JobPosting, TailoredArtifact } from '../../types';
 import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { tailorResumeWithGemini } from '../../services/geminiService';
-import { calculateHonestMatch, fetchAndExtractJobFromUrl, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
+import { calculateHonestMatch, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
 import { dispatchExportFile, generateDocxResume, generatePdfResume, previewPdfOnDevice } from '../../services/exporterService';
 import { validateTailoredResumeStructure } from '../../utils/tailoredResumeGuard';
+import { copyTextToClipboard } from '../../utils/clipboard';
+import { importJobFromUrl } from '../../services/jobUrlImporter';
 
 interface TailorResumeViewProps {
   job: JobPosting;
@@ -69,24 +71,10 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   );
   const handleCopyCoverLetter = async () => {
     if (!variant?.coverLetter) return;
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
-      await navigator.clipboard.writeText(variant.coverLetter);
-      addToast({ type: 'success', message: 'Cover letter copied to clipboard.' });
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = variant.coverLetter;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      const copied = document.execCommand('copy');
-      document.body.removeChild(textarea);
-      addToast(copied
-        ? { type: 'success', message: 'Cover letter copied to clipboard.' }
-        : { type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' });
-    }
+    const copied = await copyTextToClipboard(variant.coverLetter);
+    addToast(copied
+      ? { type: 'success', message: 'Cover letter copied to clipboard.' }
+      : { type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' });
   };
 
   const exportArtifact = useMemo(() => {
@@ -111,7 +99,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   useEffect(() => {
     if ((job.jobDescriptionRaw || '').trim().length >= 180 || !safeApplyUrl) return;
     let cancelled = false;
-    void fetchAndExtractJobFromUrl(safeApplyUrl).then((hydrated) => {
+    void importJobFromUrl(safeApplyUrl).then((hydrated) => {
       if (cancelled || !isMountedRef.current || (hydrated.jobDescriptionRaw || '').trim().length <= (job.jobDescriptionRaw || '').trim().length) return;
       const hydratedJob = { ...hydrated, id: job.id, url: job.url, source: job.source, postedDate: job.postedDate };
       setJobDescriptionDraft(hydratedJob.jobDescriptionRaw);
