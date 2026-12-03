@@ -194,16 +194,22 @@ function stripNonEvaluativeSections(value: string): string {
   let excluded = false;
   const output: string[] = [];
   for (const raw of value.split(/\r?\n/)) {
-    const line = raw.trim().replace(/^#{1,6}\s*/, '').replace(/^\*\*(.*?)\*\*:?$/, '$1').replace(/:$/, '').trim();
+    const line = raw.trim().replace(/^#{1,6}\s*/, '').replace(/^\*\*(.*?)\*\*:?$/, '$1').trim();
     if (!line) { if (!excluded) output.push(''); continue; }
-    const heading = line.length <= 90 && !/[.!?]$/.test(line);
-    if (heading && NON_EVALUATIVE_SECTION.test(line)) { excluded = true; continue; }
-    if (heading && EVALUATIVE_SECTION.test(line)) { excluded = false; output.push(raw); continue; }
+    const inline = line.match(/^(.{1,80}?):\s+(.+)$/);
+    const heading = (inline?.[1] || line).replace(/:$/, '').trim();
+    const isHeading = heading.length <= 90 && !/[.!?]$/.test(heading);
+    if (isHeading && NON_EVALUATIVE_SECTION.test(heading)) { excluded = true; continue; }
+    if (isHeading && EVALUATIVE_SECTION.test(heading)) {
+      excluded = false;
+      output.push(heading);
+      if (inline?.[2]) output.push(inline[2].trim());
+      continue;
+    }
     if (!excluded) output.push(raw);
   }
   return output.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-
 export function htmlToPlainText(value:string):string {
   let decoded=value;
   for(let pass=0;pass<3;pass++){
