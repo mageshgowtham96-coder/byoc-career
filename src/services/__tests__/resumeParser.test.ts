@@ -60,7 +60,7 @@ describe('offline resume parsing', () => {
       'Compliance: reviewed records against internal procedures.',
       'Education',
       'Bachelor of Business Administration'
-    ].join('\\n'));
+    ].join('\n'));
     expect(parsed.experiences).toHaveLength(1);
     expect(parsed.experiences[0].bullets.join(' ')).toContain('Reporting: prepared weekly operational reports.');
     expect(parsed.experiences[0].bullets.join(' ')).toContain('Compliance: reviewed records against internal procedures.');
