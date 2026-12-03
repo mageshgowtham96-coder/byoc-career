@@ -38,6 +38,14 @@ describe('multi ATS employer search',()=>{
     expect(clean).not.toContain('Paid time off');
   });
 
+  it('removes inline non-evaluative sections and extracts requirement phrases structurally',()=>{
+    const clean=htmlToPlainText('About the Company: We are a global culture.\\nRequirements: Experience with payroll reconciliation and Excel reporting.\\nApplication Form Fields: Enter your name.\\nFollow us: Social channels.');
+    expect(clean).toContain('Requirements');
+    expect(clean).toContain('payroll reconciliation');
+    expect(clean).not.toMatch(/global culture|Enter your name|Social channels/i);
+    expect(extractQualificationPills(clean)).toEqual(['payroll reconciliation','Excel reporting']);
+  });
+
   it('decodes nested HTML entities across multiple passes and preserves list breaks',()=>{
     expect(htmlToPlainText('&amp;lt;p&amp;gt;Required&amp;nbsp;skills&amp;lt;/p&amp;gt; &amp;lt;ul&amp;gt;&amp;lt;li&amp;gt;Payroll&amp;lt;/li&amp;gt;&amp;lt;/ul&amp;gt;'))
       .toBe('Required skills\n• Payroll');
