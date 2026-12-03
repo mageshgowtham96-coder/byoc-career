@@ -61,6 +61,14 @@ function stripNonEvaluativeSections(value: string): string {
 
 function extractQualificationPhrases(description: string): string[] {
   const candidates: string[] = [];
+  const addRequirement = (value: string) => {
+    let phrase = value.trim().replace(/[.!?]+$/,'').trim();
+    phrase = phrase.replace(/^(?:(?:candidates?|applicants?)\s+)?(?:must|should|will|have to)\s+/i,'');
+    const hasQualificationPrefix = /^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\s+(?:with|in|of|to)\s+/i.test(phrase);
+    phrase = phrase.replace(/^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\s+(?:with|in|of|to)\s+/i,'');
+    const pieces = hasQualificationPrefix ? phrase.split(/\s+(?:and|or)\s+/i) : [phrase];
+    candidates.push(...pieces.map(item => item.trim()));
+  };
   const genericWords = new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork','player','problem','solving','equal','opportunity','employer']);
   let inRequirements = false;
   for (const raw of description.split(/\r?\n/)) {
@@ -77,9 +85,9 @@ function extractQualificationPhrases(description: string): string[] {
     if (explicitLabel) { candidates.push(...explicitLabel[1].split(/[,;|]/).map(item => item.trim())); inRequirements = true; continue; }
     if (!inRequirements) continue;
     const bullet = line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
-    if (bullet) candidates.push(bullet[1].trim());
+    if (bullet) addRequirement(bullet[1].trim());
     else if (/[,;|]/.test(line)) candidates.push(...line.split(/[,;|]/).map(item => item.trim()));
-    else if (line.length <= 56 && line.split(/\s+/).length <= 6 && !/[.!?]/.test(line)) candidates.push(line);
+    else if (line.length <= 110 && line.split(/\s+/).length <= 14) addRequirement(line);
   }
   return [...new Map(candidates
     .map(value => value.replace(/^[\s•*\-–—]+/,'').replace(/[.!]+$/,'').replace(/\s+/g,' ').trim())
@@ -133,7 +141,6 @@ function locationValue(value: unknown): string {
 function makeDetails(title: string, company: string, location: string, description: string, source: ParsedJobDetails['extractionSource'], remote = false): ParsedJobDetails | null {
   const clean = meaningful(description);
   if (!validTitle(title) || BLOCKED.test(clean)) return null;
-  const lower = clean.toLowerCase();
   return {
     title: title.trim(), company: company.trim() || 'Company not listed', location: location || 'Location unspecified',
     workplaceType: remote ? 'Remote' : /\bremote\b/i.test(location + ' ' + clean) ? 'Remote' : /\bhybrid\b/i.test(clean) ? 'Hybrid' : 'Unspecified',
