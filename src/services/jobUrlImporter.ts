@@ -1,5 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { JobPosting } from '../types';
+import { extractWorkAuthorizationEligibility } from './jobSearchService';
 
 export type JobExtractionSource = 'structured-json-ld' | 'hydrated-json' | 'reader-markdown' | 'manual';
 export interface ParsedJobDetails {
@@ -259,7 +260,7 @@ async function importJobFromUrlUncached(url: string): Promise<JobPosting> {
     location: details.location, workplaceType: details.workplaceType, salary: 'Undisclosed',
     postedDate: 'Imported just now', jobDescriptionRaw: details.jobDescriptionRaw, url,
     source: 'URL Auto-Import', extractionSource: details.extractionSource,
-    skillsRequired: details.skillsRequired, fitScore: null, matchedKeywords: [],
+    skillsRequired: details.skillsRequired, fitScore: null, eligibility: extractWorkAuthorizationEligibility(details.jobDescriptionRaw), matchedKeywords: [],
     missingKeywords: [], experienceLevel: 'Unspecified'
   };
 }
