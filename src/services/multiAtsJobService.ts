@@ -128,6 +128,14 @@ export function cleanQualificationPillList(values:string[]):string[]{
 export function extractQualificationPills(description:string):string[]{
   const lines=stripNonEvaluativeSections(description).split(/\r?\n/);
   const candidates:string[]=[];
+  const addRequirement=(value:string)=>{
+    let phrase=value.trim().replace(/[.!?]+$/,'').trim();
+    phrase=phrase.replace(/^(?:(?:candidates?|applicants?)\\s+)?(?:must|should|will|have to)\\s+/i,'');
+    const hasQualificationPrefix=/^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\\s+(?:with|in|of|to)\\s+/i.test(phrase);
+    phrase=phrase.replace(/^(?:experience|proficiency|knowledge|familiarity|expertise|ability)\\s+(?:with|in|of|to)\\s+/i,'');
+    const pieces=hasQualificationPrefix?phrase.split(/\\s+(?:and|or)\\s+/i):[phrase];
+    candidates.push(...pieces.map(item=>item.trim()));
+  };
   let inRequirements=false;
   for(const raw of lines){
     const line=raw.trim();
@@ -141,11 +149,11 @@ export function extractQualificationPills(description:string):string[]{
     }
     if(!inRequirements)continue;
     const bullet=line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
-    if(bullet){candidates.push(bullet[1].trim());continue;}
+    if(bullet){addRequirement(bullet[1].trim());continue;}
     const labeled=line.match(/^(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)\s*:\s*(.+)$/i);
     if(labeled){candidates.push(...labeled[1].split(/[,;|]/).map(item=>item.trim()));continue;}
     if(/[,;|]/.test(line)){candidates.push(...line.split(/[,;|]/).map(item=>item.trim()));continue;}
-    if(line.length<=56&&line.split(/\s+/).length<=6&&!/[.!?]/.test(line))candidates.push(line);
+    if(line.length<=110&&line.split(/\s+/).length<=14)addRequirement(line);
   }
   return cleanQualificationPillList(candidates);
 }
