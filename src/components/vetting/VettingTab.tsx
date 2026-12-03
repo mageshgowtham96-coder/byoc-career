@@ -70,7 +70,7 @@ export const VettingTab: React.FC = () => {
   if (!selectedJob) {
     return (
       <div className="space-y-6 pb-8">
-        <button type="button" onClick={() => setActiveTab('sourcing')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-500/20 bg-slate-900 px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">{t('Back to Find Jobs')}</button>
+        <button type="button" onClick={() => setActiveTab('sourcing')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-500/20 bg-[#0B0F24] px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">{t('Back to Find Jobs')}</button>
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <ShieldCheck className="w-6 h-6 text-sky-400" />
@@ -108,7 +108,7 @@ export const VettingTab: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-8">
-      <button type="button" onClick={() => setActiveTab('sourcing')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-500/20 bg-slate-900 px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">← Back to Find Jobs</button>
+      <button type="button" onClick={() => setActiveTab('sourcing')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-500/20 bg-[#0B0F24] px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">← Back to Find Jobs</button>
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -130,7 +130,7 @@ export const VettingTab: React.FC = () => {
             type="button"
             onClick={() => void runVetting()}
             disabled={isVettingLoading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/20 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/20 bg-[#0B0F24] hover:bg-slate-800 text-slate-200 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isVettingLoading ? 'animate-spin' : ''}`} />
             <span>Re-Vet</span>
@@ -188,7 +188,7 @@ export const VettingTab: React.FC = () => {
               </div>
 
               {/* Fit Index Box */}
-              <div className="shrink-0 flex items-center gap-3 bg-slate-900/90 p-3.5 rounded-xl border border-amber-500/20">
+              <div className="shrink-0 flex items-center gap-3 bg-[#0B0F24]/90 p-3.5 rounded-xl border border-amber-500/20">
                 <div className="text-right">
                   <span className="text-[10px] text-slate-400 uppercase font-mono block">Fit Index</span>
                   <span className="text-2xl font-black text-white font-mono tabular-nums">
@@ -215,7 +215,7 @@ export const VettingTab: React.FC = () => {
               </div>
               <ul className="space-y-2">
                 {vetting.redFlags.map((flag, i) => (
-                  <li key={i} className="text-xs text-slate-300 flex items-start gap-2.5 bg-slate-900/80 p-3 rounded-xl border border-amber-500/20/90">
+                  <li key={i} className="text-xs text-slate-300 flex items-start gap-2.5 bg-[#0B0F24]/80 p-3 rounded-xl border border-amber-500/20/90">
                     <span className="text-rose-400 font-mono font-bold text-xs shrink-0 mt-0.5">!</span>
                     <span className="leading-snug">{flag}</span>
                   </li>
@@ -230,7 +230,7 @@ export const VettingTab: React.FC = () => {
               </div>
               <ul className="space-y-2">
                 {vetting.greenFlags.map((flag, i) => (
-                  <li key={i} className="text-xs text-slate-300 flex items-start gap-2.5 bg-slate-900/80 p-3 rounded-xl border border-amber-500/20/90">
+                  <li key={i} className="text-xs text-slate-300 flex items-start gap-2.5 bg-[#0B0F24]/80 p-3 rounded-xl border border-amber-500/20/90">
                     <span className="text-emerald-400 font-mono font-bold text-xs shrink-0 mt-0.5">✓</span>
                     <span className="leading-snug">{flag}</span>
                   </li>
@@ -250,7 +250,7 @@ export const VettingTab: React.FC = () => {
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-emerald-500/20">
+              <div className="p-4 rounded-xl bg-[#0B0F24]/80 border border-emerald-500/20">
                 <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wide block mb-2.5">
                   Strong Alignments
                 </span>
@@ -268,7 +268,7 @@ export const VettingTab: React.FC = () => {
                 </ul>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-sky-500/20">
+              <div className="p-4 rounded-xl bg-[#0B0F24]/80 border border-sky-500/20">
                 <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wide block mb-2.5">
                   Addressable Gaps
                 </span>
@@ -286,7 +286,7 @@ export const VettingTab: React.FC = () => {
                 </ul>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-rose-500/20">
+              <div className="p-4 rounded-xl bg-[#0B0F24]/80 border border-rose-500/20">
                 <span className="text-[11px] font-bold text-rose-400 uppercase tracking-wide block mb-2.5">
                   Potential Deficits
                 </span>
