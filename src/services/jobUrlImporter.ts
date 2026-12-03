@@ -151,7 +151,7 @@ export function parseReaderMarkdown(markdown: string): ParsedJobDetails | null {
   if (BLOCKED.test(markdown)) return null;
   const lines = markdown.split(/\r?\n/).map(line => line.trim()).filter(line => line && !BOILERPLATE.test(line) && !/^[-*_]{3,}$/.test(line));
   const clean = (line: string) => line.replace(/^#{1,6}\s*/, '').replace(/^\*\*|\*\*$/g, '').trim();
-  const titleLine = lines.find(line => /^#{1,2}\s+/.test(line)) || lines.find(line => /^(job title|title)\s*:/i.test(line));
+  const titleLine = lines.find(line => /^(job title|title)\s*:/i.test(line)) || lines.find(line => /^#{1,2}\s+/.test(line));
   const title = titleLine ? clean(titleLine).replace(/^(job title|title)\s*:\s*/i, '') : '';
   const companyLine = lines.find(line => /^(company|employer|hiring organization)\s*:/i.test(line));
   const company = companyLine?.replace(/^[^:]+:\s*/, '').trim() || '';
