@@ -26,6 +26,7 @@ describe('job URL extraction trust guards', () => {
     const result = extractJobPostingFromHtml(html);
     expect(result?.jobDescriptionRaw).toContain('Coordinate payroll reconciliation');
     expect(result?.jobDescriptionRaw).toContain('Excel reporting');
+    expect(result?.skillsRequired).toEqual(expect.arrayContaining(['payroll reconciliation', 'Excel reporting']));
     expect(result?.jobDescriptionRaw).not.toContain('global organization');
     expect(result?.jobDescriptionRaw).not.toContain('paid time off');
   });
