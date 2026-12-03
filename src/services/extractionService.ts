@@ -736,7 +736,7 @@ export function parseRawResumeToStructured(
         if (parsed.role && parsed.company) pendingHeader = parsed;
       } else if (pendingHeader && !pendingHeader.company && !isBullet && line.length <= 80 && !/[.!?]$/.test(line) && !dateRange.test(line) && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
         // A role and organization may occupy adjacent lines; the date cue still gates entry creation.
-        pendingHeader = { ...pendingHeader, company: line };
+        pendingHeader = { role: (pendingHeader as { role: string; company: string }).role, company: line };
       } else if (looksHeader && !isBullet && !/\s+(?:at|@)\s+|\s+[|\u2022]\s+|\s+[—–-]\s+/.test(line)) {
         pendingHeader = { role: line, company: '' };
       } else if (current && !current.company && !isBullet && line.length <= 80 && !/[.!?]$/.test(line) && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
