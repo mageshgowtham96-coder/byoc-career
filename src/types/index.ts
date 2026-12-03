@@ -84,6 +84,12 @@ export interface JobVetting {
   summaryVerdict: string;
 }
 
+export interface WorkAuthorizationEligibility {
+  countryRestricted: boolean;
+  countries: string[];
+  clause: string;
+}
+
 export interface JobPosting {
   id: string;
   title: string;
@@ -99,6 +105,7 @@ export interface JobPosting {
   skillsRequired: string[];
   fitScore: number | null; // 0 - 100, or null when profile/criteria data is insufficient
   fitStatusText?: string;
+  eligibility?: WorkAuthorizationEligibility;
   matchedKeywords: string[];
   missingKeywords: string[];
   department?: string;
