@@ -140,6 +140,24 @@ function matchTokens(value: string): string[] {
 function normalizeMatchText(value: string): string {
   return value.toLocaleLowerCase().replace(/[()\[\]{}]/g, ' ').replace(/[\/|]/g, ' ').replace(/[^\p{L}\p{N}+#.-]+/gu, ' ').replace(/\s+/g, ' ').trim();
 }
+export function extractWorkAuthorizationEligibility(description: string): { countryRestricted: boolean; countries: string[]; clause: string } | undefined {
+  const text = description || '';
+  const patterns: Array<{ country: string; pattern: RegExp }> = [
+    { country: 'United States', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+(?:the\\s+)?(?:United States|U\\.?S\\.?A?)(?:\\b|$)/i },
+    { country: 'Canada', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+Canada\\b/i },
+    { country: 'United Kingdom', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+(?:the\\s+)?United Kingdom\\b/i },
+    { country: 'Singapore', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+Singapore\\b/i },
+    { country: 'Germany', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+Germany\\b/i },
+    { country: 'Australia', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+Australia\\b/i }
+  ];
+  const matches = patterns.flatMap(item => {
+    const match = item.pattern.exec(text);
+    return match ? [{ country: item.country, clause: match[0] }] : [];
+  });
+  if (!matches.length) return undefined;
+  return { countryRestricted: true, countries: [...new Set(matches.map(item => item.country))], clause: matches.map(item => item.clause).join('; ') };
+}
+
 export function calculateHonestMatch(
   job: JobPosting,
   masterResume: MasterResume | null
@@ -148,12 +166,14 @@ export function calculateHonestMatch(
   statusText: string;
   matchedKeywords: string[];
   missingKeywords: string[];
+  eligibility?: { countryRestricted: boolean; countries: string[]; clause: string };
 } {
+  const eligibility = extractWorkAuthorizationEligibility(job.jobDescriptionRaw || '');
   const qualifications = [...new Set((job.skillsRequired || [])
     .map(skill => skill.trim())
     .filter(skill => skill.length > 1 && matchTokens(normalizeMatchText(skill)).length > 0))];
   if (!masterResume) {
-    return { score: null, statusText: 'Insufficient profile data', matchedKeywords: [], missingKeywords: qualifications };
+    return { score: null, statusText: 'Insufficient profile data', matchedKeywords: [], missingKeywords: qualifications, eligibility };
   }
   const experienceEvidence = (masterResume.experiences || []).flatMap(exp => [exp.role, exp.company, ...(exp.bullets || [])]).join(' ');
   const profileParts = [
@@ -177,7 +197,7 @@ export function calculateHonestMatch(
   const qualificationOverlap = qualifications.length ? matchedQualifications.length / qualifications.length : null;
   const scoreRatio = qualificationOverlap === null ? roleAlignment : qualificationOverlap * 0.75 + roleAlignment * 0.25;
   const score = Math.max(0, Math.min(100, Math.round(scoreRatio * 100)));
-  return { score, statusText: score + '% Full-profile Match', matchedKeywords: matchedQualifications.slice(0, 40), missingKeywords: missingQualifications.slice(0, 40) };
+  return { score, statusText: score + '% Full-profile Match', matchedKeywords: matchedQualifications.slice(0, 40), missingKeywords: missingQualifications.slice(0, 40), eligibility };
 }
 export function buildLocationScopeNotice(location?: string): string {
   const cleanLocation = (location || '').trim();
