@@ -10,6 +10,7 @@ import { WORKSPACE_STORE_KEY } from '../../utils/vaultMigration';
 import { emailVault } from '../../services/emailSyncService';
 import { safeRemoveItem } from '../../utils/storagePersistence';
 import { getAvailableGeminiModels, formatGeminiError } from '../../services/geminiService';
+import { dispatchExportFile } from '../../services/exporterService';
 import {
   Settings,
   Zap,
@@ -114,7 +115,7 @@ export const SettingsTab: React.FC = () => {
       await syncVaultFromStoreNow();
       setTestResult({
         success: true,
-        msg: `Connection verified (${models.length} model${models.length === 1 ? '' : 's'} reachable). Key saved securely on this device.`
+        msg: `Verified & Saved — connection verified (${models.length} model${models.length === 1 ? '' : 's'} reachable) and key saved securely on this device.`
       });
     } catch (err: unknown) {
       setTestResult({
@@ -154,15 +155,11 @@ export const SettingsTab: React.FC = () => {
     };
 
     const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `BYOC_Backup_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    addToast({
-      type: 'success',
-      message: 'Readable backup exported. Your API key and screen-lock details are excluded.'
+    const fileName = `BYOC_Backup_${new Date().toISOString().split('T')[0]}.json`;
+    void dispatchExportFile(blob, fileName, 'application/json').then((saved) => {
+      addToast(saved
+        ? { type: 'success', message: 'Readable backup exported. Your API key and screen-lock details are excluded.' }
+        : { type: 'warning', message: 'The readable backup could not be saved or shared.' });
     });
   };
 
@@ -179,17 +176,11 @@ export const SettingsTab: React.FC = () => {
     }
 
     const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `BYOC_Protected_Backup_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    addToast({
-      type: 'success',
-      title: 'Backup exported',
-      message: 'Backup file saved (.json). Use your password or recovery code to restore it.'
-    });
+    const fileName = `BYOC_Protected_Backup_${new Date().toISOString().split('T')[0]}.json`;
+    const saved = await dispatchExportFile(blob, fileName, 'application/json');
+    addToast(saved
+      ? { type: 'success', title: 'Backup exported', message: 'Backup file saved (.json). Use your password or recovery code to restore it.' }
+      : { type: 'warning', title: 'Backup unavailable', message: 'The protected backup could not be saved or shared.' });
   };
 
   const handleConfirmWipe = async () => {
@@ -530,7 +521,7 @@ export const SettingsTab: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="wipe-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          data-byoc-modal="true" className="fixed inset-0 z-[110] flex items-start sm:items-center bg-black/80 backdrop-blur-sm p-4"
         >
           <div className="w-full max-w-md bg-[#0B0F24]/80 border border-rose-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
@@ -548,7 +539,7 @@ export const SettingsTab: React.FC = () => {
               <button
                 type="button"
                 aria-label="Close confirmation dialog"
-                onClick={() => setShowWipeModal(false)}
+                data-byoc-modal-close="true" onClick={() => setShowWipeModal(false)}
                 className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-4 h-4" />

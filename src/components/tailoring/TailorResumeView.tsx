@@ -5,7 +5,7 @@ import type { JobPosting, TailoredArtifact } from '../../types';
 import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { tailorResumeWithGemini } from '../../services/geminiService';
-import { calculateHonestMatch, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
+import { calculateHonestMatch, fetchAndExtractJobFromUrl, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
 import { dispatchExportFile, generateDocxResume, generatePdfResume, previewPdfOnDevice } from '../../services/exporterService';
 import { validateTailoredResumeStructure } from '../../utils/tailoredResumeGuard';
 
@@ -17,7 +17,7 @@ interface TailorResumeViewProps {
 export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose }) => {
   const { t } = useIndianLanguage();
   const {
-    masterResume, geminiApiKey, tailoredArtifacts, saveTailoredArtifact,
+    masterResume, geminiApiKey, tailoredArtifacts, saveTailoredArtifact, jobs, setJobs, setTailoringJob,
     applyForJob, updateApplicationStatus, applications, addToast, recordExportedMaterial, setActiveTab
   } = useWizardStore();
   const [artifact, setArtifact] = useState<TailoredArtifact | null>(() => tailoredArtifacts[job.id] || null);
@@ -26,6 +26,9 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [tailorError, setTailorError] = useState<string | null>(null);
+  const [jobDescriptionDraft, setJobDescriptionDraft] = useState(job.jobDescriptionRaw || '');
+  const isMountedRef = useRef(true);
   const [nativePreviewOpened, setNativePreviewOpened] = useState(false);
   const [hasClickedApply, setHasClickedApply] = useState(false);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
@@ -34,16 +37,18 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const setPdfUrlIfMounted = (next: React.SetStateAction<string | null>) => {
+    if (isMountedRef.current) setPdfUrl(next);
+  };
+
   useEffect(() => {
-    const handleBack = () => onCloseRef.current();
-    if (!window.history.state?.byocTailorResume) window.history.pushState({ ...(window.history.state || {}), byocTailorResume: true }, '');
-    window.addEventListener('popstate', handleBack);
+    isMountedRef.current = true;
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', handleKey);
     return () => {
-      window.removeEventListener('popstate', handleBack);
+      isMountedRef.current = false;
       window.removeEventListener('keydown', handleKey);
     };
   }, []);
@@ -71,30 +76,51 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const match = masterResume ? calculateHonestMatch(job, masterResume) : null;
   const safeApplyUrl = sanitizeExternalHttpUrl(job.url);
 
+  useEffect(() => {
+    setJobDescriptionDraft(job.jobDescriptionRaw || '');
+  }, [job.id, job.jobDescriptionRaw]);
+
+  useEffect(() => {
+    if ((job.jobDescriptionRaw || '').trim().length >= 180 || !safeApplyUrl) return;
+    let cancelled = false;
+    void fetchAndExtractJobFromUrl(safeApplyUrl).then((hydrated) => {
+      if (cancelled || !isMountedRef.current || (hydrated.jobDescriptionRaw || '').trim().length <= (job.jobDescriptionRaw || '').trim().length) return;
+      setJobDescriptionDraft(hydrated.jobDescriptionRaw);
+      setTailoringJob(hydrated);
+      setJobs(jobs.map((item) => item.id === job.id ? hydrated : item));
+      setTailorError(null);
+    }).catch(() => {
+      if (!cancelled && isMountedRef.current) setTailorError('The full job description could not be retrieved automatically. Paste the complete description below.');
+    });
+    return () => { cancelled = true; };
+  }, [job.id, job.jobDescriptionRaw, safeApplyUrl]);
+
   const handleGenerate = async () => {
     if (!masterResume) {
-      addToast({ type: 'warning', message: t('Add your master resume before tailoring.') });
+      setTailorError(t('Add your master resume before tailoring.'));
       return;
     }
     if (!geminiApiKey.trim()) {
-      addToast({ type: 'warning', message: t('Add your Gemini API key in Settings to generate a tailored resume.') });
+      setTailorError(t('Add your Gemini API key in Settings to generate a tailored resume.'));
       return;
     }
-    if ((job.jobDescriptionRaw || '').trim().length < 180) {
-      addToast({ type: 'warning', message: t('A complete job description is required before tailoring.') });
+    if (jobDescriptionDraft.trim().length < 180) {
+      setTailorError(t('A complete job description of at least 180 characters is required before tailoring.'));
       return;
     }
+    setTailorError(null);
     setIsGenerating(true);
-    setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
+    setPdfUrlIfMounted((current) => { if (current) URL.revokeObjectURL(current); return null; });
     setNativePreviewOpened(false);
     try {
-      const generated = await tailorResumeWithGemini(job, masterResume, geminiApiKey);
+      const generated = await tailorResumeWithGemini({ ...job, jobDescriptionRaw: jobDescriptionDraft }, masterResume, geminiApiKey);
       const checks = generated.variants.map((item) => ({
         variant: item.name,
         result: validateTailoredResumeStructure(masterResume, item.optimizedBullets, [item.tailoredSummary, item.coverLetter], item.highlightedSkills)
       }));
       const failed = checks.find((item) => !item.result.valid);
       if (failed) {
+        setTailorError(failed.result.issues.slice(0, 3).join(' '));
         addToast({
           type: 'warning',
           title: t('Review required'),
@@ -108,6 +134,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       saveTailoredArtifact(job.id, generated);
       addToast({ type: 'success', title: t('Tailored resume ready'), message: t('Review every change before exporting or applying.') });
     } catch (error) {
+      setTailorError(error instanceof Error ? error.message : t('Resume tailoring failed. Please try again.'));
       addToast({ type: 'warning', message: error instanceof Error ? error.message : t('Resume tailoring failed. Please try again.') });
     } finally {
       setIsGenerating(false);
@@ -116,7 +143,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
 
   const chooseVariant = (id: string) => {
     setSelectedVariantId(id);
-    setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
+    setPdfUrlIfMounted((current) => { if (current) URL.revokeObjectURL(current); return null; });
     setNativePreviewOpened(false);
     if (artifact) {
       const next = { ...artifact, selectedVariantId: id };
@@ -133,11 +160,11 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       const fileName = `BYOC-${job.company.replace(/[^a-z0-9]+/gi, '-')}-Resume.pdf`;
       const preview = await previewPdfOnDevice(blob, fileName);
       if (preview.mode === 'native') {
-        setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
+        setPdfUrlIfMounted((current) => { if (current) URL.revokeObjectURL(current); return null; });
         setNativePreviewOpened(true);
       } else {
         setNativePreviewOpened(false);
-        setPdfUrl((current) => { if (current) URL.revokeObjectURL(current); return preview.blobUrl; });
+        setPdfUrlIfMounted((current) => { if (current) URL.revokeObjectURL(current); return preview.blobUrl; });
       }
     } catch (error) {
       addToast({ type: 'warning', message: error instanceof Error ? error.message : t('PDF preview could not be created.') });
@@ -192,14 +219,11 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
     setActiveTab('tracking');
   };
 
-  const close = () => {
-    if (window.history.state?.byocTailorResume) window.history.back();
-    else onClose();
-  };
+  const close = () => onClose();
 
   return (
     <div data-byoc-tailor-resume="true" className="fixed inset-0 z-[100] overflow-y-auto bg-[#060812] text-slate-100">
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-amber-500/20 bg-[#060812]/95 px-4 py-3 backdrop-blur-xl">
+      <header style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))' }} className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-amber-500/20 bg-[#060812]/95 px-4 pb-3 backdrop-blur-xl">
         <button type="button" onClick={close} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-amber-200 hover:bg-white/5">
           <ArrowLeft className="h-4 w-4" /> {t('Back')}
         </button>
@@ -222,6 +246,12 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
             </button>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-400">{t('Your master resume remains unchanged. Review all tailored wording before exporting.')}</p>
+          {tailorError && <div role="alert" className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
+            <p>{tailorError}</p>
+            {!geminiApiKey.trim() && <button type="button" onClick={() => { onClose(); setActiveTab('settings'); }} className="mt-2 min-h-10 rounded-lg border border-amber-500/40 px-3 text-xs font-bold text-amber-200">{t('Open Settings')}</button>}
+            {jobDescriptionDraft.trim().length < 80 && <div className="mt-3 space-y-1"><label className="block text-xs font-semibold text-slate-200">{t('Paste Full Job Description')}</label><textarea value={jobDescriptionDraft} onChange={(event) => { setJobDescriptionDraft(event.target.value); if (event.target.value.trim().length >= 180) setTailorError(null); }} rows={6} className="w-full rounded-lg border border-amber-500/30 bg-slate-950 p-3 text-xs text-white" placeholder={t('Paste the complete job description here')} /></div>}
+          </div>}
+          {masterResume && masterResume.experiences.length === 0 && <p role="status" className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">{t('No work experience entries are saved in your Master Resume. Add experience before generating tailored experience bullets.')}</p>}
         </section>
 
         {artifact && variant && exportArtifact && (
@@ -246,7 +276,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
                 <div className="flex flex-wrap gap-1.5">{variant.highlightedSkills.map((skill) => <span key={skill} className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-xs text-amber-100">{skill}</span>)}</div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-white">{t('Experience bullet review')}</h3>
+                <div className="flex items-center gap-2"><h3 className="text-sm font-bold text-white">{t('Experience bullet review')}</h3><span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-200">{variant.optimizedBullets.length} {t('tailored bullets')}</span></div>
                 <button type="button" onClick={() => setShowTailoredBullets((value) => !value)} className="min-h-10 rounded-lg border border-amber-500/30 px-3 text-xs font-semibold text-amber-200">{showTailoredBullets ? t('Show Original') : t('Show Tailored')}</button>
               </div>
               {masterResume?.experiences.map((experience) => (
@@ -284,6 +314,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
                     <button type="button" onClick={() => void handleExport('pdf')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50"><Share2 className="h-4 w-4" />{t('Confirm & Save / Share PDF')}</button>
                     <button type="button" onClick={() => void handleExport('docx')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50"><Download className="h-4 w-4" />{t('Download DOCX')}</button>
                     <button type="button" onClick={() => setShowCoverLetter((value) => !value)} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100">{t('Generate Cover Letter')}</button>
+                    {variant.coverLetter && <button type="button" onClick={() => void navigator.clipboard.writeText(variant.coverLetter)} className="min-h-11 rounded-xl border border-amber-500/30 px-4 text-sm font-semibold text-amber-100">{t('Copy Cover Letter')}</button>}
                   </div>
                   {showCoverLetter && <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter || t('No cover letter was generated.')}</div>}
                 </>
@@ -292,6 +323,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
 
             {(pdfUrl || nativePreviewOpened) && (
               <section className="flex flex-col gap-2 rounded-2xl border border-amber-500/20 bg-[#0B0F24] p-4 sm:flex-row">
+                {!safeApplyUrl && <p role="status" className="text-xs text-slate-400">{t('No external URL saved for this posting')}</p>}
                 {safeApplyUrl && <a href={safeApplyUrl} onClick={() => setHasClickedApply(true)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812]">{t('Apply on Company Site')} <ExternalLink className="h-4 w-4" /></a>}
                 <div className="flex flex-1 flex-col gap-2">
                   {hasClickedApply && <p role="status" className="text-xs leading-relaxed text-amber-200">{t('Finished applying on the company site? Tap Mark as Applied to track it.')}</p>}
