@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
 import { vetJobWithGemini, formatGeminiError } from '../../services/geminiService';
-import { TailorResumeView } from '../tailoring/TailorResumeView';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
   ShieldCheck,
@@ -24,12 +23,12 @@ export const VettingTab: React.FC = () => {
     updateJobVetting,
     geminiApiKey,
     setActiveTab,
+    setTailoringJob,
     addToast
   } = useWizardStore();
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
   const [isVettingLoading, setIsVettingLoading] = useState(false);
-  const [showTailorResume, setShowTailorResume] = useState(false);
   const [vettingError, setVettingError] = useState<string | null>(null);
 
   const runVetting = async () => {
@@ -138,7 +137,7 @@ export const VettingTab: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setShowTailorResume(true)}
+            onClick={() => setTailoringJob(selectedJob)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -345,7 +344,6 @@ export const VettingTab: React.FC = () => {
           </button>
         </div>
       ) : null}
-      {showTailorResume && selectedJob && <TailorResumeView job={selectedJob} onClose={() => { setShowTailorResume(false); setActiveTab('sourcing'); }} />}
     </div>
   );
 };
