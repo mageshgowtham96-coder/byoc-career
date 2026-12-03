@@ -482,6 +482,7 @@ export const useWizardStore = create<WizardState>()(
           masterResume: null,
           stagedParsedResume: null,
           careerFormDraft: null,
+          tailoringJob: null,
           tailoredArtifacts: {}
         });
         void syncVaultFromStoreNow();
@@ -1118,6 +1119,7 @@ export function restoreVaultDataToStore(
     emailInteractions: Array.isArray(data.emailInteractions) ? data.emailInteractions : [],
     jobs: Array.isArray(data.jobs) ? data.jobs : [],
     selectedJobId: data.selectedJobId || null,
+    tailoringJob: null,
     tailoredArtifacts: data.tailoredArtifacts || {},
     applications: Array.isArray(data.applications) ? data.applications : [],
     unsavedQueue: Array.isArray(data.unsavedQueue) ? data.unsavedQueue : [],

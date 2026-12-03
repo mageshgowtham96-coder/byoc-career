@@ -247,6 +247,7 @@ export const PrepZone: React.FC = () => {
         ? existing.selectedVariantId
         : generated.selectedVariantId;
       const selected = generated.variants.find((variant) => variant.id === preservedVariantId) || generated.variants[0];
+      if (!selected) throw new Error('Gemini returned no tailoring variants.');
       const artifact = {
         ...generated,
         selectedVariantId: selected.id,
