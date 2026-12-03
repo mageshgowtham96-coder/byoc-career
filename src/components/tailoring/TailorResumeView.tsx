@@ -82,6 +82,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const handleGenerateCoverLetter = async () => {
     if (!masterResume || !geminiApiKey.trim() || !artifact || !variant) return;
     setIsGeneratingCoverLetter(true);
+    setShowCoverLetter(true);
     setTailorError(null);
     try {
       const coverLetter = await generateCoverLetterWithGemini({ ...job, jobDescriptionRaw: jobDescriptionDraft }, masterResume, geminiApiKey);
@@ -363,9 +364,11 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => void handleExport('pdf')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50"><Share2 className="h-4 w-4" />{t('Confirm & Save / Share PDF')}</button>
                     <button type="button" onClick={() => void handleExport('docx')} disabled={isExporting} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50"><Download className="h-4 w-4" />{t('Download DOCX')}</button>
-                    <button type="button" onClick={() => setShowCoverLetter((value) => !value)} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100">{t('Generate Cover Letter')}</button>
+                    <button type="button" onClick={() => void handleGenerateCoverLetter()} disabled={isGeneratingCoverLetter || !geminiApiKey.trim()} className="min-h-11 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-100 disabled:opacity-50">{isGeneratingCoverLetter ? t('Generating Cover Letter…') : t('Generate Cover Letter')}</button>
                   </div>
-                  {showCoverLetter && <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter || t('No cover letter was generated.')}</div>}
+                  {showCoverLetter && (variant.coverLetter
+                    ? <div className="whitespace-pre-wrap rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-200">{variant.coverLetter}</div>
+                    : <p role="status" className="rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm text-slate-300">{isGeneratingCoverLetter ? t('Generating your cover letter…') : t('Your cover letter will appear here after generation.')}</p>)}
                 </>
               )}
             </section>
