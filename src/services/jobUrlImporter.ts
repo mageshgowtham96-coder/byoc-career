@@ -77,7 +77,7 @@ function extractQualificationPhrases(description: string): string[] {
   };
   const genericWords = new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork','player','problem','solving','equal','opportunity','employer']);
   let inRequirements = false;
-  for (const raw of description.split(/\r?\n/)) {
+  for (const raw of stripNonEvaluativeSections(description).split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
     const heading = line.replace(/^#{1,6}\s*/,'').replace(/^\*\*(.*?)\*\*:?$/,'$1').replace(/:$/,'').trim();
