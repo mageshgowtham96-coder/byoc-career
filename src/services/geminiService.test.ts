@@ -11,6 +11,7 @@ import {
   clearGeminiResponseCache,
   expandOccupationSearchTermsWithGemini,
   formatGeminiError,
+  generateCoverLetterWithGemini,
   mergeGeminiResumeProfile,
   validateInterviewPrepQuestions,
   validateJobVetting,
@@ -160,7 +161,18 @@ describe('Gemini service', () => {
       expect(formatGeminiError(new GeminiApiError('Rate limited', 429, 'RATE_LIMITED', 'Retry later')))
         .toBe('Rate limited Retry later');
       expect(formatGeminiError(new Error('Network unavailable'))).toBe('Network unavailable');
+      expect(formatGeminiError(new Error('{\"error\":{\"message\":\"Quota exceeded\"}}'))).toBe('Quota exceeded');
       expect(formatGeminiError(null, 'Fallback message')).toBe('Fallback message');
+    });
+  });
+
+  describe('on-demand cover letters', () => {
+    it('generates a cover letter only through the dedicated explicit action', async () => {
+      generateContent.mockResolvedValueOnce({ text: '{"coverLetter":"Dear hiring team, I am interested in this role."}' });
+      await expect(generateCoverLetterWithGemini(createJob(), createMasterResume(), 'test-api-key'))
+        .resolves.toBe('Dear hiring team, I am interested in this role.');
+      expect(generateContent).toHaveBeenCalledTimes(1);
+      expect(generateContent.mock.calls[0][0].contents).toContain('Software Engineer');
     });
   });
 
@@ -192,7 +204,7 @@ describe('Gemini service', () => {
       });
     });
 
-    it.each([503, 429, 404])('retries on HTTP %i and succeeds on the next Free-Tier model', async (status) => {
+    it.each([503, 429, 404, 504])('retries on HTTP %i and succeeds on the next Free-Tier model', async (status) => {
       generateContent
         .mockRejectedValueOnce(Object.assign(new Error('model unavailable'), { status }))
         .mockResolvedValueOnce({ text: '{"answer":"fallback"}' });
