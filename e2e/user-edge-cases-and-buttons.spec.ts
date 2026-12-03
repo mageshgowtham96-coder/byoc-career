@@ -69,6 +69,14 @@ async function saveResumeFromManualPaste(page: Page, resumeText = sampleResume) 
 
 async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Case Company', location = '') {
   await page.getByRole('button', { name: 'Find Jobs', exact: true }).click();
+  // Always remove stale search state before creating a fixture; the UI also
+  // clears these filters on save/import, but the test should isolate setup.
+  const activeTitleFilter = page.getByPlaceholder('Enter job title');
+  const activeCityFilter = page.getByPlaceholder('Enter preferred city');
+  await activeTitleFilter.fill('');
+  await activeCityFilter.fill('');
+  await expect(activeTitleFilter).toHaveValue('');
+  await expect(activeCityFilter).toHaveValue('');
   await page.getByRole('button', { name: 'Or paste job description text', exact: true }).click();
   const dialogForm = page.locator('form').filter({ has: page.getByPlaceholder('Or paste job description text') });
   await dialogForm.getByPlaceholder('Enter job title').fill(role);
