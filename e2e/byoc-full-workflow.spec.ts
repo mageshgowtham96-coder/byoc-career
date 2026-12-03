@@ -31,6 +31,10 @@ test('first-run account creation, language selection, resume navigation, and log
  await expect(page.getByRole('button',{name:'My Resume',exact:true})).toBeVisible({timeout:30_000});
  await expect(page.getByRole('button',{name:'Find Jobs',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Tracker',exact:true})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.getByRole('button',{name:'Open quick settings',exact:true})).toBeHidden();
+ await page.setViewportSize({width:1280,height:800});
+ await expect(page.getByRole('button',{name:'Open quick settings',exact:true})).toBeVisible();
  const persistedSession = await page.evaluate(() => localStorage.getItem('byoc_active_mvk_session'));
  expect(persistedSession).toBeTruthy();
  expect(persistedSession).not.toContain('E2E-test-password-123');
