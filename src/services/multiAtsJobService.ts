@@ -147,7 +147,7 @@ export function extractQualificationPills(description:string):string[]{
       else if(/(?:responsibilit|duties|about|company|benefit|perk|culture|application|how to apply|equal opportunity|privacy|social|job alert|compensation)/i.test(heading))inRequirements=false;
       continue;
     }
-    const labeled=line.match(/\b(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)(?:\s*:\s*|\s+(include|are)\s+)([^.!?]+)$/i);
+    const labeled=line.match(/\b(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)(?:\s*:\s*|\s+(include|are)\s+)([^.!?]+)(?:[.!?]|$)/i);
     if(labeled){const parts=labeled[1]?labeled[2].split(/[,;|]|\s+(?:and|or)\s+/i):labeled[2].split(/[,;|]/);candidates.push(...parts.map(item=>item.trim()));inRequirements=true;continue;}
     if(!inRequirements)continue;
     const bullet=line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
