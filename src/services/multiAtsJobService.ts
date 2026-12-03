@@ -113,20 +113,15 @@ async function request(url:string,method:'GET'|'POST'='GET',data?:unknown):Promi
   })(),8000);
 }
 function text(value:unknown):string{return typeof value==='string'?value:'';}
-const GENERIC_QUALIFICATION_PILLS = new Set([
-  'experience','years of experience','years','skills','qualifications','requirements',
-  'responsibilities','job description','job summary','about us','about the role',
-  'equal opportunity employer','team player','communication skills','problem solving',
-  'strong communication','excellent communication','good communication'
-]);
 export function cleanQualificationPillList(values:string[]):string[]{
-  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including']);
-  const genericSoftSkill=/^(?:strong\s+communication\s+skills|communication\s+skills|interpersonal\s+skills|team\s+player)$/i;
+  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork','player','problem','solving','equal','opportunity','employer','about','us','perks','benefits']);
   return [...new Map(values
     .map(value=>value.trim().replace(/\s+/g,' '))
     .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6)
-    .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase())&&!genericWords.has(value.toLowerCase()))
-    .filter(value=>!genericSoftSkill.test(value))
+    .filter(value=>{
+      const words=value.toLowerCase().match(/[\p{L}\p{N}+#.-]+/gu)||[];
+      return words.some(word=>!genericWords.has(word));
+    })
     .map(value=>[value.toLowerCase(),value])
   ).values()].slice(0,16);
 }
@@ -148,17 +143,11 @@ export function extractQualificationPills(description:string):string[]{
     const bullet=line.match(/^(?:[-*•▪◦]|\d+[.)])\s+(.+)$/);
     if(bullet){candidates.push(bullet[1].trim());continue;}
     const labeled=line.match(/^(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)\s*:\s*(.+)$/i);
-    if(labeled)candidates.push(...labeled[1].split(/[,;|]/).map(item=>item.trim()));
+    if(labeled){candidates.push(...labeled[1].split(/[,;|]/).map(item=>item.trim()));continue;}
+    if(/[,;|]/.test(line)){candidates.push(...line.split(/[,;|]/).map(item=>item.trim()));continue;}
+    if(line.length<=56&&line.split(/\s+/).length<=6&&!/[.!?]/.test(line))candidates.push(line);
   }
-  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork','player']);
-  return [...new Map(candidates
-    .map(value=>value.replace(/^[\s•*\-–—]+/,'').replace(/[.!]+$/,'').replace(/\s+/g,' ').trim())
-    .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6)
-    .filter(value=>!/[.!?]/.test(value)&&!/:$/.test(value))
-    .filter(value=>!value.split(/\s+/).every(word=>genericWords.has(word.toLowerCase())))
-    .filter(value=>!value.split(/\s+/).some(word=>/^(?:manage|support|coordinate|ensure|provide|deliver|maintain|work|collaborate|develop|lead|build|create|implement|perform|monitor|review|assist|prepare|analyse|analyze|must|should|will|we|you)$/i.test(word)))
-    .map(value=>[value.toLowerCase(),value])
-  ).values()].slice(0,16);
+  return cleanQualificationPillList(candidates);
 }
 function mapJob(raw:any,board:Board):JobPosting|null{
   const title=text(raw?.title||raw?.text||raw?.name||raw?.jobTitle);
