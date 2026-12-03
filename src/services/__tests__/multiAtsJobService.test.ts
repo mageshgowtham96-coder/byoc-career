@@ -64,6 +64,7 @@ describe('multi ATS employer search',()=>{
     expect(pills).not.toContain('Communication skills');
     expect(pills).not.toContain('Interpersonal skills');
     expect(pills).not.toContain('Team player');
+    expect(pills).not.toContain('Team player');
   });
 
   it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
