@@ -235,7 +235,7 @@ function toPdfSafeText(text: string): string {
 export async function generatePdfResume(artifact: TailoredArtifact, resume: MasterResume): Promise<Blob> {
   const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const resolved = resolveTailoredResumeForExportAndPreview(artifact, resume);
-  const isMasterResume = artifact.selectedVariantId === 'master-baseline' || artifact.variants.length === 0;
+  const isMasterResume = artifact.selectedVariantId === 'master-baseline';
   const pdfDoc = await PDFDocument.create();
   let page = pdfDoc.addPage([612, 792]); // Standard US Letter (points)
   const { width, height } = page.getSize();

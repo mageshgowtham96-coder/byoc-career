@@ -138,8 +138,8 @@ export function extractQualificationPills(description:string):string[]{
   const section=source.split(/(?:benefits\s*&\s*perks|benefits|perks|what we offer|about us|equal opportunity|compensation)/i)[0].slice(0,2400);
   const candidates=section
     .replace(/<[^>]*>/g,' ')
-    .split(/\n|•|[;|]+|,(?=\s*[A-Z0-9])/)
-    .map(value=>value.replace(/^[\s*•\-–—]+/,'').replace(/^(?:required|preferred|must have|nice to have)\s*:\s*/i,'').trim().replace(/[.!]+$/,''))
+    .split(/\n|\u2022|[;|]+|,(?=\s*[A-Z0-9])/)
+    .map(value=>value.replace(/^[\s*\u2022\-–—]+/,'').replace(/^(?:required|preferred|must have|nice to have)\s*:\s*/i,'').trim().replace(/[.!]+$/,''))
     .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6&&!/:$/.test(value))
     .filter(value=>!GENERIC_QUALIFICATION_PILLS.has(value.toLowerCase()))
     .filter(value=>!/^(?:required skills|desirable skills|technical skills|preferred skills|benefits|benefits & perks|perks|what we offer|about us|equal opportunity|compensation)$/i.test(value))
@@ -201,7 +201,7 @@ export function htmlToPlainText(value:string):string {
     if(next===decoded)break;
     decoded=next;
   }
-  return decoded.replace(/<li\b[^>]*>/gi,'\n• ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
+  return decoded.replace(/<li\b[^>]*>/gi,'\n\u2022 ').replace(/<\/p>|<\/div>|<\/section>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
 }
 
 /** Hydrate incomplete Workday and Oracle postings using their public posting endpoints. */

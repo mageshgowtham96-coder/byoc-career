@@ -419,8 +419,8 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
     // Do not discard the skill lines on either side of these labels.
     const isCategoryHeading =
       line.split(/\s+/).length <= 5 &&
-      !/[,;|•.!?:]/.test(line) &&
-      /[,;|•]/.test(next);
+      !/[,;|\u2022.!?:]/.test(line) &&
+      /[,;|\u2022]/.test(next);
     return !isCategoryHeading;
   });
 
@@ -442,21 +442,21 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
       if (character === ')') depth = Math.max(0, depth - 1);
     }
 
-    const previousItem = previous.split(/[,;|•]/).pop()?.trim() || '';
-    const nextItem = line.split(/[,;|•]/)[0]?.trim() || '';
-    const previousIsOpenItem = /[,;|•]/.test(previous) &&
+    const previousItem = previous.split(/[,;|\u2022]/).pop()?.trim() || '';
+    const nextItem = line.split(/[,;|\u2022]/)[0]?.trim() || '';
+    const previousIsOpenItem = /[,;|\u2022]/.test(previous) &&
       previousItem.length > 0 &&
-      !/[,;|•.!?:]\s*$/.test(previous);
+      !/[,;|\u2022.!?:]\s*$/.test(previous);
     const previousIsTitleCasedFragment = /^\p{Lu}[\p{L}'’-]*$/u.test(previousItem);
     const nextLooksLikeContinuation =
       /^[a-z]/.test(nextItem) ||
       (previousIsTitleCasedFragment &&
-        /[,;|•]/.test(line) &&
+        /[,;|\u2022]/.test(line) &&
         /^\p{Lu}[\p{L}'’-]*$/u.test(nextItem));
     const isSoftWrappedDelimitedItem =
       previousIsOpenItem &&
       nextLooksLikeContinuation &&
-      !/[,;|•]$/.test(previousItem);
+      !/[,;|\u2022]$/.test(previousItem);
 
     if (depth > 0 || isSoftWrappedDelimitedItem) {
       wrappedLines[wrappedLines.length - 1] = previous + ' ' + line;
@@ -484,7 +484,7 @@ function normalizeExplicitSkillLines(skillLines: string[]): string[] {
     for (const character of line) {
       if (character === '(') parenthesisDepth += 1;
       if (character === ')') parenthesisDepth = Math.max(0, parenthesisDepth - 1);
-      if (parenthesisDepth === 0 && /[,;|•]/.test(character)) {
+      if (parenthesisDepth === 0 && /[,;|\u2022]/.test(character)) {
         pushToken();
       } else {
         token += character;
@@ -633,12 +633,12 @@ export function parseRawResumeToStructured(
     }
   }
 
-  const labelledEvidence = lines.filter(line => /^[•*\-]?\s*[^:：]{2,40}[:：]\s*\S/.test(line) &&
-    !/^(?:[•*\-]\s*)?(email|phone|mobile|address|location|linkedin|github|website)\s*[:：]/i.test(line));
+  const labelledEvidence = lines.filter(line => /^[\u2022*\-]?\s*[^:：]{2,40}[:：]\s*\S/.test(line) &&
+    !/^(?:[\u2022*\-]\s*)?(email|phone|mobile|address|location|linkedin|github|website)\s*[:：]/i.test(line));
   const labelledSkillNames: string[] = [];
   const labelledDescriptions: string[] = [];
   for (const line of labelledEvidence) {
-    const match = line.match(/^[•*\-]?\s*([^:：]{2,40})[:：]\s*(.*)$/);
+    const match = line.match(/^[\u2022*\-]?\s*([^:：]{2,40})[:：]\s*(.*)$/);
     if (!match) continue;
     const label = match[1].trim();
     const description = match[2].trim();
@@ -682,21 +682,21 @@ export function parseRawResumeToStructured(
       bullets = [];
     };
     const parseHeader = (header: string): { role: string; company: string } => {
-      const cleaned = header.replace(/^[•*\-]+\s*/, '').trim()
+      const cleaned = header.replace(/^[\u2022*\-]+\s*/, '').trim()
         .replace(/\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2})\s*(?:[-–—]|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(?:19|20)\d{2}|(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}|(?:19|20)\d{2}|present|current).*$/i, '')
         .trim();
       const at = cleaned.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
       if (at) return { role: at[1].trim(), company: at[2].trim() };
-      const parts = cleaned.split(/\s*[|•,]\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean);
+      const parts = cleaned.split(/\s*[|\u2022,]\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean);
       if (parts.length >= 2) return { role: parts[0], company: parts.slice(1).join(' | ') };
       return { role: cleaned, company: '' };
     };
     for (let index = 0; index < expSlice.length; index += 1) {
       const line = expSlice[index].trim();
       if (otherSection.test(line.replace(/[:：]$/, '').trim())) break;
-      const isBullet = /^[•*\-]|^\d+[.)]/.test(line);
+      const isBullet = /^[\u2022*\-]|^\d+[.)]/.test(line);
       const range = line.match(dateRange);
-      const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|,\s*[^,]+$|\s*[|•]\s*|\s+[—–-]\s)/i.test(line));
+      const looksHeader = !isBullet && line.length <= 110 && (/(?:\b(at|company|manager|engineer|developer|analyst|specialist|associate|consultant|director|lead|supervisor|executive|technician|intern|teacher|nurse|sales|accountant|designer|officer|coordinator|administrator)\b|,\s*[^,]+$|\s*[|\u2022]\s*|\s+[—–-]\s)/i.test(line));
       if (range) {
         // Dates may follow a separate title/company line, or share the same line.
         const dateText = range[0].replace(/\s+/g, ' ').trim();
@@ -712,7 +712,7 @@ export function parseRawResumeToStructured(
           const parsed = parseHeader(headerOnLine || line);
           current = { role: parsed.role, company: parsed.company, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent };
         }
-      } else if (looksHeader && /\s+(?:at|@)\s+|\s+[|•]\s+|\s+[—–-]\s+/.test(line) && current && (bullets.length > 0 || current.role || current.company)) {
+      } else if (looksHeader && /\s+(?:at|@)\s+|\s+[|\u2022]\s+|\s+[—–-]\s+/.test(line) && current && (bullets.length > 0 || current.role || current.company)) {
         flush();
         const parsed = parseHeader(line);
         current = { role: parsed.role, company: parsed.company };
@@ -720,7 +720,7 @@ export function parseRawResumeToStructured(
         // Some resumes place company and title on separate lines.
         current.company = line;
       } else if (isBullet && current) {
-        const text = line.replace(/^[•*\-]+\s*|^\d+[.)]\s*/, '').trim();
+        const text = line.replace(/^[\u2022*\-]+\s*|^\d+[.)]\s*/, '').trim();
         if (text) bullets.push(text);
       } else if (current && line.length > 2 && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
         const previousBullet = bullets[bullets.length - 1];
@@ -731,7 +731,7 @@ export function parseRawResumeToStructured(
         } else {
           bullets.push(line);
         }
-      } else if (!current && looksHeader && /(?:\s+(?:at|@)\s+|,|\s+[|•]\s+|\s+[—–-]\s+)/.test(line)) {
+      } else if (!current && looksHeader && /(?:\s+(?:at|@)\s+|,|\s+[|\u2022]\s+|\s+[—–-]\s+)/.test(line)) {
         const parsed = parseHeader(line);
         current = { role: parsed.role, company: parsed.company };
       }
