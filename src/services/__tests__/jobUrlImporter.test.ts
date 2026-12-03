@@ -59,7 +59,7 @@ describe('job URL extraction trust guards', () => {
   });
   it('falls back to r.jina.ai without invoking any AI endpoint', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('<html><body>No schema</body></html>', {status:200})).mockResolvedValueOnce(new Response('# QA Engineer\nCompany: Acme\n' + longDescription, {status:200}));
-    const result = await importJobFromUrl('https://example.test/job');
+    const result = await importJobFromUrl('https://example.test/job-no-schema');
     expect(result.extractionSource).toBe('reader-markdown');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toContain('r.jina.ai/');

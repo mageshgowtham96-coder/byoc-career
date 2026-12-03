@@ -7,13 +7,12 @@ import {
   sanitizeExternalHttpUrl,
   mergePortalShortcuts,
   buildPortalShortcutUrl,
-  fetchAndExtractJobFromUrl,
   type JobSearchResult
 } from '../../services/jobSearchService';
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
-import { parsePastedJobDescription } from '../../services/jobUrlImporter';
+import { importJobFromUrl, parsePastedJobDescription } from '../../services/jobUrlImporter';
 import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, hydrateMultiAtsJobDescription, expandOccupationSearchTermsLocally, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
 
 import {
@@ -154,6 +153,14 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
 
 
   const occupationSuggestions=React.useMemo(()=>getOccupationSuggestions(searchQuery,masterResume?.experiences?.map(experience=>experience.role)||[],jobs.map(j=>j.title)),[searchQuery,masterResume?.experiences,jobs]);
+
+  const commitNewJobToWorkspace = (job: JobPosting) => {
+    setSearchQuery('');
+    setOptionalLocation('');
+    setSearchPage(1);
+    addJob(job);
+    setSelectedJobId(job.id);
+  };
   const handleDiscoverJobs=async(title=searchQuery)=>{
     const role=title.trim();
     if(!role){addToast({type:'info',message:t('Enter a job title before searching.')});return;}
@@ -186,15 +193,12 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       const cleanUrl=sanitizeExternalHttpUrl(url);
       const cached=cleanUrl?jobs.find(j=>sanitizeExternalHttpUrl(j.url)===cleanUrl&&(j.jobDescriptionRaw||'').trim().length>=500):undefined;
       if(cached){setSelectedJobId(cached.id);setJobUrlInput('');setJobImportStatus(t('Job already imported. Reused the locally cached description.'));addToast({type:'info',title:'Already Imported',message:'Reusing the locally cached job description; no page fetch was needed.'});return;}
-      const extracted=await fetchAndExtractJobFromUrl(url);
+      const extracted=await importJobFromUrl(url);
       const match=calculateHonestMatch(extracted,masterResume);
       const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
-      // Newly imported opportunities should be immediately visible, not hidden
-      // by a previous occupation or preferred-city search.
-      setSearchQuery('');
-      setOptionalLocation('');
-      setSearchPage(1);
-      addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
+      // Imported opportunities use the shared workspace commit path.
+      commitNewJobToWorkspace(fullJob);
+      setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
     }catch(err){
       const message='We could only read part of this page. Please paste the full job description below so your match score is accurate.';
@@ -250,7 +254,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     }
     if ((resolved.jobDescriptionRaw || '').trim().length < 180 && sanitizeExternalHttpUrl(resolved.url)) {
       try {
-        const hydrated = await fetchAndExtractJobFromUrl(resolved.url);
+        const hydrated = await importJobFromUrl(resolved.url);
         if ((hydrated.jobDescriptionRaw || '').trim().length > (resolved.jobDescriptionRaw || '').trim().length) {
           resolved = { ...resolved, ...hydrated, id: job.id };
         }
@@ -435,12 +439,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       jobDescriptionRaw: customRawJD.trim() // Mandatory Raw JD Caching
     };
 
-    // Clear both active search filters before inserting a user-saved job so
-    // the new opportunity is visible regardless of the previous search.
-    setSearchQuery('');
-    setOptionalLocation('');
-    setSearchPage(1);
-    addJob(newJob);
+    commitNewJobToWorkspace(newJob);
     setShowAddJobModal(false);
     setCustomTitle('');
     setCustomCompany('');

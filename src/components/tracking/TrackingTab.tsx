@@ -4,6 +4,7 @@ import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { cleanQualificationPillList } from '../../services/multiAtsJobService';
 import { sanitizeExternalHttpUrl } from '../../services/jobSearchService';
 import { getApplicationCheckInStage } from '../../utils/applicationLifecycle';
+import { copyTextToClipboard } from '../../utils/clipboard';
 import type { ApplicationRecord, ApplicationStatus } from '../../types';
 import {
   KanbanSquare,
@@ -641,9 +642,11 @@ export const TrackingTab: React.FC = () => {
                         {snapshotSummary && (
                           <button
                             type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(snapshotSummary);
-                              addToast({ type: 'success', message: 'Copied frozen summary.' });
+                            onClick={async () => {
+                              const copied = await copyTextToClipboard(snapshotSummary);
+                              addToast(copied
+                                ? { type: 'success', message: 'Copied frozen summary.' }
+                                : { type: 'warning', message: 'Clipboard is unavailable. Select and copy the summary manually.' });
                             }}
                             className="text-[11px] text-amber-400 hover:text-amber-300 font-mono cursor-pointer"
                           >
@@ -684,9 +687,11 @@ export const TrackingTab: React.FC = () => {
                           <h4 className="text-xs font-bold text-slate-300">Frozen Cover Letter</h4>
                           <button
                             type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(snapshotCover);
-                              addToast({ type: 'success', message: 'Copied frozen cover letter.' });
+                            onClick={async () => {
+                              const copied = await copyTextToClipboard(snapshotCover);
+                              addToast(copied
+                                ? { type: 'success', message: 'Copied frozen cover letter.' }
+                                : { type: 'warning', message: 'Clipboard is unavailable. Select and copy the cover letter manually.' });
                             }}
                             className="text-[11px] text-amber-400 hover:text-amber-300 font-mono cursor-pointer"
                           >
@@ -751,10 +756,14 @@ export const TrackingTab: React.FC = () => {
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(`${email.subject}
+                        onClick={async () => {
+                          const copied = await copyTextToClipboard(`${email.subject}
 
 ${email.body}`);
+                          if (!copied) {
+                            addToast({ type: 'warning', message: 'Clipboard is unavailable. Select and copy the follow-up email manually.' });
+                            return;
+                          }
                           setCopiedFollowUpModal(true);
                           setTimeout(() => setCopiedFollowUpModal(false), 2000);
                           addToast({ type: 'success', message: 'Follow-up email copied to clipboard!' });

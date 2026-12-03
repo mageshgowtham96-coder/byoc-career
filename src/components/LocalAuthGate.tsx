@@ -12,6 +12,7 @@ import {
   sanitizeUserMetadata
 } from '../store/useWizardStore';
 import { SudarshanaLogo } from './common/SudarshanaLogo';
+import { copyTextToClipboard } from '../utils/clipboard';
 import { LanguageSwitcher } from './common/LanguageSwitcher';
 import { useIndianLanguage } from '../i18n/indianLanguages';
 import { getAvailableGeminiModels, formatGeminiError } from '../services/geminiService';
@@ -812,19 +813,10 @@ export const LocalAuthGate: React.FC<{ children: React.ReactNode }> = ({ childre
               type="button"
               onClick={() => {
                 const copyRecoveryPhrase = async () => {
-                  try {
-                    await navigator.clipboard.writeText(createdRecoveryPhrase);
-                  } catch {
-                    const textarea = document.createElement('textarea');
-                    textarea.value = createdRecoveryPhrase;
-                    textarea.setAttribute('readonly', '');
-                    textarea.style.position = 'fixed';
-                    textarea.style.opacity = '0';
-                    document.body.appendChild(textarea);
-                    textarea.select();
-                    const copied = document.execCommand('copy');
-                    document.body.removeChild(textarea);
-                    if (!copied) { addToast({ type: 'error', message: 'Could not copy the recovery code. Select and copy it manually.' }); return; }
+                  const copied = await copyTextToClipboard(createdRecoveryPhrase);
+                  if (!copied) {
+                    addToast({ type: 'error', message: 'Could not copy the recovery code. Select and copy it manually.' });
+                    return;
                   }
                   setHasCopiedRecovery(true);
                   addToast({ type: 'success', message: 'Recovery phrase copied to clipboard.' });

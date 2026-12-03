@@ -24,6 +24,7 @@ import {
 import { tailorResumeWithGemini, formatGeminiError } from '../services/geminiService';
 import type { PracticeQuestion } from '../types';
 import { useIndianLanguage } from '../i18n/indianLanguages';
+import { copyTextToClipboard } from '../utils/clipboard';
 
 export const PrepZone: React.FC = () => {
   const { t } = useIndianLanguage();
@@ -220,9 +221,13 @@ export const PrepZone: React.FC = () => {
     selectedCategory === 'All' ? true : q.category === selectedCategory
   );
 
-  const handleCopy = (key: string, text: string) => {
+  const handleCopy = async (key: string, text: string) => {
     if (!text.trim()) return;
-    navigator.clipboard.writeText(text);
+    const copied = await copyTextToClipboard(text);
+    if (!copied) {
+      addToast({ type: 'warning', message: 'Clipboard is unavailable. Select and copy the text manually.' });
+      return;
+    }
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
     addToast({ type: 'success', message: 'Copied interview talking point to clipboard.' });
