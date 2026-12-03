@@ -39,7 +39,7 @@ describe('multi ATS employer search',()=>{
   });
 
   it('removes inline non-evaluative sections and extracts requirement phrases structurally',()=>{
-    const clean=htmlToPlainText('About the Company: We are a global culture.\nRequirements: Experience with payroll reconciliation and Excel reporting.\nApplication Form Fields: Enter your name.\nFollow us: Social channels.');
+    const clean=htmlToPlainText('About the Company: We are a global culture.\nRequirements: Experience with payroll reconciliation and Excel reporting.\nWe are looking for enthusiastic people.\nApplication Form Fields: Enter your name.\nFollow us: Social channels.');
     expect(clean).toContain('Requirements');
     expect(clean).toContain('payroll reconciliation');
     expect(clean).not.toMatch(/global culture|Enter your name|Social channels/i);
