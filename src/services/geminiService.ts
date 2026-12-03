@@ -269,8 +269,8 @@ export async function parseResumeWithGemini(
   }
 }
 
-export const GEMINI_PRIMARY_MODEL = 'gemini-2.5-flash';
-export const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.0-flash'] as const;
+export const GEMINI_PRIMARY_MODEL = 'gemini-3.8-flash';
+export const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
 const GEMINI_MODELS = [GEMINI_PRIMARY_MODEL, ...GEMINI_FALLBACK_MODELS] as const;
 const GEMINI_BUSY_MESSAGE = 'Google Gemini servers are temporarily busy. Your API key is valid—please try again in a minute.';
 const GEMINI_TIMEOUT_MS = 45000;
