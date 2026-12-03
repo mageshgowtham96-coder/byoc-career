@@ -150,7 +150,7 @@ export function extractQualificationPills(description:string):string[]{
     const labeled=line.match(/^(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)\s*:\s*(.+)$/i);
     if(labeled)candidates.push(...labeled[1].split(/[,;|]/).map(item=>item.trim()));
   }
-  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork']);
+  const genericWords=new Set(['and','the','with','from','this','that','are','was','will','must','have','has','our','your','their','you','we','for','of','in','to','a','an','is','be','as','on','by','or','at','experience','years','responsibilities','requirements','qualifications','skills','knowledge','ability','strong','excellent','good','preferred','required','role','job','team','candidate','company','position','work','working','including','communication','interpersonal','teamwork','player']);
   return [...new Map(candidates
     .map(value=>value.replace(/^[\s•*\-–—]+/,'').replace(/[.!]+$/,'').replace(/\s+/g,' ').trim())
     .filter(value=>value.length>=2&&value.length<=56&&value.split(/\s+/).length<=6)
