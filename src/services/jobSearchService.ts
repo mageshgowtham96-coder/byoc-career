@@ -220,7 +220,7 @@ export class LiveJobSearchEngine {
 
     const scoredJobs = deduplicateJobs(existingJobs).map((job) => {
       const honestMatch = calculateHonestMatch(job, masterResume);
-      return { ...job, fitScore: honestMatch.score, fitStatusText: honestMatch.statusText, matchedKeywords: honestMatch.matchedKeywords, missingKeywords: honestMatch.missingKeywords };
+      return { ...job, fitScore: honestMatch.score, fitStatusText: honestMatch.statusText, matchedKeywords: honestMatch.matchedKeywords, missingKeywords: honestMatch.missingKeywords, eligibility: honestMatch.eligibility };
     });
 
     const query = (normalizedParams.query || '').toLowerCase();
