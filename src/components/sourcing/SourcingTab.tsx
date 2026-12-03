@@ -15,7 +15,6 @@ import { getOccupationSuggestions } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
 import { parsePastedJobDescription } from '../../services/jobUrlImporter';
 import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, hydrateMultiAtsJobDescription, expandOccupationSearchTermsLocally, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
-import { TailorResumeView } from '../tailoring/TailorResumeView';
 
 import {
   Search,
@@ -95,7 +94,6 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     addPortalShortcut,
     removePortalShortcut,
     updateJobUrl,
-    tailoringJob,
     setTailoringJob,
     addToast
   } = useWizardStore();
@@ -1217,7 +1215,6 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
           </div>
         </div>
       )}
-      {tailoringJob && <TailorResumeView job={tailoringJob} onClose={() => setTailoringJob(null)} />}
     </div>
   );
 };

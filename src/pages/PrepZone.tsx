@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { tailorResumeWithGemini, formatGeminiError } from '../services/geminiService';
 import type { PracticeQuestion } from '../types';
-import { TailorResumeView } from '../components/tailoring/TailorResumeView';
 import { useIndianLanguage } from '../i18n/indianLanguages';
 
 export const PrepZone: React.FC = () => {
@@ -34,7 +33,6 @@ export const PrepZone: React.FC = () => {
     jobs,
     tailoredArtifacts,
     saveTailoredArtifact,
-    tailoringJob,
     setTailoringJob,
     geminiApiKey,
     candidatePreferences,
@@ -886,7 +884,6 @@ export const PrepZone: React.FC = () => {
           )}
         </div>
       )}
-      {tailoringJob && <TailorResumeView job={tailoringJob} onClose={() => setTailoringJob(null)} />}
     </div>
   );
 };

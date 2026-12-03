@@ -143,7 +143,12 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
   test('external API-key links are safe; Settings link and language control work', async ({ page, diagnostics }) => {
     await register(page);
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Open quick settings', exact: true })).toHaveCount(1);
+    const quickSettings = page.getByRole('button', { name: 'Open quick settings', exact: true });
+    if (await page.evaluate(() => window.innerWidth < 768)) {
+      await expect(quickSettings).toBeHidden();
+    } else {
+      await expect(quickSettings).toHaveCount(1);
+    }
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     const settingsLink = page.getByRole('link', { name: /Get your free Gemini API Key from Google AI Studio/i });

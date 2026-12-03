@@ -17,6 +17,7 @@ import { VettingTab } from './components/vetting/VettingTab';
 
 import { TrackingTab } from './components/tracking/TrackingTab';
 import { PrepZone } from './pages/PrepZone';
+import { TailorResumeView } from './components/tailoring/TailorResumeView';
 import { SettingsTab } from './components/settings/SettingsTab';
 import { WifiOff } from 'lucide-react';
 import { IndianLanguageProvider } from './i18n/indianLanguages';
@@ -24,7 +25,7 @@ import { IndianLanguageProvider } from './i18n/indianLanguages';
 declare global { interface Window { __BYOC_SHARED_TEXT__?: string } }
 
 export default function App() {
- const {activeTab,setActiveTab,isAuthenticated,user}=useWizardStore();
+ const {activeTab,setActiveTab,isAuthenticated,user,tailoringJob,setTailoringJob}=useWizardStore();
  const [isOffline,setIsOffline]=React.useState(!navigator.onLine);
  const [sharedPayload,setSharedPayload]=React.useState<string|null>(() => {
   const initial = typeof window !== 'undefined' ? window.__BYOC_SHARED_TEXT__?.trim() : '';
@@ -120,6 +121,7 @@ export default function App() {
      <div className={activeTab==='settings'?'block animate-in fade-in duration-150':'hidden'}><SettingsTab/></div>
     </main>
    </div>
+   {tailoringJob && <TailorResumeView job={tailoringJob} onClose={() => setTailoringJob(null)} />}
   </div>
  </BiometricSecurityGate></LocalAuthGate></IndianLanguageProvider>;
 }
