@@ -12,6 +12,7 @@ import {
   expandOccupationSearchTermsWithGemini,
   formatGeminiError,
   generateCoverLetterWithGemini,
+  tailorResumeWithGemini,
   mergeGeminiResumeProfile,
   validateInterviewPrepQuestions,
   validateJobVetting,
@@ -177,12 +178,25 @@ describe('Gemini service', () => {
   });
 
   describe('callGeminiChat', () => {
-    it('starts compact timeout recovery on the designated fallback model', async () => {
+    it('retries a timed-out tailoring request once with a compact payload on the fallback model', async () => {
+      const resume = createMasterResume();
+      const job = createJob();
+      const bullets = resume.experiences.flatMap(experience => experience.bullets.map(originalBullet => ({
+        experienceId: experience.id, company: experience.company, role: experience.role,
+        originalBullet, tailoredBullet: originalBullet, matchRationale: 'Exact source evidence retained.'
+      })));
+      const variants = [0, 1, 2].map(() => ({
+        tailoredSummary: resume.summary, highlightedSkills: ['TypeScript'],
+        optimizedBullets: bullets, interviewPrepQuestions: [], coverLetter: ''
+      }));
       generateContent
         .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
-        .mockResolvedValueOnce({ text: '{"variants":[]}' });
-      await callGeminiChat('system', 'compact payload', 'test-api-key', undefined, GEMINI_FALLBACK_MODELS[0]);
-      expect(generateContent.mock.calls[0][0].model).toBe(GEMINI_FALLBACK_MODELS[0]);
+        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
+        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
+        .mockResolvedValueOnce({ text: JSON.stringify({ variants }) });
+      await expect(tailorResumeWithGemini(job, resume, 'test-api-key')).resolves.toMatchObject({ variants: expect.any(Array), coverLetter: '' });
+      expect(generateContent.mock.calls.map(([request]) => request.model))
+        .toEqual([GEMINI_PRIMARY_MODEL, ...GEMINI_FALLBACK_MODELS, GEMINI_FALLBACK_MODELS[0]]);
     });
 
     it('rejects missing API keys before calling the SDK', async () => {
