@@ -171,7 +171,7 @@ export function calculateHonestMatch(
   const matchedQualifications = qualifications.filter(skill => {
     const phrase = normalizeMatchText(skill);
     const atoms = matchTokens(phrase);
-    return Boolean(phrase) && (profileText.includes(phrase) || (atoms.length > 0 && atoms.every(atom => profileTokens.has(atom)));
+    return Boolean(phrase) && (profileText.includes(phrase) || (atoms.length > 0 && atoms.every(atom => profileTokens.has(atom))));
   });
   const missingQualifications = qualifications.filter(skill => !matchedQualifications.includes(skill));
   const qualificationOverlap = qualifications.length ? matchedQualifications.length / qualifications.length : null;
