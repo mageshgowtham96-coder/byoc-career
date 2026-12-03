@@ -143,12 +143,12 @@ function normalizeMatchText(value: string): string {
 export function extractWorkAuthorizationEligibility(description: string): { countryRestricted: boolean; countries: string[]; clause: string } | undefined {
   const text = description || '';
   const patterns: Array<{ country: string; pattern: RegExp }> = [
-    { country: 'United States', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+(?:the\\s+)?(?:United States|U\\.?S\\.?A?)(?:\\b|$)/i },
-    { country: 'Canada', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+Canada\\b/i },
-    { country: 'United Kingdom', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+(?:the\\s+)?United Kingdom\\b/i },
-    { country: 'Singapore', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+Singapore\\b/i },
-    { country: 'Germany', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+Germany\\b/i },
-    { country: 'Australia', pattern: /\\b(?:authori[sz]ed|eligible|permitted)\\s+to\\s+work\\s+in\\s+Australia\\b/i }
+    { country: 'United States', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+(?:the\s+)?(?:United States|U\.?S\.?A?)(?:\b|$)/i },
+    { country: 'Canada', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+Canada\b/i },
+    { country: 'United Kingdom', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+(?:the\s+)?United Kingdom\b/i },
+    { country: 'Singapore', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+Singapore\b/i },
+    { country: 'Germany', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+Germany\b/i },
+    { country: 'Australia', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+Australia\b/i }
   ];
   const matches = patterns.flatMap(item => {
     const match = item.pattern.exec(text);
