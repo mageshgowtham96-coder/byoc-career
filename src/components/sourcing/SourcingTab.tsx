@@ -176,13 +176,13 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       const result=await searchMultiAtsJobs(role,optionalLocation,masterResume,progress=>{
         if(requestId!==searchRequestIdRef.current)return;
         setAtsLoadedBoards(progress.completedBoards);
-        setLiveSearchReport({jobs:progress.jobs,totalFound:progress.jobs.length,sourcesQueried:progress.sources,locationNotice:progress.wave==='wave1'?t('Fast employer boards loaded. Enterprise boards are loading in the background.'):t('All employer-board waves completed. Preferred-city roles are ranked first; India-wide and remote roles follow.'),lastUpdated:new Date().toISOString()});
+        setLiveSearchReport({jobs:progress.jobs,totalFound:progress.jobs.length,sourcesQueried:progress.sources,locationNotice:progress.wave==='wave1'?t('Fast employer boards loaded. Enterprise boards are loading in the background.'):t('All employer-board waves completed. Highest ATS match scores appear first; role relevance and recency break ties.'),lastUpdated:new Date().toISOString()});
         setJobs([...retainedJobs,...progress.jobs]);
       });
       if(requestId!==searchRequestIdRef.current)return;
       setAtsLoadedBoards(result.loadedBoards);
       setJobs([...retainedJobs,...result.jobs]);
-      setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:t('Preferred-city matches are ranked first, followed by India-wide and remote opportunities.'),lastUpdated:new Date().toISOString()});
+      setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:t('Highest ATS match scores appear first; role relevance and recency break ties.'),lastUpdated:new Date().toISOString()});
       addToast({type:result.jobs.length?'success':'info',title:result.jobs.length?t('Employer Jobs Loaded'):t('No Live Roles Found'),message:`${t('Loaded')} ${result.loadedBoards}/${MULTI_ATS_BOARD_COUNT} ${t('employer boards')} · ${t('Found')} ${result.jobs.length} ${t('live roles')}`});
     }catch(err){if(requestId===searchRequestIdRef.current)addToast({type:'warning',message:err instanceof Error?err.message:t('Employer-board search unavailable.')});}
     finally{if(requestId===searchRequestIdRef.current)setIsDiscoveringJobs(false);}
@@ -673,7 +673,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
           </div>
           <p className="text-[11px] text-slate-400">{liveSearchReport.locationNotice}</p>
           <p className="text-[10px] text-slate-400">{t('Loaded')} {atsLoadedBoards}/{MULTI_ATS_BOARD_COUNT} {t('employer boards')} · {t('Found')} {liveSearchReport.totalFound} {t('live roles')}</p>
-          <p className="text-[10px] text-slate-400">{t('Preferred-city matches first; India-wide and Remote opportunities are included below.')}</p>
+          <p className="text-[10px] text-slate-400">{t('Highest ATS match scores first; role relevance and recency break ties.')}</p>
         </div>
       )}
 
