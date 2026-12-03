@@ -14,7 +14,7 @@ vi.mock('../services/geminiService', () => ({
 describe('Gemini-only provider abstraction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getAvailableGeminiModels.mockResolvedValue(['gemini-2.5-flash']);
+    getAvailableGeminiModels.mockResolvedValue(['gemini-3.8-flash']);
     callGeminiChat.mockResolvedValue('{"response":"Gemini response"}');
   });
 
@@ -22,7 +22,7 @@ describe('Gemini-only provider abstraction', () => {
     expect(Object.keys(PROVIDER_CONFIGS)).toEqual(['gemini']);
     expect(getProviderConfig()).toEqual({
       name: 'Gemini',
-      models: ['gemini-2.5-flash'],
+      models: ['gemini-3.8-flash'],
       timeoutMs: 45000
     });
     expect(isProviderClientUsable('gemini')).toBe(true);
@@ -52,7 +52,7 @@ describe('Gemini-only provider abstraction', () => {
     expect(getAvailableGeminiModels).toHaveBeenCalledWith('test-key');
     expect(states.size).toBe(1);
     expect(states.get('gemini')?.status).toBe('available');
-    expect(states.get('gemini')?.modelInUse).toBe('gemini-2.5-flash');
+    expect(states.get('gemini')?.modelInUse).toBe('gemini-3.8-flash');
   });
 
   it('routes chat directly to Gemini without provider fallback', async () => {
@@ -62,7 +62,7 @@ describe('Gemini-only provider abstraction', () => {
     expect(callGeminiChat).toHaveBeenCalledWith('system prompt', 'user prompt', 'test-key');
     expect(result).toEqual({
       content: '{"response":"Gemini response"}',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       provider: 'gemini'
     });
   });
@@ -91,7 +91,7 @@ describe('Gemini-only provider abstraction', () => {
 
     expect(result).toEqual({
       content: '{"response":"Gemini response"}',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       finishReason: 'stop'
     });
   });
