@@ -737,6 +737,9 @@ export function parseRawResumeToStructured(
       } else if (isBullet && current) {
         const text = line.replace(/^[\u2022*\-]+\s*|^\d+[.)]\s*/, '').trim();
         if (text) bullets.push(text);
+      } else if (current && /^[A-Z][A-Za-z0-9 &/()'-]{1,36}:\s+\S/.test(line) && !/^(?:location|remote|hybrid|on-site|dates?)\s*:/i.test(line)) {
+        // Inline sub-labels are separate child bullets of the active role, never role headers.
+        bullets.push(line);
       } else if (current && line.length > 2 && !/^(location|remote|hybrid|on-site)\s*:/i.test(line)) {
         const previousBullet = bullets[bullets.length - 1];
         if (previousBullet) {
