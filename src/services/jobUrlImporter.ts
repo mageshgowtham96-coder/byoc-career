@@ -43,7 +43,24 @@ function htmlToReadableText(html: string): string {
     .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+const NON_EVALUATIVE_SECTION = /^(?:about (?:the )?(?:company|us)|company overview|who we are|our company|our story|benefits(?: and perks| & perks)?|perks|what we offer|why join us|job alerts?|similar jobs|related jobs|recommended jobs|equal opportunity(?: employer)?|eeo(?: statement)?|privacy(?: notice| policy)?|application (?:form|questions|instructions)|how to apply|follow us|connect with us|social links)$/i;
+const EVALUATIVE_SECTION = /^(?:job (?:description|overview|summary)|role overview|position overview|responsibilities|what you(?:'|’)ll do|what you will do|duties|qualifications|requirements|required qualifications|minimum qualifications|preferred qualifications|what you bring|skills|experience|education|certifications|knowledge and skills|essential criteria|about the role)$/i;
+function stripNonEvaluativeSections(value: string): string {
+  let excluded = false;
+  const output: string[] = [];
+  for (const raw of value.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^#{1,6}\s*/, '').replace(/^\*\*(.*?)\*\*:?$/, '$1').replace(/:$/, '').trim();
+    if (!line) { if (!excluded) output.push(''); continue; }
+    const heading = line.length <= 90 && !/[.!?]$/.test(line);
+    if (heading && NON_EVALUATIVE_SECTION.test(line)) { excluded = true; continue; }
+    if (heading && EVALUATIVE_SECTION.test(line)) { excluded = false; output.push(raw); continue; }
+    if (!excluded) output.push(raw);
+  }
+  return output.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 function meaningful(text: string): string {
+  text = stripNonEvaluativeSections(text);
   return text.split(/\r?\n/).map(line => line.trim())
     .filter(line => line && !/^(home|jobs|careers|sign in|log in|join now|cookie settings|privacy policy|terms of use|all rights reserved|follow us|share this job|apply now)$/i.test(line))
     .join('\n').replace(/\n{3,}/g, '\n\n').trim();
