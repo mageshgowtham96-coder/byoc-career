@@ -34,7 +34,7 @@ describe('job URL extraction trust guards', () => {
   it('strips inline company, alert, application and social sections while extracting requirement phrases', () => {
     const html = `<script type="application/ld+json">${JSON.stringify({
       '@type':'JobPosting', title:'Operations Specialist', hiringOrganization:{name:'Example Employer'},
-      description:'About the Company: We are a global culture focused on exciting stories.\nRequirements: Experience with payroll reconciliation and Excel reporting.\nWe are looking for enthusiastic people.\nBenefits & Perks: Enjoy paid time off and free meals.\nApplication Form Fields: Enter your name and email.\nFollow us: Join our social channels.\nJob Alert Prompts: Subscribe for updates.'
+      description:'About the Company: We are a global culture focused on exciting stories.\nRequirements: Experience with payroll reconciliation and Excel reporting.\nWe are looking for enthusiastic people.\nResponsibilities: Coordinate daily operations and maintain records.\nBenefits & Perks: Enjoy paid time off and free meals.\nApplication Form Fields: Enter your name and email.\nFollow us: Join our social channels.\nJob Alert Prompts: Subscribe for updates.'
     })}</script>`;
     const result = extractJobPostingFromHtml(html);
     expect(result?.jobDescriptionRaw).toContain('payroll reconciliation');
