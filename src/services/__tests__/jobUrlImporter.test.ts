@@ -31,6 +31,17 @@ describe('job URL extraction trust guards', () => {
     expect(result?.jobDescriptionRaw).not.toContain('paid time off');
   });
 
+  it('strips inline company, alert, application and social sections while extracting requirement phrases', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({
+      '@type':'JobPosting', title:'Operations Specialist', hiringOrganization:{name:'Example Employer'},
+      description:'About the Company: We are a global culture focused on exciting stories.\\nRequirements: Experience with payroll reconciliation and Excel reporting.\\nBenefits & Perks: Enjoy paid time off and free meals.\\nApplication Form Fields: Enter your name and email.\\nFollow us: Join our social channels.\\nJob Alert Prompts: Subscribe for updates.'
+    })}</script>`;
+    const result = extractJobPostingFromHtml(html);
+    expect(result?.jobDescriptionRaw).toContain('payroll reconciliation');
+    expect(result?.jobDescriptionRaw).not.toMatch(/global culture|paid time off|enter your name|social channels|subscribe for updates/i);
+    expect(result?.skillsRequired).toEqual(expect.arrayContaining(['payroll reconciliation', 'Excel reporting']));
+  });
+
   it('extracts long job descriptions from Next.js __NEXT_DATA__ hydrated payloads', () => {
     const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({props:{pageProps:{job:{job_title:'Operations Manager',company_name:'Veho Tech Inc',job_description:'<p>'+longDescription+'</p>',responsibilities:'Lead ground operations.'}}}})}</script>`;
     const result = extractJobPostingFromHtml(html);
