@@ -188,7 +188,7 @@ function decodeHtmlEntities(value:string):string {
     return Number.isFinite(code)&&code>=0&&code<=0x10ffff?String.fromCodePoint(code):match;
   });
 }
-const NON_EVALUATIVE_SECTION = /^(?:about (?:the )?(?:company|us)|company overview|who we are|our company|our story|benefits(?: and perks| & perks)?|perks|what we offer|why join us|job alerts?|similar jobs|related jobs|recommended jobs|equal opportunity(?: employer)?|eeo(?: statement)?|privacy(?: notice| policy)?|application (?:form|questions|instructions)|how to apply|follow us|connect with us|social links)$/i;
+const NON_EVALUATIVE_SECTION = /^(?:about (?:the )?(?:company|us|team)|company overview|employer overview|who we are|our company|our story|our culture|culture|benefits(?: and perks| & perks)?|perks|what we offer|why join us|job alerts?(?: prompts?)?|similar jobs|related jobs|recommended jobs|equal opportunity(?: employer)?|eeo(?: statement)?|privacy(?: notice| policy)?|application (?:form(?: fields?)?|questions|instructions)|how to apply|follow us|connect with us|social links)$/i;
 const EVALUATIVE_SECTION = /^(?:job (?:description|overview|summary)|role overview|position overview|responsibilities|what you(?:'|’)ll do|what you will do|duties|qualifications|requirements|required qualifications|minimum qualifications|preferred qualifications|what you bring|skills|experience|education|certifications|knowledge and skills|essential criteria|about the role)$/i;
 function stripNonEvaluativeSections(value: string): string {
   let excluded = false;
