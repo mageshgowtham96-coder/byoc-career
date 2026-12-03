@@ -195,7 +195,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       if(cached){setSelectedJobId(cached.id);setJobUrlInput('');setJobImportStatus(t('Job already imported. Reused the locally cached description.'));addToast({type:'info',title:'Already Imported',message:'Reusing the locally cached job description; no page fetch was needed.'});return;}
       const extracted=await importJobFromUrl(url);
       const match=calculateHonestMatch(extracted,masterResume);
-      const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
+      const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
       // Imported opportunities use the shared workspace commit path.
       commitNewJobToWorkspace(fullJob);
       setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
@@ -219,7 +219,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     const requiredTerms=expandOccupationSearchTermsLocally(searchQuery);
     const scored=jobs.map(job=>{
       const match=calculateHonestMatch(job,masterResume);
-      return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,_roleScore:matchAtsRole(job,searchQuery)};
+      return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,eligibility:match.eligibility,_roleScore:matchAtsRole(job,searchQuery)};
     }).filter(job=>{
       if(!searchQuery.trim())return true;
       if(!requiredTerms.length)return false;
@@ -433,6 +433,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       url: cleanListingUrl || '#',
       skillsRequired: skillsArray,
       fitScore: honest.score,
+      eligibility: honest.eligibility,
       matchedKeywords: honest.matchedKeywords,
       missingKeywords: honest.missingKeywords,
       experienceLevel: 'Unspecified',
