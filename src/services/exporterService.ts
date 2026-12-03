@@ -445,7 +445,7 @@ export async function generatePdfResume(artifact: TailoredArtifact, resume: Mast
         bulletLines.forEach((bLine, idx) => {
           checkPageSpace(12);
           if (idx === 0) {
-            page.drawText('•', {
+            page.drawText('\u2022', {
               x: margin + 3,
               y: cursorY,
               size: 9,
