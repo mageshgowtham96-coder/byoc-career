@@ -204,8 +204,14 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     await expect(cityOptions.filter({hasText:/^Che$/})).toHaveCount(0);
     expect(geminiCalls).toBe(0);
 
+    // Clear both active search filters and wait for the first fixture to reappear
+    // before adding the next one; otherwise a stale/debounced query can hide it.
     await occupation.fill('');
     await city.fill('');
+    await expect(occupation).toHaveValue('');
+    await expect(city).toHaveValue('');
+    await expect(page.getByRole('heading', { name: 'City Fixture' })).toBeVisible({ timeout: 10_000 });
+
     await addCustomJob(page);
     const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
     const card = jobHeading.locator('xpath=../../..');
