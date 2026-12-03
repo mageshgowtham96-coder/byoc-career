@@ -204,7 +204,7 @@ describe('Gemini service', () => {
       });
     });
 
-    it.each([503, 429, 404, 504])('retries on HTTP %i and succeeds on the next Free-Tier model', async (status) => {
+    it.each([503, 429, 404, 504, 408])('retries on HTTP %i and succeeds on the next Free-Tier model', async (status) => {
       generateContent
         .mockRejectedValueOnce(Object.assign(new Error('model unavailable'), { status }))
         .mockResolvedValueOnce({ text: '{"answer":"fallback"}' });
