@@ -314,6 +314,7 @@ export type ParsedPastedJobDescription = {
 };
 
 export function parsePastedJobDescription(text: string): ParsedPastedJobDescription {
+  const normalized = text.toLowerCase();
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const labeled = (pattern: RegExp) => lines.find(line => pattern.test(line))?.replace(/^[^:–—]+[:–—]\s*/, '').trim() || '';
   const titleLine = lines.find(line => line.length < 120 && !/^(company|location|job type|employment type|salary|skills)\s*[:–—]/i.test(line));
