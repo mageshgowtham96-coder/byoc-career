@@ -338,13 +338,32 @@ export async function syncAndProcessIncomingEmails(
     }
 
     // 2. Check if company matches an existing saved application
+    const normalizeCompany = (value: string): string =>
+      value.normalize('NFKC').toLocaleLowerCase().trim().replace(/\s+/g, ' ');
+    const hasCompanyWordBoundaryMatch = (text: string, company: string): boolean => {
+      const normalizedCompany = normalizeCompany(company);
+      if (!normalizedCompany) return false;
+      const escapedTokens = normalizedCompany
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean)
+        .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      if (escapedTokens.length === 0) return false;
+      const companyPattern = escapedTokens.join('[^\\p{L}\\p{N}]+');
+      const boundaryPattern = '(?:^|[^\\p{L}\\p{N}])' + companyPattern + '(?=$|[^\\p{L}\\p{N}])';
+      return new RegExp(boundaryPattern, 'u').test(text);
+    };
+
+    const normalizedEmailText = normalizeCompany(textToAnalyze);
+    const normalizedDetectedCompany = normalizeCompany(rawEmail.detectedCompany);
     const matchedApp = savedApplications.find((app) => {
-      const appComp = app.company.toLowerCase();
-      const detComp = rawEmail.detectedCompany.toLowerCase();
-      return (
-        appComp.includes(detComp) ||
-        detComp.includes(appComp) ||
-        textToAnalyze.includes(appComp)
+      const normalizedAppCompany = normalizeCompany(app.company);
+      return Boolean(
+        normalizedAppCompany &&
+        (
+          normalizedAppCompany === normalizedDetectedCompany ||
+          hasCompanyWordBoundaryMatch(normalizedEmailText, normalizedAppCompany) ||
+          hasCompanyWordBoundaryMatch(normalizedEmailText, normalizedDetectedCompany)
+        )
       );
     });
 
