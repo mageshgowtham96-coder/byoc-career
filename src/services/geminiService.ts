@@ -770,7 +770,7 @@ ${JSON.stringify({
     rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
   } catch (error) {
     const status = getGeminiErrorStatus(error);
-    const timeoutFailure = status === 504 || /DEADLINE_EXCEEDED|timed?\\s*out|timeout/i.test(error instanceof Error ? error.message : String(error));
+    const timeoutFailure = status === 504 || /DEADLINE_EXCEEDED|timed?\s*out|timeout/i.test(error instanceof Error ? error.message : String(error));
     if (!timeoutFailure) throw error;
     const compactPrompt = `Target Job: ${job.title} at ${job.company}
 Workplace: ${job.workplaceType}; Location: ${job.location}
