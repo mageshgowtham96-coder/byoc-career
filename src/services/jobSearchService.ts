@@ -142,22 +142,19 @@ function normalizeMatchText(value: string): string {
 }
 export function extractWorkAuthorizationEligibility(description: string): { countryRestricted: boolean; countries: string[]; clause: string } | undefined {
   const text = description || '';
-  const patterns: Array<{ country: string; pattern: RegExp }> = [
-    { country: 'United States', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+(?:the\s+)?(?:United States|U\.?S\.?A?)(?:\b|$)/i },
-    { country: 'Canada', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+Canada\b/i },
-    { country: 'United Kingdom', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+(?:the\s+)?United Kingdom\b/i },
-    { country: 'Singapore', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+Singapore\b/i },
-    { country: 'Germany', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+Germany\b/i },
-    { country: 'Australia', pattern: /\b(?:authori[sz]ed|eligible|permitted)\s+to\s+work\s+in\s+Australia\b/i }
-  ];
-  const matches = patterns.flatMap(item => {
-    const match = item.pattern.exec(text);
-    return match ? [{ country: item.country, clause: match[0] }] : [];
-  });
+  const matches = [...text.matchAll(/\b(?:authori[sz]ed|eligible|permitted|legally entitled|have the right)\s+to\s+work\s+in\s+(?:the\s+)?(U\.?S\.?A?\.?|U\.?K\.?|UAE|[A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,2})/gi)]
+    .map(match => {
+      const rawCountry = match[1].replace(/\s+(?:and|or|without|with|unless|except|where|including|on|at|for)\b.*$/i, '').replace(/[.]$/,'').trim();
+      const normalized = /^(?:U\.?S\.?A?)$/i.test(rawCountry) ? 'United States'
+        : /^U\.?K\.?$/i.test(rawCountry) ? 'United Kingdom'
+        : rawCountry.toLowerCase() === 'uae' ? 'United Arab Emirates'
+        : rawCountry;
+      return { country: normalized, clause: match[0].trim() };
+    })
+    .filter(item => item.country && !/^(?:an?|the|environment|office|role|location|region|country|jurisdiction)$/i.test(item.country));
   if (!matches.length) return undefined;
-  return { countryRestricted: true, countries: [...new Set(matches.map(item => item.country))], clause: matches.map(item => item.clause).join('; ') };
+  return { countryRestricted: true, countries: [...new Set(matches.map(item => item.country))], clause: [...new Set(matches.map(item => item.clause))].join('; ') };
 }
-
 export function calculateHonestMatch(
   job: JobPosting,
   masterResume: MasterResume | null
