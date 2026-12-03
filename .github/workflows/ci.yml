@@ -7,57 +7,59 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+  pull-requests: read
 
 concurrency:
   group: byoc-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  prepare:
-    name: Install dependencies and synchronize lockfile
+  detect-changes:
+    name: Detect affected surfaces
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      android: ${{ steps.filter.outputs.android }}
     steps:
-      - name: Checkout repository branch
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Classify changed paths
+        id: filter
+        uses: dorny/paths-filter@v3
         with:
-          ref: ${{ github.head_ref || github.ref_name }}
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-
-      - name: Install dependencies and reconcile Bun lockfile
-        run: bun install
-
-      - name: Commit synchronized lockfile when changed
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add bun.lock
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: synchronize Bun lockfile"
-            git push
-          fi
+          filters: |
+            web:
+              - 'src/**'
+              - 'public/**'
+              - 'e2e/**'
+              - 'index.html'
+              - 'package.json'
+              - 'bun.lock'
+              - 'tsconfig*.json'
+              - 'vite.config.*'
+              - 'playwright.config.*'
+              - '.github/workflows/**'
+            android:
+              - 'src/**'
+              - 'public/**'
+              - 'android/**'
+              - 'capacitor.config.*'
+              - 'package.json'
+              - 'bun.lock'
+              - 'vite.config.*'
+              - '.github/workflows/**'
 
   quality:
     name: TypeScript, tests and web build
     runs-on: ubuntu-latest
-    needs: prepare
+    needs: detect-changes
+    if: github.event_name == 'push' || needs.detect-changes.outputs.web == 'true' || needs.detect-changes.outputs.android == 'true'
     timeout-minutes: 20
     steps:
-      - name: Checkout repository branch
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -69,22 +71,26 @@ jobs:
         with:
           bun-version: 1.4.4
 
-      - name: Install locked dependencies
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Verify lockfile and install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Verify legacy job feeds are absent from src
+      - name: Verify retired job feeds are absent from src
         run: |
-          if grep -riE "[r]emotive|[r]emoteok|remote[ ]ok|[j]obicy|[a]rbeitnow|[a]dzuna" src/; then
-            echo "Legacy job-feed references remain in src/."
+          if grep -riE "[r]emotive|[r]emoteok|remote[ ]ok|[j]obicy|[a]rbeitnow|[a]dzuna|JobsEveryHour" src/; then
+            echo "Retired job-feed references remain in src/."
             exit 1
           fi
-          if grep -ri "JobsEveryHour" src/; then
-            echo "The retired JobsEveryHour feed still has references in src/."
-            exit 1
-          fi
-          echo "Verified: no retired JobsEveryHour or legacy job-feed references in src/."
+          echo "Verified: no retired job-feed references in src/."
 
-      - name: TypeScript check
+      - name: TypeScript typecheck
         run: npx tsc --noEmit
 
       - name: Unit tests
@@ -93,17 +99,27 @@ jobs:
       - name: Production web build
         run: bun run build
 
-      - name: Verify web build output
-        run: test -s dist/index.html
-
-      - name: Verify PDF.js offline assets
+      - name: Verify web build and offline PDF.js assets
         run: |
+          test -s dist/index.html
           test -d dist/cmaps
           test -d dist/standard_fonts
           test -n "$(find dist/assets -maxdepth 1 -name 'pdf.worker*.mjs' -print -quit)"
 
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
       - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: bunx playwright install --with-deps chromium
+
+      - name: Install Playwright OS dependencies on cache hit
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: bunx playwright install-deps chromium
 
       - name: Browser and mobile E2E tests
         run: bun run test:e2e
@@ -111,14 +127,12 @@ jobs:
   android-apk:
     name: Build Android debug APK
     runs-on: ubuntu-latest
-    needs: prepare
-    timeout-minutes: 40
+    needs: [detect-changes, quality]
+    if: needs.quality.result == 'success' && (github.event_name == 'push' || needs.detect-changes.outputs.android == 'true')
+    timeout-minutes: 35
     steps:
-      - name: Checkout repository branch
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -149,6 +163,14 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       - name: Install locked JavaScript dependencies
         run: bun install --frozen-lockfile
 
@@ -177,7 +199,6 @@ jobs:
           sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
           def render(svg_text, size):
-              # Render at 512px first, then use a high-quality downsample for each density.
               source_size = max(512, size)
               raw = cairosvg.svg2png(bytestring=svg_text.encode("utf-8"), output_width=source_size, output_height=source_size)
               image = Image.open(BytesIO(raw)).convert("RGBA")
@@ -219,26 +240,11 @@ jobs:
       - name: Synchronize Capacitor Android project
         run: bunx cap sync android
 
-      - name: Generate Gradle wrapper
+      - name: Generate Gradle wrapper and build debug APK
         working-directory: android
-        run: gradle wrapper --gradle-version 8.14.3 --distribution-type bin
-
-      - name: Commit generated Gradle wrapper
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android/gradlew android/gradlew.bat android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.properties
-          if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]] && ! git diff --cached --quiet; then
-            git commit -m "build(android): add Gradle 8.14.3 wrapper"
-            branch="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
-            git fetch origin "${branch}"
-            git rebase "origin/${branch}"
-            git push origin "HEAD:${branch}"
-          fi
-
-      - name: Build debug APK
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+          gradle wrapper --gradle-version 8.14.3 --distribution-type bin
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
