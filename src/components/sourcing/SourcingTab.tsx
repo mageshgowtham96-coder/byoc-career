@@ -220,6 +220,11 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       const extracted=await fetchAndExtractJobFromUrl(url);
       const match=calculateHonestMatch(extracted,masterResume);
       const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText};
+      // Newly imported opportunities should be immediately visible, not hidden
+      // by a previous occupation or preferred-city search.
+      setSearchQuery('');
+      setOptionalLocation('');
+      setSearchPage(1);
       addJob(fullJob);setSelectedJobId(fullJob.id);setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
       addToast({type:'success',title:'Job Imported Automatically',message:`Retrieved the job description for ${fullJob.title}. Match score: ${match.score===null?'Unavailable':match.score+'%'}.`});
     }catch(err){
@@ -461,6 +466,11 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       jobDescriptionRaw: customRawJD.trim() // Mandatory Raw JD Caching
     };
 
+    // Clear both active search filters before inserting a user-saved job so
+    // the new opportunity is visible regardless of the previous search.
+    setSearchQuery('');
+    setOptionalLocation('');
+    setSearchPage(1);
     addJob(newJob);
     setShowAddJobModal(false);
     setCustomTitle('');
