@@ -346,15 +346,7 @@ export async function syncAndProcessIncomingEmails(
       const escapedTokens = normalizedCompany
         .split(/[^\p{L}\p{N}]+/u)
         .filter(Boolean)
-        .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, '\\    const matchedApp = savedApplications.find((app) => {
-      const appComp = app.company.toLowerCase();
-      const detComp = rawEmail.detectedCompany.toLowerCase();
-      return (
-        appComp.includes(detComp) ||
-        detComp.includes(appComp) ||
-        textToAnalyze.includes(appComp)
-      );
-    });'));
+        .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       if (escapedTokens.length === 0) return false;
       const companyPattern = escapedTokens.join('[^\\p{L}\\p{N}]+');
       const boundaryPattern = '(?:^|[^\\p{L}\\p{N}])' + companyPattern + '(?=$|[^\\p{L}\\p{N}])';
