@@ -177,6 +177,14 @@ describe('Gemini service', () => {
   });
 
   describe('callGeminiChat', () => {
+    it('starts compact timeout recovery on the designated fallback model', async () => {
+      generateContent
+        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
+        .mockResolvedValueOnce({ text: '{"variants":[]}' });
+      await callGeminiChat('system', 'compact payload', 'test-api-key', undefined, GEMINI_FALLBACK_MODELS[0]);
+      expect(generateContent.mock.calls[0][0].model).toBe(GEMINI_FALLBACK_MODELS[0]);
+    });
+
     it('rejects missing API keys before calling the SDK', async () => {
       await expect(callGeminiChat('system', 'user')).rejects.toMatchObject({
         name: 'GeminiApiError',
