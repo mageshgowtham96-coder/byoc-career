@@ -84,7 +84,7 @@ function extractQualificationPhrases(description: string): string[] {
     const isHeading = heading.length <= 80 && !/[.!?]$/.test(heading) && !/^[-•*]\s/.test(line) && !/:\s+\S/.test(line);
     if (isHeading) {
       if (/(?:qualif|require|skill|competenc|experience|education|certification|knowledge|what you bring|what you need)/i.test(heading)) inRequirements = true;
-      else if (/(?:responsibilit|duties|about|company|benefit|perk|culture|application|how to apply|equal opportunity|privacy|social|job alert|compensation)/i.test(heading)) inRequirements = false;
+      else if (/(?:responsibilit|duties|job description|job overview|role overview|position overview|about|company|benefit|perk|culture|application|how to apply|equal opportunity|privacy|social|job alert|compensation)/i.test(heading)) inRequirements = false;
       continue;
     }
     const explicitLabel = line.match(/^(?:required|preferred|technical|core)?\s*(?:skills|competencies|qualifications|requirements)\s*:\s*(.+)$/i);
