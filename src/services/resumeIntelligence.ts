@@ -1,6 +1,7 @@
 import type { MasterResume } from '../types';
 import type {
   CausalityBullet,
+  OwnershipTier,
   RecencyTier,
   RecruiterObjection,
   ResumeIntelligenceProfile,
