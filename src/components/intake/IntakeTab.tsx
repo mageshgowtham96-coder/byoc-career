@@ -77,7 +77,7 @@ export const IntakeTab: React.FC = () => {
   const [intelligenceProfiles, setIntelligenceProfiles] = useState<Record<string, ResumeIntelligenceProfile>>({});
   const [intelligenceLoading, setIntelligenceLoading] = useState<Record<string, boolean>>({});
   useEffect(() => {
-    const candidates = new Map(savedResumeProfiles.map(profile => [profile.id, profile.resume]));
+    const candidates = new Map<string, MasterResume>(savedResumeProfiles.map(profile => [profile.id, profile.resume]));
     if (stagedParsedResume) candidates.set(createResumeId(stagedParsedResume), stagedParsedResume);
     candidates.forEach((resume, resumeId) => {
       if (intelligenceProfiles[resumeId] || intelligenceLoading[resumeId]) return;
