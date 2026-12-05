@@ -14,7 +14,7 @@ import { copyTextToClipboard } from '../../utils/clipboard';
 import { ChakraLogo } from '../ChakraLogo';
 import type { MasterResume, ExperienceItem, TailoredArtifact } from '../../types';
 import type { ResumeIntelligenceProfile } from '../../types/resumeIntelligence';
-import { analyzeResumeIntelligence } from '../../services/resumeIntelligence';
+import { analyzeResumeIntelligence, createResumeId } from '../../services/resumeIntelligence';
 import {
   UploadCloud,
   FileText,
@@ -77,18 +77,18 @@ export const IntakeTab: React.FC = () => {
   const [intelligenceProfiles, setIntelligenceProfiles] = useState<Record<string, ResumeIntelligenceProfile>>({});
   const [intelligenceLoading, setIntelligenceLoading] = useState<Record<string, boolean>>({});
   useEffect(() => {
-    let active = true;
-    savedResumeProfiles.forEach(profile => {
-      if (intelligenceProfiles[profile.id] || intelligenceLoading[profile.id]) return;
-      setIntelligenceLoading(current => ({ ...current, [profile.id]: true }));
-      void analyzeResumeIntelligence(profile.id, profile.resume, geminiApiKey).then(result => {
-        if (active) setIntelligenceProfiles(current => ({ ...current, [profile.id]: result }));
+    const candidates = new Map(savedResumeProfiles.map(profile => [profile.id, profile.resume]));
+    if (stagedParsedResume) candidates.set(createResumeId(stagedParsedResume), stagedParsedResume);
+    candidates.forEach((resume, resumeId) => {
+      if (intelligenceProfiles[resumeId] || intelligenceLoading[resumeId]) return;
+      setIntelligenceLoading(current => ({ ...current, [resumeId]: true }));
+      void analyzeResumeIntelligence(resumeId, resume, geminiApiKey).then(result => {
+        setIntelligenceProfiles(current => ({ ...current, [resumeId]: result }));
       }).finally(() => {
-        if (active) setIntelligenceLoading(current => ({ ...current, [profile.id]: false }));
+        setIntelligenceLoading(current => ({ ...current, [resumeId]: false }));
       });
     });
-    return () => { active = false; };
-  }, [savedResumeProfiles, geminiApiKey, intelligenceProfiles, intelligenceLoading]);
+  }, [savedResumeProfiles, stagedParsedResume, geminiApiKey, intelligenceProfiles, intelligenceLoading]);
 
   const handleReanalyzeIntelligence = async () => {
     if (!inspectedProfile) return;
