@@ -1,7 +1,6 @@
 import type { MasterResume } from '../types';
 import type {
   CausalityBullet,
-  OwnershipTier,
   RecencyTier,
   RecruiterObjection,
   ResumeIntelligenceProfile,
@@ -251,6 +250,7 @@ function asStrings(value: unknown): string[] {
 }
 function normalizeGeminiProfile(parsed: unknown, fallback: ResumeIntelligenceProfile, resume: MasterResume): ResumeIntelligenceProfile {
   const value = asObject(parsed);
+  const layer1 = asObject(value.layer1_structural);
   const layer5 = asObject(value.layer5_archetype);
   const layer6 = asObject(value.layer6_swot);
   const layer8 = asObject(value.layer8_readability);
@@ -287,7 +287,16 @@ function normalizeGeminiProfile(parsed: unknown, fallback: ResumeIntelligencePro
   return {
     ...fallback,
     analysisSource: 'gemini_structured',
-    layer1_structural: { ...fallback.layer1_structural, verifiedExperienceYears: calculateNonOverlappingExperienceYears(resume), roleCount: resume.experiences.length, fluffPhrasesRemoved, signalToNoiseRatio },
+    layer1_structural: {
+      ...fallback.layer1_structural,
+      progressionPattern: ['upward', 'lateral', 'pivot', 'early_career'].includes(String(layer1.progressionPattern))
+        ? layer1.progressionPattern as ResumeIntelligenceProfile['layer1_structural']['progressionPattern']
+        : fallback.layer1_structural.progressionPattern,
+      verifiedExperienceYears: calculateNonOverlappingExperienceYears(resume),
+      roleCount: resume.experiences.length,
+      fluffPhrasesRemoved,
+      signalToNoiseRatio
+    },
     layer2_causality: bullets,
     layer3_ownership: { ownerBuilderCount, contributorCount, passiveCount, agencyScore: clampScore(((ownerBuilderCount + contributorCount * 0.5 + passiveCount * 0.1) / Math.max(1, totalBullets)) * 100) },
     layer4_skills: skills,
