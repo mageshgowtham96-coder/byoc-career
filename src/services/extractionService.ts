@@ -720,11 +720,12 @@ export function parseRawResumeToStructured(
           flush(); current = { ...pendingHeader, startDate: splitDates?.[1]?.trim() || dateText, endDate: isCurrent ? 'Present' : splitDates?.[2]?.trim() || '', isCurrent }; pendingHeader = null;
         } else if (current) { current.startDate = splitDates?.[1]?.trim() || dateText; current.endDate = isCurrent ? 'Present' : splitDates?.[2]?.trim() || ''; current.isCurrent = isCurrent; }
       } else if (singleDate) {
-        const token = singleDate[1].trim();
-        const prefix = line.slice(0, singleDate.index + singleDate[0].length - token.length).replace(/[|•·:：\s-]+$/, '').trim();
+        const token = (singleDate[1] ?? '').trim();
+        const matchIndex = singleDate.index ?? 0;
+        const prefix = line.slice(0, matchIndex + singleDate[0].length - token.length).replace(/[|•·:：\s-]+$/, '').trim();
         const milestoneRole = prefix.replace(/^[\u2022*\-]+\s*/, '').trim();
-        if (milestoneRole) { flush(); current = { role: milestoneRole, company: '', startDate: token, endDate: token, isCurrent: false, milestone: true }; pendingHeader = null; }
-        else if (pendingHeader) { flush(); current = { ...pendingHeader, startDate: token, endDate: token, isCurrent: false }; pendingHeader = null; }
+        if (milestoneRole && token) { flush(); current = { role: milestoneRole, company: '', startDate: token, endDate: token, isCurrent: false, milestone: true }; pendingHeader = null; }
+        else if (pendingHeader && token) { flush(); current = { ...pendingHeader, startDate: token, endDate: token, isCurrent: false }; pendingHeader = null; }
       } else if (current && !isBullet && (/^[A-Z][A-Za-z0-9 &/()'-]{1,36}:\s+\S/.test(line) || /^[A-Z][A-Za-z0-9 &/()'-]{1,36}\s+[–—-]\s+[a-z]/.test(line))) {
         bullets.push(line);
       } else if (looksHeader && /\s+(?:at|@)\s+|\s*[|•]\s*|\s+[—–-]\s+/.test(line)) {
