@@ -82,52 +82,165 @@ export function createResumeContentHash(resume: MasterResume): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-function parseDate(value: string, end = false): number | null {
-  if (!value) return null;
-  if (/^(present|current|now)$/i.test(value.trim())) {
-    const now = new Date();
-    return now.getFullYear() * 12 + now.getMonth() + (end ? 1 : 0);
+interface ParsedYearMonth {
+  year: number;
+  month: number;
+}
+
+interface ValidatedExperienceInterval {
+  startIndex: number;
+  endIndex: number;
+  months: number;
+  dated: boolean;
+  endDateRaw: string;
+}
+
+const MONTH_TOKEN_MAP: Record<string, number> = {
+  jan: 1, january: 1,
+  feb: 2, february: 2,
+  mar: 3, march: 3,
+  apr: 4, april: 4,
+  may: 5,
+  jun: 6, june: 6,
+  jul: 7, july: 7,
+  aug: 8, august: 8,
+  sep: 9, sept: 9, september: 9,
+  oct: 10, october: 10,
+  nov: 11, november: 11,
+  dec: 12, december: 12
+};
+
+function parseBoundDateParts(raw: string | undefined, bound: 'start' | 'end'): ParsedYearMonth | null {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return null;
+
+  const isoMatch = text.match(/^(\d{4})[-/](\d{1,2})$/);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    if (year >= 1950 && year <= 2100 && month >= 1 && month <= 12) return { year, month };
+    return null;
   }
-  const clean = value.trim();
-  const monthNames = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
-  const monthMatch = clean.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(19\d{2}|20\d{2})\b/i);
-  if (monthMatch) {
-    const month = monthNames.findIndex(name => name === monthMatch[1].slice(0, 3).toLowerCase());
-    return Number(monthMatch[2]) * 12 + month + (end ? 1 : 0);
+
+  const monthYearMatch = text.match(/^([A-Za-z]{3,9})[.,]?\s+(\d{4})$/);
+  if (monthYearMatch) {
+    const month = MONTH_TOKEN_MAP[monthYearMatch[1].toLowerCase()];
+    const year = Number(monthYearMatch[2]);
+    if (month && year >= 1950 && year <= 2100) return { year, month };
+    return null;
   }
-  const numeric = clean.match(/\b(0?[1-9]|1[0-2])\/(19\d{2}|20\d{2})\b/);
-  if (numeric) return Number(numeric[2]) * 12 + Number(numeric[1]) - 1 + (end ? 1 : 0);
-  const year = clean.match(/\b(19\d{2}|20\d{2})\b/);
-  if (year) return Number(year[1]) * 12 + (end ? 12 : 0);
-  const parsed = Date.parse(clean);
-  return Number.isNaN(parsed) ? null : new Date(parsed).getFullYear() * 12 + new Date(parsed).getMonth() + (end ? 1 : 0);
+
+  const slashMonthYearMatch = text.match(/^(\d{1,2})\/(\d{4})$/);
+  if (slashMonthYearMatch) {
+    const month = Number(slashMonthYearMatch[1]);
+    const year = Number(slashMonthYearMatch[2]);
+    if (month >= 1 && month <= 12 && year >= 1950 && year <= 2100) return { year, month };
+    return null;
+  }
+
+  const yearOnlyMatch = text.match(/^(\d{4})$/);
+  if (yearOnlyMatch) {
+    const year = Number(yearOnlyMatch[1]);
+    if (year >= 1950 && year <= 2100) return { year, month: bound === 'start' ? 1 : 12 };
+    return null;
+  }
+
+  return null;
+}
+
+function resolveExperienceInterval(
+  startDateRaw: string | undefined,
+  endDateRaw: string | undefined,
+  now: Date = new Date()
+): ValidatedExperienceInterval {
+  const startText = typeof startDateRaw === 'string' ? startDateRaw.trim() : '';
+  const endText = typeof endDateRaw === 'string' ? endDateRaw.trim() : '';
+  if (!startText || !endText) {
+    return { startIndex: 0, endIndex: 0, months: 0, dated: false, endDateRaw: endText };
+  }
+
+  const startParts = parseBoundDateParts(startText, 'start');
+  if (!startParts) {
+    return { startIndex: 0, endIndex: 0, months: 0, dated: false, endDateRaw: endText };
+  }
+
+  const isExplicitPresent = /^(?:present|current|now|ongoing|till\s+date|to\s+date)$/i.test(endText);
+  const endParts = isExplicitPresent
+    ? { year: now.getFullYear(), month: now.getMonth() + 1 }
+    : parseBoundDateParts(endText, 'end');
+  if (!endParts) {
+    return { startIndex: 0, endIndex: 0, months: 0, dated: false, endDateRaw: endText };
+  }
+
+  const startIndex = startParts.year * 12 + startParts.month - 1;
+  const endIndex = endParts.year * 12 + endParts.month - 1;
+  if (endIndex < startIndex) {
+    return { startIndex: 0, endIndex: 0, months: 0, dated: false, endDateRaw: endText };
+  }
+
+  return { startIndex, endIndex, months: endIndex - startIndex + 1, dated: true, endDateRaw: endText };
+}
+
+type RoleDates = ValidatedExperienceInterval & { sy: number; sm: number; ey: number; em: number };
+
+function buildMergedExperienceIntervals(
+  experiences: Array<MasterResume['experiences'][number]>,
+  now: Date = new Date()
+): Array<{ role: MasterResume['experiences'][number]; d: RoleDates }> {
+  return experiences.flatMap(role => {
+    if (!role || typeof role !== 'object') return [];
+    const interval = resolveExperienceInterval(
+      typeof role.startDate === 'string' ? role.startDate : '',
+      typeof role.endDate === 'string' ? role.endDate : '',
+      now
+    );
+    return [{
+      role,
+      d: {
+        ...interval,
+        sy: interval.dated ? Math.floor(interval.startIndex / 12) : 0,
+        sm: interval.dated ? interval.startIndex % 12 + 1 : 0,
+        ey: interval.dated ? Math.floor(interval.endIndex / 12) : 0,
+        em: interval.dated ? interval.endIndex % 12 + 1 : 0
+      }
+    }];
+  });
+}
+
+function computeMergedMonths(intervals: Array<ValidatedExperienceInterval>): number {
+  const datedSorted = intervals
+    .filter(item => item.dated && item.months > 0)
+    .map(item => ({ start: item.startIndex, end: item.endIndex }))
+    .sort((left, right) => left.start - right.start || left.end - right.end);
+  if (!datedSorted.length) return 0;
+
+  const merged: Array<{ start: number; end: number }> = [{ ...datedSorted[0] }];
+  for (let index = 1; index < datedSorted.length; index += 1) {
+    const current = datedSorted[index];
+    const previous = merged[merged.length - 1];
+    if (current.start <= previous.end + 1) previous.end = Math.max(previous.end, current.end);
+    else merged.push({ ...current });
+  }
+  return merged.reduce((sum, span) => sum + span.end - span.start + 1, 0);
 }
 
 export function calculateNonOverlappingExperienceYears(resume: MasterResume): number {
-  const experiences = Array.isArray(resume?.experiences) ? resume.experiences : new Array<MasterResume['experiences'][number]>();
-  const intervals = experiences.flatMap(experience => {
-    if (!experience || typeof experience !== 'object') return [];
-    const start = parseDate(typeof experience.startDate === 'string' ? experience.startDate : '');
-    const rawEnd = typeof experience.endDate === 'string' ? experience.endDate : '';
-    const end = parseDate(rawEnd || (experience.isCurrent === true ? 'Present' : ''), true);
-    return start !== null && end !== null && start <= end ? [{ start, end }] : [];
-  }).sort((a, b) => a.start - b.start);
-  const merged: Array<{ start: number; end: number }> = [];
-  for (const interval of intervals) {
-    const previous = merged[merged.length - 1];
-    if (previous && interval.start <= previous.end) previous.end = Math.max(previous.end, interval.end);
-    else merged.push({ ...interval });
-  }
-  const totalMonths = merged.reduce((sum, interval) => sum + interval.end - interval.start, 0);
-  return Math.round((totalMonths / 12) * 10) / 10;
+  const experiences = Array.isArray(resume?.experiences)
+    ? resume.experiences
+    : new Array<MasterResume['experiences'][number]>();
+  const intervals = buildMergedExperienceIntervals(experiences).map(item => item.d);
+  const mergedMonths = computeMergedMonths(intervals);
+  const mergedYears = Math.round((mergedMonths / 12) * 10) / 10;
+  return mergedYears;
 }
 
 function getRecencyTier(experience: MasterResume['experiences'][number]): RecencyTier {
-  if (experience.isCurrent || /^(present|current|now)$/i.test(experience.endDate.trim())) return 'current_role';
-  const end = parseDate(experience.endDate, true);
+  if (experience.isCurrent || /^(?:present|current|now|ongoing|till\s+date|to\s+date)$/i.test(experience.endDate.trim())) return 'current_role';
+  const end = parseBoundDateParts(experience.endDate, 'end');
+  const endIndex = end ? end.year * 12 + end.month - 1 : null;
   const now = new Date();
   const cutoff = (now.getFullYear() - 3) * 12 + now.getMonth();
-  return end !== null && end >= cutoff ? 'recent_3yr' : 'older';
+  return endIndex !== null && endIndex >= cutoff ? 'recent_3yr' : 'older';
 }
 
 export function classifyOwnership(text: string): OwnershipTier {
@@ -247,26 +360,11 @@ export function assertAll24DimensionsPresent(profile: ResumeIntelligenceProfile)
   }
   return keys.length;
 }
-type RoleDates = { sy: number; sm: number; ey: number; em: number; months: number; dated: boolean };
 function safeString(value: unknown): string { return typeof value === 'string' ? value : ''; }
 function safeStringArray(value: unknown): Array<string> {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : new Array<string>();
 }
-function dateParts(value: string): { year: number; month: number } | null {
-  const clean = safeString(value).trim();
-  if (!clean) return null;
-  const monthNames = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
-  const named = clean.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(19\d{2}|20\d{2})\b/i);
-  if (named) return { year: Number(named[2]), month: monthNames.indexOf(named[1].slice(0,3).toLowerCase()) + 1 };
-  const yearMonth = clean.match(/\b(19\d{2}|20\d{2})[-/](0?[1-9]|1[0-2])\b/);
-  if (yearMonth) return { year: Number(yearMonth[1]), month: Number(yearMonth[2]) };
-  const monthYear = clean.match(/\b(0?[1-9]|1[0-2])\/(19\d{2}|20\d{2})\b/);
-  if (monthYear) return { year: Number(monthYear[2]), month: Number(monthYear[1]) };
-  const year = clean.match(/\b(19\d{2}|20\d{2})\b/);
-  return year ? { year: Number(year[1]), month: 1 } : null;
-}
 function normalizeInput(resume: MasterResume) {
-  const today = new Date(), currentYear = today.getFullYear(), currentMonth = today.getMonth() + 1;
   const roles = (Array.isArray(resume?.experiences) ? resume.experiences : new Array<MasterResume['experiences'][number]>())
     .filter((r): r is MasterResume['experiences'][number] => Boolean(r && typeof r === 'object'))
     .map(r => ({ ...r, id: safeString(r.id), role: safeString(r.role), company: safeString(r.company),
@@ -276,16 +374,10 @@ function normalizeInput(resume: MasterResume) {
   const technical = safeStringArray(skills.technical), soft = safeStringArray(skills.soft);
   const tools = safeStringArray(skills.tools), domains = safeStringArray(skills.domains);
   const listed = Array.from(new Set<string>([...technical,...soft,...tools,...domains].map(x => x.trim()).filter(Boolean)));
-  const sorted = roles.map(role => {
-    const start = dateParts(role.startDate);
-    const current = role.isCurrent === true || /present|current|now/i.test(role.endDate);
-    const end = current ? { year: currentYear, month: currentMonth } : dateParts(role.endDate);
-    const startOrdinal = start ? start.year * 12 + start.month : null;
-    const endOrdinal = end ? end.year * 12 + end.month : null;
-    const dated = startOrdinal !== null && endOrdinal !== null && endOrdinal >= startOrdinal;
-    const months = dated ? (end!.year - start!.year) * 12 + end!.month - start!.month + 1 : 0;
-    return { role, d: { sy: start?.year ?? 0, sm: start?.month ?? 0, ey: end?.year ?? 0, em: end?.month ?? 0, months, dated } };
-  }).sort((a,b) => a.d.dated !== b.d.dated ? (a.d.dated ? -1 : 1) : a.d.sy*12+a.d.sm-b.d.sy*12-b.d.sm);
+  const sorted = buildMergedExperienceIntervals(roles)
+    .sort((a, b) => a.d.dated !== b.d.dated
+      ? (a.d.dated ? -1 : 1)
+      : a.d.startIndex - b.d.startIndex);
   const normalizedRoles = sorted.map(x => x.role), dates = sorted.map(x => x.d);
   const bullets = normalizedRoles.flatMap(r => r.bullets);
   const education = (Array.isArray(resume?.education) ? resume.education : new Array<NonNullable<MasterResume['education']>[number]>())
@@ -302,15 +394,9 @@ function normalizeInput(resume: MasterResume) {
 }
 function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],dates:RoleDates[],listed:string[],all:string[],full:string,bullets:CausalityBullet[],objections:RecruiterObjection[]):ResumeDimensions24 {
  const now=new Date().getFullYear();
- const intervals=dates.filter(d=>d.dated).map(d=>({start:d.sy*12+d.sm,end:d.ey*12+d.em}));
- const merged: Array<{start:number;end:number}>=[];
- for(const interval of intervals.sort((a,b)=>a.start-b.start)){
-   const previous=merged[merged.length-1];
-   if(previous&&interval.start<=previous.end+1)previous.end=Math.max(previous.end,interval.end);
-   else merged.push({...interval});
- }
- const mergedMonths=merged.reduce((sum,item)=>sum+item.end-item.start+1,0);
- const months=mergedMonths,years=Math.round((mergedMonths/12)*10)/10,count=roles.length,total=all.length;
+ const mergedMonths=computeMergedMonths(dates);
+ const mergedYears=Math.round((mergedMonths/12)*10)/10;
+ const months=mergedMonths,years=mergedYears,count=roles.length,total=all.length;
  const dated=dates.filter(d=>d.dated);
  const earliest=dated.length?Math.min(...dated.map(d=>d.sy)):now,latest=dated.length?Math.max(...dated.map(d=>d.ey)):now;
  const matched=roles.map(r=>listed.filter(s=>matchesSkillBoundary((r.bullets||[]).join(' '),s)));
@@ -329,7 +415,7 @@ function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],d
  const cr=/\b(certified|certification|certificate|license|licensed|aws|azure|gcp|pmp|cissp|cisa|cfa|acca|six sigma|scrum master|csm|itil|iso\s*27001|aml|kyc)\b/i;
  const credential:ParsedCredentialItem[]=[...(resume.certifications||[]).map(c=>({title:c.name,institution:c.issuer,year:c.issueDate})),...(resume.education||[]).map(e=>({title:e.degree+' '+e.field,institution:e.institution,year:e.gradYear}))].filter(c=>cr.test(c.title+' '+c.institution+' '+c.year)).map(c=>({...c,level:(/license/i.test(c.title)?'license':'certification') as ParsedCredentialItem['level'],verifiedInText:full.toLowerCase().includes(c.title.toLowerCase())}));
  const currentYear=now;
- const recentYearPattern=new RegExp('\\\\b('+[currentYear-3,currentYear-2,currentYear-1,currentYear].join('|')+')\\\\b');
+ const recentYearPattern = new RegExp('\\b(' + [currentYear - 3, currentYear - 2, currentYear - 1, currentYear].join('|') + ')\\b');
  const learningKeywords=/\b(certification|certificate|licensed|course|coursework|bootcamp|nanodegree|specialization|coursera|udemy|edx|workshop|upskilling|fellowship|training)\b/i;
  const learningEntries=[...resume.certifications.map(x=>[x.name,x.issuer,x.issueDate].join(' ')),
    ...resume.education.map(x=>[x.degree,x.field,x.institution,x.gradYear].join(' ')),

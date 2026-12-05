@@ -101,8 +101,8 @@ export const MasterResumeIntelligenceInspector: React.FC<{ profile: ResumeIntell
               </button>
               {expanded && <div id={contentId} className="grid grid-cols-1 gap-2 border-t border-[#F59E0B]/15 p-2 md:grid-cols-2">
                 {pillar.dimensions.map(dimension => <article key={dimension.id} data-dimension-card={dimension.id} className="rounded-lg border border-slate-700/70 bg-[#060812] p-3">
-                  <h5 className="min-w-0 break-words text-xs font-bold text-slate-100"><span className="mr-1 text-[#F59E0B]">{dimension.id}</span>{dimension.title}</h5>
-                  <dl className="mt-2 space-y-1.5">{dimension.metrics.map(metric => <div key={metric.label} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5 text-[11px]"><dt className="min-w-0 break-words text-slate-400">{metric.label}</dt><dd className="min-w-0 max-w-[65%] break-words [overflow-wrap:anywhere] text-right font-medium text-slate-200">{String(metric.value)}</dd></div>)}</dl>
+                  <h5 className="min-w-0 break-words [overflow-wrap:anywhere] text-xs font-bold text-slate-100"><span className="mr-1 text-[#F59E0B]">{dimension.id}</span>{dimension.title}</h5>
+                  <dl className="mt-2 space-y-1.5">{dimension.metrics.map(metric => <div key={metric.label} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5 text-[11px]"><dt className="min-w-0 break-words [overflow-wrap:anywhere] text-slate-400">{metric.label}</dt><dd className="min-w-0 max-w-[65%] break-words [overflow-wrap:anywhere] text-right font-medium text-slate-200">{String(metric.value)}</dd></div>)}</dl>
                 </article>)}
               </div>}
             </section>
