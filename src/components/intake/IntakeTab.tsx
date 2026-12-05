@@ -1163,7 +1163,7 @@ export const IntakeTab: React.FC = () => {
             </div>
           </section>
         </div>
-      )}}
+      )}
     </div>
   );
 };
