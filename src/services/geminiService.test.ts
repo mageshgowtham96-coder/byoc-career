@@ -178,25 +178,11 @@ describe('Gemini service', () => {
   });
 
   describe('callGeminiChat', () => {
-    it('retries a timed-out tailoring request once with a compact payload on the fallback model', async () => {
+    it('returns a single bounded tailoring response without a second compact generation pass on timeout', async () => {
       const resume = createMasterResume();
-      const job = createJob();
-      const bullets = resume.experiences.flatMap(experience => experience.bullets.map(originalBullet => ({
-        experienceId: experience.id, company: experience.company, role: experience.role,
-        originalBullet, tailoredBullet: originalBullet, matchRationale: 'Exact source evidence retained.'
-      })));
-      const variants = [0, 1, 2].map(() => ({
-        tailoredSummary: resume.summary, highlightedSkills: ['TypeScript'],
-        optimizedBullets: bullets, interviewPrepQuestions: [], coverLetter: ''
-      }));
-      generateContent
-        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
-        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
-        .mockRejectedValueOnce(Object.assign(new Error('deadline exceeded'), { status: 504 }))
-        .mockResolvedValueOnce({ text: JSON.stringify({ variants }) });
-      await expect(tailorResumeWithGemini(job, resume, 'test-api-key')).resolves.toMatchObject({ variants: expect.any(Array), coverLetter: '' });
-      expect(generateContent.mock.calls.map(([request]) => request.model))
-        .toEqual([GEMINI_PRIMARY_MODEL, ...GEMINI_FALLBACK_MODELS, GEMINI_FALLBACK_MODELS[0]]);
+      generateContent.mockRejectedValue(Object.assign(new Error('deadline exceeded'), { status: 504 }));
+      await expect(tailorResumeWithGemini(createJob(), resume, 'test-api-key')).rejects.toBeInstanceOf(GeminiApiError);
+      expect(generateContent.mock.calls.length).toBeLessThanOrEqual(GEMINI_FALLBACK_MODELS.length + 1);
     });
 
     it('rejects missing API keys before calling the SDK', async () => {
@@ -379,61 +365,49 @@ describe('Gemini service', () => {
   });
 
   describe('validateTailoredOutput', () => {
-    it('creates three variants and keeps authenticity unguaranteed', () => {
+    it('creates exactly one targeted variant and keeps authenticity unguaranteed', () => {
       const job = createJob();
       const resume = createMasterResume();
       const result = validateTailoredOutput({
-        variants: [
-          { tailoredSummary: 'Leadership summary', highlightedSkills: ['TypeScript'], interviewPrepQuestions: [] },
-          { tailoredSummary: 'Systems summary', highlightedSkills: ['React'], interviewPrepQuestions: [] },
-          { tailoredSummary: 'ATS summary', highlightedSkills: ['TypeScript'], interviewPrepQuestions: [] }
-        ]
+        tailoredSummary: resume.summary,
+        highlightedSkills: ['TypeScript'],
+        optimizedBullets: resume.experiences.flatMap(experience => experience.bullets.map(originalBullet => ({
+          experienceId: experience.id, company: experience.company, role: experience.role, originalBullet,
+          tailoredBullet: originalBullet, matchRationale: 'Exact source evidence retained.'
+        }))),
+        interviewPrepQuestions: []
       }, job, resume);
-
-      expect(result.variants).toHaveLength(3);
+      expect(result.variants).toHaveLength(1);
       expect(result.selectedVariantId).toBe('variant-a');
       expect(result.variants[0].highlightedSkills).toEqual(['TypeScript']);
       expect(result.authenticityGuaranteed).toBe(false);
+      expect(result.coverLetter).toBe('');
     });
 
-    it('applies the shared evidence structure guard to every tailored variant narrative', () => {
+    it('self-heals unsupported narrative metrics back to the source summary', () => {
       const resume = createMasterResume();
-      const bullets = resume.experiences.flatMap((experience) => experience.bullets.map((originalBullet) => ({
-        experienceId: experience.id,
-        company: experience.company,
-        role: experience.role,
-        originalBullet,
-        tailoredBullet: originalBullet,
-        matchRationale: 'Exact source evidence retained.'
+      const bullets = resume.experiences.flatMap(experience => experience.bullets.map(originalBullet => ({
+        experienceId: experience.id, company: experience.company, role: experience.role, originalBullet,
+        tailoredBullet: originalBullet, matchRationale: 'Exact source evidence retained.'
       })));
-      const variants = [0, 1, 2].map(() => ({
-        tailoredSummary: 'Improved performance by 99%.',
-        highlightedSkills: resume.skills.technical,
-        optimizedBullets: bullets,
-        interviewPrepQuestions: []
-      }));
-      expect(() => validateTailoredOutput({ variants }, createJob(), resume)).toThrow(GeminiApiError);
+      const result = validateTailoredOutput({ tailoredSummary: 'Improved performance by 99%.', highlightedSkills: resume.skills.technical, optimizedBullets: bullets }, createJob(), resume);
+      expect(result.tailoredSummary).toBe(resume.summary);
     });
 
-    it('filters JD-only skills and reverts tailored bullets with invented tools or metrics', () => {
+    it('filters JD-only skills and reverts individual bullets with invented tools or metrics', () => {
       const resume = createMasterResume();
       const result = validateTailoredOutput({
-        variants: [
-          { tailoredSummary: resume.summary, highlightedSkills: ['TypeScript', 'Microsoft Access'], optimizedBullets: [
-            { experienceId: 'exp-1', company: 'Acme', role: 'Engineer', originalBullet: resume.experiences[0].bullets[0], tailoredBullet: 'Built reliable services with TypeScript using Microsoft Access and improved speed by 40%.' }
-          ], interviewPrepQuestions: [] },
-          { tailoredSummary: resume.summary, highlightedSkills: ['Chargebacks'], interviewPrepQuestions: [] },
-          { tailoredSummary: resume.summary, highlightedSkills: ['React'], interviewPrepQuestions: [] }
-        ]
+        tailoredSummary: resume.summary, highlightedSkills: ['TypeScript', 'Microsoft Access'],
+        optimizedBullets: [{ experienceId: 'exp-1', company: 'Acme', role: 'Engineer', originalBullet: resume.experiences[0].bullets[0], tailoredBullet: 'Built reliable services with TypeScript using Microsoft Access and improved speed by 40%.' }]
       }, createJob(), resume);
       expect(result.variants[0].highlightedSkills).toEqual(['TypeScript']);
-      expect(result.variants[1].highlightedSkills).toEqual(resume.skills.technical.slice(0, 8));
       expect(result.variants[0].optimizedBullets[0].tailoredBullet).toBe(resume.experiences[0].bullets[0]);
     });
 
-    it('rejects fewer than three variants', () => {
-      expect(() => validateTailoredOutput({ variants: [{}] }, createJob(), createMasterResume()))
-        .toThrow(GeminiApiError);
+    it('normalizes an incomplete single payload into one safe resume draft', () => {
+      const result = validateTailoredOutput({}, createJob(), createMasterResume());
+      expect(result.variants).toHaveLength(1);
+      expect(result.variants[0].optimizedBullets.length).toBeGreaterThan(0);
     });
   });
 
