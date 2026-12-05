@@ -41,7 +41,7 @@ export async function getCachedResumeIntelligence(resumeId: string, contentHash:
   try {
     db = await openDatabase();
     return await new Promise((resolve, reject) => {
-      const request = db!.transaction(RESUME_INTELLIGENCE_STORE_NAME, 'readonly').objectStore(RESUME_INTELLIGENCE_STORE_NAME).get(`dim24_v1:${resumeId}:${contentHash}`);
+      const request = db!.transaction(RESUME_INTELLIGENCE_STORE_NAME, 'readonly').objectStore(RESUME_INTELLIGENCE_STORE_NAME).get('dim24_v1:' + resumeId + ':' + contentHash);
       request.onsuccess = () => {
         const profile = (request.result as StoredProfile | undefined)?.profile;
         if (!profile || !profile.dimensions || profile.verifiedDimensionCount !== 24) { resolve(null); return; }
@@ -54,7 +54,7 @@ export async function getCachedResumeIntelligence(resumeId: string, contentHash:
 
 export async function cacheResumeIntelligence(profile: ResumeIntelligenceProfile): Promise<void> {
   assertAll24DimensionsPresent(profile);
-  const key = `dim24_v1:${profile.resumeId}:${profile.contentHash}`;
+  const key = 'dim24_v1:' + profile.resumeId + ':' + profile.contentHash;
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -156,7 +156,7 @@ function buildCausality(resume: MasterResume, proposed: unknown): CausalityBulle
   const suggestions = Array.isArray(proposed) ? proposed : [];
   return resume.experiences.flatMap((experience, experienceIndex) =>
     experience.bullets.map((originalText, bulletIndex) => {
-      const bulletId = `${experience.id || experienceIndex + 1}:${bulletIndex + 1}`;
+      const bulletId = (experience.id || String(experienceIndex + 1)) + ':' + String(bulletIndex + 1);
       const suggestion = suggestions.find(item => item && typeof item === 'object' &&
         ((item as Record<string, unknown>).bulletId === bulletId ||
           (item as Record<string, unknown>).originalText === originalText)) as Record<string, unknown> | undefined;
@@ -216,10 +216,10 @@ export function uniqueRegexMatches(text:string,regex:RegExp):Array<string> {
  return Array.from(found);
 }
 export function matchesSkillBoundary(text:string,skill:string):boolean {
- const clean=skill.trim();
- if(!clean)return false;
- const escaped=clean.replace(/[.*+?^$()|[\]\\{}]/g,'\\$&');
- return new RegExp('(?:^|[^a-zA-Z0-9+#.])'+escaped+'(?=$|[^a-zA-Z0-9+#.])','i').test(text);
+  const clean = skill.trim();
+  if (clean.length === 0) return false;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp('(?:^|[^a-zA-Z0-9+#.])' + escaped + '(?=$|[^a-zA-Z0-9+#.])', 'i'); return pattern.test(text);
 }
 export function assertAll24DimensionsPresent(profile:ResumeIntelligenceProfile):number {
  const keys:Array<keyof ResumeDimensions24>=[
@@ -293,7 +293,7 @@ function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],d
  for(const role of roles){const roleVerifiedSkills=listed.filter(skill=>matchesSkillBoundary((role.bullets||new Array<string>()).join('\n'),skill));if(roleVerifiedSkills.length>=2){const sortedSkills=Array.from(new Set(roleVerifiedSkills)).sort((x,y)=>x.localeCompare(y)),clusterKey=sortedSkills.join(' + '),existing=clusterMap.get(clusterKey);if(existing)existing.coOccurrenceCount++;else clusterMap.set(clusterKey,{skills:sortedSkills,coOccurrenceCount:1});}}
  const clusters:IntegratedSkillClusterItem[]=Array.from(clusterMap.values()).sort((x,y)=>y.coOccurrenceCount-x.coOccurrenceCount).slice(0,5).map(({skills,coOccurrenceCount})=>({clusterName:skills.slice(0,3).join(' & '),skills,coOccurrenceCount,strengthScore:clampScore(50+skills.length*10+coOccurrenceCount*10)})),d15={clusterCount:clusters.length,clusters};
  const domainKeywords=uniqueRegexMatches(full,/\b(financial crime|aml|kyc|risk|compliance|fintech|banking|payments|cloud|kubernetes|react|typescript|machine learning|healthcare|supply chain|saas|security|audit|governance)\b/i),firstDomain=domainKeywords.at(0);
- const primaryDomain=firstDomain!==undefined?firstDomain:(resume.headline&&resume.headline.trim().length>0?resume.headline.trim():'General Professional'),secondaryDomains=domainKeywords.slice(1,4),domainDepthScore=clampScore(45+domainKeywords.length*8),domainNarrative=\`Primary focus in \${primaryDomain} supported by \${domainKeywords.length} domain signal(s).\`,d16={primaryDomain,secondaryDomains,domainKeywords,domainDepthScore,domainNarrative};
+  const primaryDomain=firstDomain!==undefined?firstDomain:(resume.headline&&resume.headline.trim().length>0?resume.headline.trim():'General Professional'),secondaryDomains=domainKeywords.slice(1,4),domainDepthScore=clampScore(45+domainKeywords.length*8),domainNarrative='Primary focus in '+primaryDomain+' supported by '+domainKeywords.length+' domain signal(s).',d16={primaryDomain,secondaryDomains,domainKeywords,domainDepthScore,domainNarrative};
  const peopleManagementSignals=uniqueRegexMatches(full,/\b(mentored|managed|supervised|coached|hired|team of \d+|direct reports)\b/i).length,crossTeamScopeSignals=uniqueRegexMatches(full,/\b(cross-functional|enterprise-wide|global|stakeholders|executive|multi-region)\b/i).length,budgetOrPnlSignals=uniqueRegexMatches(full,/\b(budget|p&l|revenue|cost savings|roi|procurement)\b/i).length,leadershipScore=clampScore(35+peopleManagementSignals*15+crossTeamScopeSignals*12+budgetOrPnlSignals*15),d17={peopleManagementSignals,crossTeamScopeSignals,budgetOrPnlSignals,leadershipScore};
  const stakeholderKeywords=uniqueRegexMatches(full,/\b(product|engineering|legal|compliance|operations|leadership|clients|vendors|auditors|regulators)\b/i),collaborationCount=stakeholderKeywords.length,collaborationScore=clampScore(40+collaborationCount*10),d18={stakeholderKeywords,collaborationCount,collaborationScore};
  const roleTransitions:RoleTransitionDeltaItem[]=[];for(let i=1;i<roles.length;i++){const prev=roles.at(i-1)!,curr=roles.at(i)!,prevTitle=prev.role||'Role',currTitle=curr.role||'Role',delta=seniorityRank(currTitle)-seniorityRank(prevTitle),prevSkills=listed.filter(s=>matchesSkillBoundary((prev.bullets||new Array<string>()).join('\n'),s)),currSkills=listed.filter(s=>matchesSkillBoundary((curr.bullets||new Array<string>()).join('\n'),s)),overlap=skillOverlapRatio(prevSkills,currSkills),transitionType:RoleTransitionDeltaItem['transitionType']=delta>0?'promotion':delta<0?'step_down':overlap>=.35?'lateral':'pivot';roleTransitions.push({fromRole:prevTitle,toRole:currTitle,seniorityDelta:delta,skillOverlapRatio:overlap,transitionType});}
@@ -304,9 +304,9 @@ function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],d
  const contactFields=resume as MasterResume&{email?:string;phone?:string},email=contactFields.email??resume.contactInfo?.email,phone=contactFields.phone??resume.contactInfo?.phone;
  const hasContactEmail=Boolean(email&&email.trim().length>0),hasPhone=Boolean(phone&&phone.trim().length>0),hasSummary=Boolean(resume.summary&&resume.summary.trim().length>20),hasExperienceSection=roles.length>0,hasSkillsSection=listed.length>0,d05_educationAndAcademicDepth={items:edu},hasEducationSection=d05_educationAndAcademicDepth.items.length>0,parseabilityScore=clampScore([hasContactEmail,hasPhone,hasSummary,hasExperienceSection,hasSkillsSection,hasEducationSection].filter(Boolean).length*16.67),d21={hasContactEmail,hasPhone,hasSummary,hasExperienceSection,hasSkillsSection,hasEducationSection,parseabilityScore};
  const d03_tenureAndGapDiagnostics={gapCountOver3Months:gapCount,totalGapMonths:gapTotal},d10_quantificationDensity={densityPercentage:total?Math.round(quant/total*100):0},d01_experienceTimeline={careerArcSummary:count+' roles spanning '+years+' years ('+earliest+'–'+latest+').'};
- const dimensionObjections:RecruiterObjection[]=[];if(d10_quantificationDensity.densityPercentage<30)dimensionObjections.push({objection:'Low metric density in experience bullets',severity:'medium',honestCounterEvidence:'Review experience bullets for measurable outcomes already supported by the resume.'});if(gapCount>0)dimensionObjections.push({objection:'Employment gaps exceeding 3 months',severity:'medium',honestCounterEvidence:\`\${gapCount} gap(s), totaling \${gapTotal} months, are present in the parsed work history.\`});if(d13.verificationRatio<.5)dimensionObjections.push({objection:'Listed skills are not sufficiently evidenced in experience bullets',severity:'medium',honestCounterEvidence:\`\${verifiedSkillCount} of \${totalListedSkills} listed skills have supporting experience evidence.\`});const d22={objectionCount:dimensionObjections.length,objections:dimensionObjections};
- const prompts:ClaimVerificationPromptItem[]=[...d13.items.filter(x=>!x.verifiedInExperience).slice(0,3).map(x=>({claimText:x.skill,sourceSection:'Skills',riskLevel:'high' as const,verificationQuestion:\`Which project or role demonstrates hands-on production usage of \${x.skill}?\`})),...impacts.filter(x=>x.hasMetric&&x.impactScore>=70).slice(0,2).map(x=>({claimText:x.bulletText,sourceSection:x.roleTitle,riskLevel:'medium' as const,verificationQuestion:\`What baseline and measurement methodology produced the metric in "\${x.bulletText.slice(0,80)}"?\`}))],d23={promptCount:prompts.length,prompts};
- const issues:ConsistencyIssueItem[]=[...d13.items.filter(x=>!x.verifiedInExperience).slice(0,5).map(x=>({issueType:'unsubstantiated_skill' as const,severity:'medium' as const,description:\`Skill "\${x.skill}" is listed without supporting evidence in experience bullets.\`,affectedSnippet:x.skill})),...(gapCount>0?[{issueType:'date_gap' as const,severity:'medium' as const,description:\`Detected \${gapCount} employment gap(s) exceeding 3 months (\${gapTotal} months total).\`,affectedSnippet:d01_experienceTimeline.careerArcSummary}]:[]),...impacts.filter(x=>!x.hasMetric).slice(0,5).map(x=>({issueType:'metric_ambiguity' as const,severity:'low' as const,description:'Bullet describes responsibility without a measurable outcome or scale indicator.',affectedSnippet:x.bulletText}))];
+  const dimensionObjections:RecruiterObjection[]=[];if(d10_quantificationDensity.densityPercentage<30)dimensionObjections.push({objection:'Low metric density in experience bullets',severity:'medium',honestCounterEvidence:'Review experience bullets for measurable outcomes already supported by the resume.'});if(gapCount>0)dimensionObjections.push({objection:'Employment gaps exceeding 3 months',severity:'medium',honestCounterEvidence:String(gapCount)+' gap(s), totaling '+String(gapTotal)+' months, are present in the parsed work history.'});if(d13.verificationRatio<.5)dimensionObjections.push({objection:'Listed skills are not sufficiently evidenced in experience bullets',severity:'medium',honestCounterEvidence:String(verifiedSkillCount)+' of '+String(totalListedSkills)+' listed skills have supporting experience evidence.'});const d22={objectionCount:dimensionObjections.length,objections:dimensionObjections};
+  const prompts:ClaimVerificationPromptItem[]=[...d13.items.filter(x=>!x.verifiedInExperience).slice(0,3).map(x=>({claimText:x.skill,sourceSection:'Skills',riskLevel:'high' as const,verificationQuestion:'Which project or role demonstrates hands-on production usage of '+x.skill+'?'})),...impacts.filter(x=>x.hasMetric&&x.impactScore>=70).slice(0,2).map(x=>({claimText:x.bulletText,sourceSection:x.roleTitle,riskLevel:'medium' as const,verificationQuestion:'What baseline and measurement methodology produced the metric in "'+x.bulletText.slice(0,80)+'"?'}))],d23={promptCount:prompts.length,prompts};
+  const issues:ConsistencyIssueItem[]=[...d13.items.filter(x=>!x.verifiedInExperience).slice(0,5).map(x=>({issueType:'unsubstantiated_skill' as const,severity:'medium' as const,description:'Skill "'+x.skill+'" is listed without supporting evidence in experience bullets.',affectedSnippet:x.skill})),...(gapCount>0?[{issueType:'date_gap' as const,severity:'medium' as const,description:'Detected '+gapCount+' employment gap(s) exceeding 3 months ('+gapTotal+' months total).',affectedSnippet:d01_experienceTimeline.careerArcSummary}]:[]),...impacts.filter(x=>!x.hasMetric).slice(0,5).map(x=>({issueType:'metric_ambiguity' as const,severity:'low' as const,description:'Bullet describes responsibility without a measurable outcome or scale indicator.',affectedSnippet:x.bulletText}))];
  const consistencyScore=clampScore(100-issues.length*8),priorityQueue:RewritePriorityQueueItem[]=impacts.slice().sort((x,y)=>x.impactScore-y.impactScore).slice(0,5).map((x,i)=>({priorityRank:i+1,targetSection:x.roleTitle,originalText:x.bulletText,recommendedText:x.suggestedRewrite,expectedScoreGain:6,rationale:x.hasMetric?'Add explicit causal outcome to increase executive impact.':'Quantify volume, percentage, or time saved to substantiate impact.'})),d24={consistencyScore,issues,priorityQueue};
  return {
  d01_experienceTimeline:{totalMonths:months,totalYears:years,roleCount:count,earliestStartYear:earliest,latestEndYear:latest,careerArcSummary:count+' roles spanning '+years+' years ('+earliest+'–'+latest+').'},
@@ -349,9 +349,9 @@ function buildDeterministicProfile(resumeId: string, contentHash: string, resume
     Math.max(1, totalBullets)) * 100);
   const skills = buildVerifiedSkills(resume, bullets);
   const raw = resume.rawText || '';
-  const normalizedRaw = ` ${raw.toLowerCase().replace(/[^a-z]+/g, ' ').trim()} `;
+   const normalizedRaw = ' ' + raw.toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' ';
   const fluffPhrasesRemoved = FLUFF_PHRASES.filter(phrase =>
-    normalizedRaw.includes(` ${phrase.toLowerCase().replace(/[^a-z]+/g, ' ').trim()} `));
+     normalizedRaw.includes(' ' + phrase.toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' '));
   const bulletsWithActionOrMetric = bullets.filter(item => ACTION_VERBS.test(item.originalText) || item.hasQuantifiedMetric).length;
   const signalToNoiseRatio = Math.round((bulletsWithActionOrMetric / Math.max(1, totalBullets)) * 100);
   const recentRole = resume.experiences[0];
