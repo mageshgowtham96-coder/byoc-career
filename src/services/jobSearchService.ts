@@ -155,7 +155,9 @@ export function extractWorkAuthorizationEligibility(description: string): { coun
   if (!matches.length) return undefined;
   return { countryRestricted: true, countries: [...new Set(matches.map(item => item.country))], clause: [...new Set(matches.map(item => item.clause))].join('; ') };
 }
-type MatchOptions = { apiKey?: string; resumeId?: string };
+type MatchOptions = { apiKey?: string; resumeId?: string; synthesizedTitles?:string[] };
+export type HonestMatchResult={score:number|null;statusText:string;matchedKeywords:string[];missingKeywords:string[];matchedSkills:string[];missingSkills:string[];fitSummary:string;eligibility?:{countryRestricted:boolean;countries:string[];clause:string}};
+import { structureJobDescription } from './jobDescriptionStructure';
 type CachedEmbedding = { key: string; values: number[] };
 const embeddingMemory = new Map<string, number[]>();
 const embeddingInFlight = new Map<string, Promise<number[] | null>>();
@@ -211,11 +213,11 @@ async function getOrCreateEmbedding(key: string, text: string, apiKey: string): 
 function resumeEvidenceText(resume: MasterResume): string {
   return [resume.headline,resume.summary,resume.rawText,...(resume.skills?.technical||[]),...(resume.skills?.tools||[]),...(resume.skills?.domains||[]),...(resume.skills?.soft||[]),...(resume.experiences||[]).flatMap(item=>[item.role,item.company,...item.bullets]),...(resume.education||[]).map(item=>[item.degree,item.field,item.institution].join(' ')),...(resume.certifications||[]).map(item=>item.name)].filter(Boolean).join(' ').slice(0,12000);
 }
-function jobRequirementText(job: JobPosting): string { return [job.title,...(job.skillsRequired||[]),job.jobDescriptionRaw].filter(Boolean).join(' ').slice(0,12000); }
+function jobRequirementText(job: JobPosting): string { const s=structureJobDescription(job.jobDescriptionRaw||'');return [job.title,...s.mustHaveSkills,...s.preferredSkills,...s.coreResponsibilities].filter(Boolean).join(' ').slice(0,12000); }
 export async function prepareSemanticMatch(job: JobPosting, resume: MasterResume, options: MatchOptions = {}): Promise<boolean> {
-  const apiKey=options.apiKey||''; if(!apiKey.trim()||(job.jobDescriptionRaw||'').trim().length<180||!(job.skillsRequired||[]).length)return false;
+  const apiKey=options.apiKey||''; if(!apiKey.trim()||(job.jobDescriptionRaw||'').trim().length<180)return false;
   const resumeId=options.resumeId||'active-resume';
-  const resumeText=resumeEvidenceText(resume),jobText=jobRequirementText(job);
+  const resumeText=(resume.experiences||[]).flatMap(e=>[e.role,...(e.bullets||[])]).join(' ').slice(0,10000)||resumeEvidenceText(resume);const jobText=jobRequirementText(job);
   const resumeKey='resume:'+resumeId+':'+contentHash(resumeText);
   const jobKey='job:'+job.id+':'+contentHash(jobText);
   const pairKey=resumeKey+'|'+jobKey;
@@ -243,37 +245,23 @@ function requirementSupported(requirement:string,profileText:string,profileToken
   const group=DOMAIN_SYNONYMS.find(items=>items.some(item=>normalizeMatchText(item)===phrase||phrase.includes(normalizeMatchText(item))));
   return Boolean(group&&group.some(alias=>profileText.includes(normalizeMatchText(alias))));
 }
-export function calculateHonestMatch(job: JobPosting, masterResume: MasterResume | null, options: MatchOptions = {}): {
-  score: number | null; statusText: string; matchedKeywords: string[]; missingKeywords: string[]; matchedSkills:string[]; missingSkills:string[];
-  eligibility?: { countryRestricted: boolean; countries: string[]; clause: string };
-} {
-  const description=(job.jobDescriptionRaw||'').trim();
-  const eligibility=extractWorkAuthorizationEligibility(description);
-  const qualifications=[...new Set((job.skillsRequired||[]).map(skill=>skill.trim()).filter(skill=>skill.length>1&&matchTokens(normalizeMatchText(skill)).length>0))];
-  if(!description||qualifications.length===0)return {score:null,statusText:'No JD',matchedKeywords:[],missingKeywords:[],matchedSkills:[],missingSkills:[],eligibility};
-  if(!masterResume)return {score:null,statusText:'Insufficient profile data',matchedKeywords:[],missingKeywords:qualifications,matchedSkills:[],missingSkills:qualifications,eligibility};
-  const experienceEvidence=(masterResume.experiences||[]).flatMap(exp=>[exp.role,exp.company,...(exp.bullets||[])]).join(' ');
-  const profileParts=[masterResume.headline,masterResume.summary,experienceEvidence,...(masterResume.skills?.technical||[]),...(masterResume.skills?.domains||[]),...(masterResume.skills?.tools||[]),...(masterResume.skills?.soft||[]),...(masterResume.certifications||[]).map(cert=>cert.name),masterResume.rawText||''].filter(Boolean);
-  const profileText=normalizeMatchText(profileParts.join(' '));
-  const profileTokens=new Set(matchTokens(profileText));
-  const matchedQualifications=qualifications.filter(skill=>requirementSupported(skill,profileText,profileTokens));
-  const missingQualifications=qualifications.filter(skill=>!matchedQualifications.includes(skill));
-  const titleTokens=[...new Set(matchTokens(normalizeMatchText(job.title)))];
-  const roleEvidence=normalizeMatchText([masterResume.headline,masterResume.summary,experienceEvidence,...(masterResume.skills?.domains||[])].join(' '));
-  const roleTokens=new Set(matchTokens(roleEvidence));
-  const roleAlignment=titleTokens.length?titleTokens.filter(token=>roleTokens.has(token)).length/titleTokens.length:0;
-  const qualificationOverlap=matchedQualifications.length/qualifications.length;
-  const stageOne=Math.max(0,Math.min(100,Math.round((qualificationOverlap*0.8+roleAlignment*0.2)*100)));
-  const resumeId=options.resumeId||'active-resume';
-  const resumeKey='resume:'+resumeId+':'+contentHash(resumeEvidenceText(masterResume));
-  const jobKey='job:'+job.id+':'+contentHash(jobRequirementText(job));
-  const pair=semanticPairMemory.get(resumeKey+'|'+jobKey);
-  const semantic=pair?Math.max(0,Math.min(100,Math.round(cosineSimilarity(pair.resumeVector,pair.jobVector)*100))):null;
-  const score=semantic===null?stageOne:Math.round(stageOne*0.4+semantic*0.6);
-  const matchedSkills=matchedQualifications.slice(0,40),missingSkills=missingQualifications.slice(0,40);
-  return {score,statusText:semantic===null?score+'% Evidence Match (semantic unavailable)':score+'% Hybrid Match',matchedKeywords:matchedSkills,missingKeywords:missingSkills,matchedSkills,missingSkills,eligibility};
+export function calculateHonestMatch(job:JobPosting,masterResume:MasterResume|null,options:MatchOptions={}):HonestMatchResult{
+ const description=(job.jobDescriptionRaw||'').trim(),eligibility=extractWorkAuthorizationEligibility(description),sections=structureJobDescription(description);
+ const required=sections.mustHaveSkills.length?sections.mustHaveSkills:(job.skillsRequired||[]);
+ const must=[...new Set(required.map(x=>x.trim()).filter(x=>x.length>1&&matchTokens(normalizeMatchText(x)).length>0))].slice(0,60);
+ const preferred=[...new Set(sections.preferredSkills.map(x=>x.trim()).filter(x=>x.length>1))].filter(x=>!must.some(m=>normalizeMatchText(m)===normalizeMatchText(x))).slice(0,40);
+ if(!description||(!must.length&&!sections.coreResponsibilities.length))return{score:null,statusText:'No JD',matchedKeywords:[],missingKeywords:[],matchedSkills:[],missingSkills:[],fitSummary:'Not enough structured job criteria to calculate a trustworthy score.',eligibility};
+ if(!masterResume)return{score:null,statusText:'Insufficient profile data',matchedKeywords:[],missingKeywords:must,matchedSkills:[],missingSkills:must,fitSummary:'Select a resume to compare evidence against this role.',eligibility};
+ const exp=(masterResume.experiences||[]).flatMap(e=>[e.role,...(e.bullets||[])]).join(' '),profile=[masterResume.headline,masterResume.summary,exp,...(masterResume.skills?.technical||[]),...(masterResume.skills?.domains||[]),...(masterResume.skills?.tools||[]),...(masterResume.certifications||[]).map(x=>x.name)].filter(Boolean).join(' ');
+ const ptext=normalizeMatchText(profile),ptokens=new Set(matchTokens(ptext)),matched=must.filter(x=>requirementSupported(x,ptext,ptokens)),missing=must.filter(x=>!matched.includes(x)),preferredHits=preferred.filter(x=>requirementSupported(x,ptext,ptokens));
+ const mustCoverage=must.length?matched.length/must.length:0,preferredCoverage=preferred.length?preferredHits.length/preferred.length:0;
+ const rt=[...new Set(matchTokens(sections.coreResponsibilities.join(' ')))],et=new Set(matchTokens(normalizeMatchText(exp))),responsibilityOverlap=rt.length?rt.filter(t=>et.has(t)).length/rt.length:0;
+ const titles=options.synthesizedTitles||job.synthesizedTargetTitles||[],roleText=normalizeMatchText([masterResume.headline,...(masterResume.experiences||[]).map(e=>e.role)].join(' ')),titleTokens=[...new Set(matchTokens(normalizeMatchText(job.title)))],titleFit=titleTokens.length?Math.max(titleTokens.filter(t=>matchTokens(roleText).includes(t)).length/titleTokens.length,titles.some(t=>roleText.includes(normalizeMatchText(t)))?1:0):0;
+ const rid=options.resumeId||'active-resume',rk='resume:'+rid+':'+contentHash((exp||resumeEvidenceText(masterResume)).slice(0,12000)),jk='job:'+job.id+':'+contentHash(jobRequirementText(job)),pair=semanticPairMemory.get(rk+'|'+jk),sem=pair?Math.max(0,Math.min(1,cosineSimilarity(pair.resumeVector,pair.jobVector))):null,semanticSignal=sem===null?responsibilityOverlap:sem;
+ const score=Math.max(0,Math.min(100,Math.round(45*mustCoverage+10*preferredCoverage+35*semanticSignal+10*titleFit)));
+ const fitSummary=score>=80?'Strong evidence match: required skills, responsibilities and target role align well.':score>=65?'Promising alignment: several core requirements match; review the listed gaps.':score>=45?'Partial match: transferable evidence exists, but important requirements or role signals are missing.':'Low evidence match: this posting asks for skills or responsibilities not clearly supported by the resume.';
+ const matchedSkills=matched.slice(0,40),missingSkills=missing.slice(0,40);return{score,statusText:sem===null?score+'% Weighted Evidence Match (offline semantic fallback)':score+'% Weighted Hybrid Match',matchedKeywords:matchedSkills,missingKeywords:missingSkills,matchedSkills,missingSkills,fitSummary,eligibility};
 }
-
 export function buildLocationScopeNotice(location?: string): string {
   const cleanLocation = (location || '').trim();
   return cleanLocation

@@ -3,6 +3,9 @@ import type { JobPosting, MasterResume } from '../types';
 import { isIndiaLocation } from './citySuggestions';
 import { cleanJobDescriptionHtml } from './jobUrlImporter';
 import { calculateHonestMatch, extractWorkAuthorizationEligibility, prepareSemanticMatch } from './jobSearchService';
+import { synthesizeRoleQuery } from './roleQuerySynthesizer';
+import type { SynthesizedRoleQuery } from './roleQuerySynthesizer';
+import { structureJobDescription } from './jobDescriptionStructure';
 
 export type AtsWave = 'wave1' | 'wave2';
 export interface MultiAtsProgress {
@@ -57,7 +60,8 @@ export function expandOccupationSearchTermsLocally(query:string):string[]{
   phraseAliases(query).forEach(alias=>expanded.add(alias));
   return [...expanded];
 }
-function matchesRequiredOccupationQualifier(job:Pick<JobPosting,'title'|'jobDescriptionRaw'>,query:string):boolean {
+function matchesRequiredOccupationQualifier(job:Pick<JobPosting,'title'|'jobDescriptionRaw'>,query:string,synth?:SynthesizedRoleQuery):boolean {
+ if(synth){const title=job.title.toLowerCase();const titleMatch=synth.expandedTitles.some(candidate=>{const n=candidate.toLowerCase().trim();return n.length>2&&(title===n||title.includes(n)||n.includes(title));});const body=(job.title+' '+job.jobDescriptionRaw).toLowerCase();const anchors=synth.domainAnchors.filter(anchor=>body.includes(anchor.toLowerCase()));if(titleMatch||(!query.trim()&&anchors.length>0)||(anchors.length>=2&&synth.expandedTitles.some(x=>tokens(x).some(t=>tokens(job.title).includes(t)))))return true;}
   const core=tokens(query).filter(token=>!GENERIC_ROLE_NOUNS.has(token));
   if(!core.length)return false;
   const titleNormalized=job.title.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').trim();
@@ -303,15 +307,17 @@ export async function hydrateMultiAtsJobDescription(job:JobPosting):Promise<JobP
   return job;
 }
 export async function searchMultiAtsJobs(query:string,city:string,resume:MasterResume|null,onProgress?:(progress:MultiAtsProgress)=>void,matchOptions:{apiKey?:string;resumeId?:string;customBoardUrls?:string[]}={}):Promise<MultiAtsSearchResult>{
+  const synthesized=resume?await synthesizeRoleQuery(resume,query,matchOptions.resumeId||'active-resume'):undefined;
+  const searchTitles=synthesized?.expandedTitles.length?synthesized.expandedTitles:[query];
   const staticBoardKeys=new Set([...WAVE1,...WORKDAY,ORACLE].map(board=>board.ats+'::'+board.slug));
   const customBoardMap=new Map<string,Board>();
   for(const rawUrl of matchOptions.customBoardUrls||[]){const board=parseCustomAtsBoardUrl(rawUrl);if(board)customBoardMap.set(board.ats+'::'+board.slug,board);}
   const customBoards=[...customBoardMap.values()].filter(board=>!staticBoardKeys.has(board.ats+'::'+board.slug));
   const totalBoards=MULTI_ATS_BOARD_COUNT+customBoards.length;
-  const key=query.trim().toLowerCase()+'|'+city.trim().toLowerCase()+'|'+(matchOptions.resumeId||'active')+'|'+(resume?.rawText||'')+'|'+customBoards.map(board=>board.ats+':'+board.slug).join(',');
+  const key=query.trim().toLowerCase()+'|'+(synthesized?.expandedTitles.join('~')||'')+'|'+city.trim().toLowerCase()+'|'+(matchOptions.resumeId||'active')+'|'+(resume?.rawText||'')+'|'+customBoards.map(board=>board.ats+':'+board.slug).join(',');
   const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS){
     if(resume&&matchOptions.apiKey?.trim())for(let index=0;index<cached.result.jobs.length;index+=3)await Promise.all(cached.result.jobs.slice(index,index+3).filter(job=>job.skillsRequired.length>0).map(job=>prepareSemanticMatch(job,resume,matchOptions)));
-    cached.result.jobs=cached.result.jobs.map(job=>{const match=calculateHonestMatch(job,resume,matchOptions);return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitStatusText:match.statusText,eligibility:match.eligibility};});
+    cached.result.jobs=cached.result.jobs.map(job=>{const st=structureJobDescription(job.jobDescriptionRaw);const enriched={...job,synthesizedTargetTitles:searchTitles,domainAnchors:synthesized?.domainAnchors||[],skillsRequired:st.mustHaveSkills.length?st.mustHaveSkills:job.skillsRequired};const match=calculateHonestMatch(enriched,resume,{...matchOptions,synthesizedTitles:searchTitles});return {...enriched,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitSummary:match.fitSummary,fitStatusText:match.statusText,eligibility:match.eligibility};});
     onProgress?.({wave:'wave2',completedBoards:cached.result.loadedBoards,totalBoards:cached.result.totalBoards,jobs:cached.result.jobs,sources:cached.result.sources});return cached.result;
   }
   const collected:JobPosting[]=[];const sources:string[]=[];let loaded=0;
@@ -331,7 +337,7 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
         }catch{/* Keep the available Workday summary when detail endpoints reject the request. */}
       }));
     }
-    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()].filter(job=>(job.jobDescriptionRaw||'').trim().length>=180&&isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query)&&matchesRequestedLocation(job,city));
+    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()].filter(job=>(job.jobDescriptionRaw||'').trim().length>=180&&isIndiaLocation(job.location,job.jobDescriptionRaw)&&searchTitles.some(candidate=>matchesRequiredOccupationQualifier(job,candidate,synthesized))&&matchesRequestedLocation(job,city));
     if(resume&&matchOptions.apiKey?.trim()){
       for(let index=0;index<unique.length;index+=3)await Promise.all(unique.slice(index,index+3).filter(job=>job.skillsRequired.length>0).map(job=>prepareSemanticMatch(job,resume,matchOptions)));
     }
@@ -345,9 +351,7 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
   await runWave([...WAVE1,...customBoards],'wave1');
   await runWave([...WORKDAY,ORACLE],'wave2');
   const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>(job.jobDescriptionRaw||'').trim().length>=180&&isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query)&&matchesRequestedLocation(job,city));
-  const scored=unique.map(job=>{
-    const match=calculateHonestMatch(job,resume,matchOptions);
-    return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
+  const scored=unique.map(job=>{const st=structureJobDescription(job.jobDescriptionRaw);const enriched={...job,synthesizedTargetTitles:searchTitles,domainAnchors:synthesized?.domainAnchors||[],skillsRequired:st.mustHaveSkills.length?st.mustHaveSkills:job.skillsRequired};const match=calculateHonestMatch(enriched,resume,{...matchOptions,synthesizedTitles:searchTitles});return {...enriched,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitSummary:match.fitSummary,fitStatusText:match.statusText,eligibility:match.eligibility};
   });
   const jobs=rankAtsJobs(scored,query,city);
   const result={jobs,loadedBoards:loaded,totalBoards,sources};

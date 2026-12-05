@@ -1,6 +1,8 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { JobPosting } from '../types';
 import { extractWorkAuthorizationEligibility } from './jobSearchService';
+import { structureJobDescription } from './jobDescriptionStructure';
+export { structureJobDescription } from './jobDescriptionStructure';
 
 export type JobExtractionSource = 'structured-json-ld' | 'hydrated-json' | 'reader-markdown' | 'manual';
 export interface ParsedJobDetails {
@@ -173,7 +175,7 @@ function makeDetails(title: string, company: string, location: string, descripti
   return {
     title: title.trim(), company: company.trim() || 'Company not listed', location: location || 'Location unspecified',
     workplaceType: remote ? 'Remote' : /\bremote\b/i.test(location + ' ' + clean) ? 'Remote' : /\bhybrid\b/i.test(clean) ? 'Hybrid' : 'Unspecified',
-    skillsRequired: extractQualificationPhrases(clean),
+    skillsRequired: [...new Set([...structureJobDescription(clean).mustHaveSkills,...structureJobDescription(clean).preferredSkills,...extractQualificationPhrases(clean)])].slice(0,50),
     jobDescriptionRaw: clean, extractionSource: source
   };
 }
@@ -381,7 +383,7 @@ export function parsePastedJobDescription(text: string): ParsedPastedJobDescript
   const contextParts = contextLine?.split(/[·|]/).map(part => part.trim()).filter(Boolean) || [];
   const company = labeledCompany || titleLine?.match(/\s+at\s+(.+)$/i)?.[1]?.trim() || contextParts[0] || '';
   const location = labeledLocation || contextParts.slice(1).join(', ') || '';
-  const skills = extractQualificationPhrases(text);
+  const sec=structureJobDescription(text);const skills=[...new Set([...sec.mustHaveSkills,...sec.preferredSkills,...extractQualificationPhrases(text)])].slice(0,50);
   // Prefer explicit remote/hybrid phrases before on-site synonyms because postings
   // often mention an office address alongside a remote or hybrid work arrangement.
   const workplaceType: JobPosting['workplaceType'] =

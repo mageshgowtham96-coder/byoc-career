@@ -256,7 +256,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
 
   const scoredJobs=React.useMemo(()=>jobs.map(job=>{
     const match=calculateHonestMatch(job,masterResume,{apiKey:geminiApiKey,resumeId:activeResumeId || undefined});
-    return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,eligibility:match.eligibility};
+    return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitSummary:match.fitSummary,eligibility:match.eligibility};
   }),[jobs,masterResume,activeResumeId,geminiApiKey]);
   const filteredJobs=React.useMemo(()=>{
     const requiredTerms=expandOccupationSearchTermsLocally(debouncedSearchQuery);
@@ -700,7 +700,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                     <h4 className="text-sm font-bold text-ivory">{t('Full Job Description')}</h4>
                     <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='hydrated-json'?'Verified from Embedded Job Data':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
                   </div>
-                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">{t('Verify on Original Site')} ↗</a>}
+                  {job.fitSummary&&<p className="mb-2 rounded-lg border border-indigo-400/30 bg-indigo-500/10 p-2 text-xs text-slate-200">{job.fitSummary}</p>}{job.synthesizedTargetTitles?.length>0&&<div className="mb-2 flex flex-wrap gap-1.5"><span className="text-xs text-slate-400">Synthesized targets:</span>{job.synthesizedTargetTitles.slice(0,8).map(title=><span key={title} className="rounded-full border border-indigo-300/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] text-indigo-200">{title}</span>)}</div>}{sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">{t('Verify on Original Site')} ↗</a>}
                   <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||t('No full job description was provided.')}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Skills · Resume Evidence')}</h5><ul className="space-y-1 text-xs text-slate-300">{(job.matchedSkills||job.matchedKeywords).map(k=><li key={k}>✓ {k}</li>)}</ul>{(job.matchedSkills||job.matchedKeywords).length===0&&<p className="text-xs text-slate-500">No supported skill matches found.</p>}</div>

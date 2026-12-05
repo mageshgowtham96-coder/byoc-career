@@ -116,6 +116,9 @@ export interface JobPosting {
   missingKeywords: string[];
   matchedSkills?: string[];
   missingSkills?: string[];
+  fitSummary?: string;
+  synthesizedTargetTitles?: string[];
+  domainAnchors?: string[];
   department?: string;
   experienceLevel: 'Entry' | 'Mid' | 'Senior' | 'Staff' | 'Lead' | 'Unspecified';
   vetting?: JobVetting;
