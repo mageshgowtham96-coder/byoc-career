@@ -4,6 +4,7 @@ import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
   calculateHonestMatch,
+  prepareSemanticMatch,
   sanitizeExternalHttpUrl,
   mergePortalShortcuts,
   buildPortalShortcutUrl,
@@ -12,8 +13,8 @@ import {
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
-import { importJobFromUrl, parsePastedJobDescription } from '../../services/jobUrlImporter';
-import { searchMultiAtsJobs, matchAtsRole, rankAtsJobs, paginateAtsJobs, hydrateMultiAtsJobDescription, expandOccupationSearchTermsLocally, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
+import { importJobFromUrl, parsePastedJobDescription, cleanJobDescriptionHtml } from '../../services/jobUrlImporter';
+import { searchMultiAtsJobs, rankAtsJobs, hydrateMultiAtsJobDescription, expandOccupationSearchTermsLocally, parseCustomAtsBoardUrl, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
 
 import {
   Search,
@@ -42,10 +43,14 @@ import {
 const citySuggestionCache = new Map<string, NominatimCityResult[]>();
 
 
+type MemoizedJobCardProps={job:JobPosting;renderCard:(job:JobPosting)=>React.ReactNode;expanded:boolean;selected:boolean;trackedRecord:ApplicationRecord|undefined;historyBadge:string;matchWarning:string|null|undefined;locationScope:string;previouslyTracked:boolean;upgrade:boolean;editing:boolean;editDraft:string;resumeIngested:boolean;translate:(key:string)=>string};
+const MemoizedJobCard=React.memo((props:MemoizedJobCardProps)=>props.renderCard(props.job));
+
 export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayloadConsumed?: () => void }> = ({ sharedPayload, onSharedPayloadConsumed }) => {
   const { t } = useIndianLanguage();
   const {
     jobs,
+    isAuthenticated,
     applications,
     applyForJob,
     updateApplicationStatus,
@@ -53,6 +58,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     selectedJobId,
     setSelectedJobId,
     masterResume,
+    activeResumeId,
+    geminiApiKey,
     hasMasterResume,
     setActiveTab,
     addJob,
@@ -68,11 +75,15 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   } = useWizardStore();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  React.useEffect(() => { const timer=window.setTimeout(()=>setDebouncedSearchQuery(searchQuery),250); return ()=>window.clearTimeout(timer); },[searchQuery]);
   const workplaceFilter: 'All' | 'Remote' | 'Hybrid' | 'On-site' = 'All';
   const portalFilter: JobSourcePortal = 'All';
   const [optionalLocation, setOptionalLocation] = useState(
     candidatePreferences?.preferredLocations?.[0] || ''
   );
+  const [debouncedLocationFilter,setDebouncedLocationFilter]=useState(candidatePreferences?.preferredLocations?.[0]||'');
+  React.useEffect(()=>{const timer=window.setTimeout(()=>setDebouncedLocationFilter(optionalLocation),250);return()=>window.clearTimeout(timer);},[optionalLocation]);
   const [locationSuggestionsOpen, setLocationSuggestionsOpen] = useState(false);
   const [liveSearchReport, setLiveSearchReport] = useState<JobSearchResult | null>(null);
   const [showAddJobModal, setShowAddJobModal] = useState(false);
@@ -80,11 +91,33 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   const [activeSuggestionIndex,setActiveSuggestionIndex]=useState(0);
   const [isDiscoveringJobs,setIsDiscoveringJobs]=useState(false);
   const [atsLoadedBoards,setAtsLoadedBoards]=useState(0);
+  const [atsTotalBoards,setAtsTotalBoards]=useState(MULTI_ATS_BOARD_COUNT);
   const [searchPage,setSearchPage]=useState(1);
   const searchRequestIdRef=React.useRef(0);
   const [jobUrlInput,setJobUrlInput]=useState('');
   const [isAutoImporting,setIsAutoImporting]=useState(false);
   const [jobImportStatus,setJobImportStatus]=useState('');
+  const [customCareerBoardUrl,setCustomCareerBoardUrl]=useState('');
+  React.useEffect(() => {
+    if (isAuthenticated) return;
+    ++searchRequestIdRef.current;
+    setSearchQuery('');setDebouncedSearchQuery('');setOptionalLocation('');setDebouncedLocationFilter('');setExpandedJobId(null);setLocationSuggestionsOpen(false);setOccupationSuggestionsOpen(false);setActiveSuggestionIndex(0);
+    setSearchPage(1);setLiveSearchReport(null);setJobUrlInput('');setJobImportStatus('');setCustomCareerBoardUrl('');setShowAddJobModal(false);setShowAddShortcutForm(false);setFocusPasteOnOpen(false);
+    setIsDiscoveringJobs(false);setAtsLoadedBoards(0);setAtsTotalBoards(MULTI_ATS_BOARD_COUNT);setIsAutoImporting(false);
+  },[isAuthenticated]);
+
+  const saveCustomCareerBoard=()=>{
+    const parsed=parseCustomAtsBoardUrl(customCareerBoardUrl);
+    if(!parsed){addToast({type:'warning',title:'Unsupported Career Board',message:'Paste a public Greenhouse, Lever, Ashby, SmartRecruiters, Workable or Recruitee board URL.'});return;}
+    const existing=candidatePreferences.customCareerBoardUrls||[];
+    const normalized=customCareerBoardUrl.trim();
+    if(existing.some(value=>parseCustomAtsBoardUrl(value)?.ats===parsed.ats&&parseCustomAtsBoardUrl(value)?.slug===parsed.slug)){addToast({type:'info',message:'This company career board is already saved.'});return;}
+    setCandidatePreferences({customCareerBoardUrls:[...existing,normalized]});
+    setCustomCareerBoardUrl('');
+    addToast({type:'success',title:'Career Board Saved',message:parsed.company+' · '+parsed.ats+' will be included in explicit job searches.'});
+  };
+  const removeCustomCareerBoard=(url:string)=>setCandidatePreferences({customCareerBoardUrls:(candidatePreferences.customCareerBoardUrls||[]).filter(value=>value!==url)});
+
   const [focusPasteOnOpen,setFocusPasteOnOpen]=useState(false);
 
   // Portal Shortcut Builder & Inline Listing URL Editor
@@ -165,6 +198,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     const role=title.trim();
     if(!role){addToast({type:'info',message:t('Enter a job title before searching.')});return;}
     const requestId=++searchRequestIdRef.current;
+    const requestProfileId=activeResumeId;
     const retainedJobs=jobs.filter(job=>!(/^(greenhouse|lever|smartrecruiters|ashby|workday|oracle)/i.test(job.source)));
     setJobs(retainedJobs);
     setIsDiscoveringJobs(true);
@@ -174,27 +208,31 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     setLiveSearchReport(null);
     try{
       const result=await searchMultiAtsJobs(role,optionalLocation,masterResume,progress=>{
-        if(requestId!==searchRequestIdRef.current)return;
-        setAtsLoadedBoards(progress.completedBoards);
+        if(requestId!==searchRequestIdRef.current||useWizardStore.getState().activeResumeId!==requestProfileId)return;
+        setAtsLoadedBoards(progress.completedBoards);setAtsTotalBoards(progress.totalBoards);
         setLiveSearchReport({jobs:progress.jobs,totalFound:progress.jobs.length,sourcesQueried:progress.sources,locationNotice:progress.wave==='wave1'?t('Fast employer boards loaded. Enterprise boards are loading in the background.'):t('All employer-board waves completed. Highest ATS match scores appear first; role relevance and recency break ties.'),lastUpdated:new Date().toISOString()});
         setJobs([...retainedJobs,...progress.jobs]);
-      });
-      if(requestId!==searchRequestIdRef.current)return;
-      setAtsLoadedBoards(result.loadedBoards);
+      },{apiKey:geminiApiKey,resumeId:activeResumeId || undefined,customBoardUrls:candidatePreferences.customCareerBoardUrls||[]});
+      if(requestId!==searchRequestIdRef.current||useWizardStore.getState().activeResumeId!==requestProfileId)return;
+      setAtsLoadedBoards(result.loadedBoards);setAtsTotalBoards(result.totalBoards);
       setJobs([...retainedJobs,...result.jobs]);
       setLiveSearchReport({jobs:result.jobs,totalFound:result.jobs.length,sourcesQueried:result.sources,locationNotice:t('Highest ATS match scores appear first; role relevance and recency break ties.'),lastUpdated:new Date().toISOString()});
-      addToast({type:result.jobs.length?'success':'info',title:result.jobs.length?t('Employer Jobs Loaded'):t('No Live Roles Found'),message:`${t('Loaded')} ${result.loadedBoards}/${MULTI_ATS_BOARD_COUNT} ${t('employer boards')} · ${t('Found')} ${result.jobs.length} ${t('live roles')}`});
+      addToast({type:result.jobs.length?'success':'info',title:result.jobs.length?t('Employer Jobs Loaded'):t('No Live Roles Found'),message:`${t('Loaded')} ${result.loadedBoards}/${result.totalBoards} ${t('employer boards')} · ${t('Found')} ${result.jobs.length} ${t('live roles')}`});
     }catch(err){if(requestId===searchRequestIdRef.current)addToast({type:'warning',message:err instanceof Error?err.message:t('Employer-board search unavailable.')});}
     finally{if(requestId===searchRequestIdRef.current)setIsDiscoveringJobs(false);}
   };
   const handleAutoImportUrl=async(url=jobUrlInput,fallback?:{title?:string;company?:string})=>{
+    const importProfileId=activeResumeId;
     setIsAutoImporting(true);
     try{
       const cleanUrl=sanitizeExternalHttpUrl(url);
       const cached=cleanUrl?jobs.find(j=>sanitizeExternalHttpUrl(j.url)===cleanUrl&&(j.jobDescriptionRaw||'').trim().length>=500):undefined;
       if(cached){setSelectedJobId(cached.id);setJobUrlInput('');setJobImportStatus(t('Job already imported. Reused the locally cached description.'));addToast({type:'info',title:'Already Imported',message:'Reusing the locally cached job description; no page fetch was needed.'});return;}
       const extracted=await importJobFromUrl(url);
-      const match=calculateHonestMatch(extracted,masterResume);
+      const importState=useWizardStore.getState();if(!importState.isAuthenticated||importState.activeResumeId!==importProfileId)return;
+      if(masterResume)await prepareSemanticMatch(extracted,masterResume,{apiKey:geminiApiKey,resumeId:activeResumeId || undefined});
+      const currentState=useWizardStore.getState();if(!currentState.isAuthenticated||currentState.activeResumeId!==importProfileId)return;
+      const match=calculateHonestMatch(extracted,masterResume,{apiKey:geminiApiKey,resumeId:activeResumeId || undefined});
       const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
       // Imported opportunities use the shared workspace commit path.
       commitNewJobToWorkspace(fullJob);
@@ -215,21 +253,30 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     finally{setIsAutoImporting(false);}
   };
 
-  const filteredJobs = React.useMemo(() => {
-    const requiredTerms=expandOccupationSearchTermsLocally(searchQuery);
-    const scored=jobs.map(job=>{
-      const match=calculateHonestMatch(job,masterResume);
-      return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,eligibility:match.eligibility,_roleScore:matchAtsRole(job,searchQuery)};
-    }).filter(job=>{
-      if(!searchQuery.trim())return true;
-      if(!requiredTerms.length)return false;
-      const words=new Set((job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').split(/\s+/));
-      const normalized=' '+(job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ')+' ';
-      return requiredTerms.some(term=>term.includes(' ')?normalized.includes(' '+term+' '):words.has(term));
+  const scoredJobs=React.useMemo(()=>jobs.map(job=>{
+    const match=calculateHonestMatch(job,masterResume,{apiKey:geminiApiKey,resumeId:activeResumeId || undefined});
+    return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,eligibility:match.eligibility};
+  }),[jobs,masterResume,activeResumeId,geminiApiKey]);
+  const filteredJobs=React.useMemo(()=>{
+    const requiredTerms=expandOccupationSearchTermsLocally(debouncedSearchQuery);
+    const city=debouncedLocationFilter.trim().toLowerCase();
+    const filtered=scoredJobs.filter(job=>{
+      if(debouncedSearchQuery.trim()){
+        if(!requiredTerms.length)return false;
+        const words=new Set((job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ').split(/\\s+/));
+        const normalized=' '+(job.title+' '+job.jobDescriptionRaw).toLocaleLowerCase().replace(/[^\\p{L}\\p{N}+#.]+/gu,' ')+' ';
+        if(!requiredTerms.some(term=>term.includes(' ')?normalized.includes(' '+term+' '):words.has(term)))return false;
+      }
+      if(!city||/^(all|any|india)$/i.test(city))return true;
+      const location=(job.location||'').toLowerCase();
+      const remote=job.workplaceType==='Remote'||/\\bremote\\b|anywhere|all[- ]india|india[- ]wide/i.test(location);
+      return remote||location.includes(city);
     });
-    return rankAtsJobs(scored,searchQuery,optionalLocation);
-  },[jobs,searchQuery,masterResume,optionalLocation]);
-  const pagedJobs=React.useMemo(()=>paginateAtsJobs(filteredJobs,searchPage,10),[filteredJobs,searchPage]);
+    return rankAtsJobs(filtered,debouncedSearchQuery,debouncedLocationFilter);
+  },[scoredJobs,debouncedSearchQuery,debouncedLocationFilter]);
+  const pagedJobs=React.useMemo(()=>({jobs:filteredJobs.slice(0,searchPage*20),page:searchPage,totalPages:Math.max(1,Math.ceil(filteredJobs.length/20)),total:filteredJobs.length}),[filteredJobs,searchPage]);
+  React.useEffect(()=>{++searchRequestIdRef.current;setSearchPage(1);setExpandedJobId(null);setIsDiscoveringJobs(false);},[activeResumeId]);
+  React.useEffect(()=>{setSearchPage(1);},[debouncedSearchQuery,debouncedLocationFilter]);
 
 
   const handleSelectJob = async (job: JobPosting) => {
@@ -371,6 +418,12 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       return;
     }
 
+    const cleanedJD=cleanJobDescriptionHtml(customRawJD.trim());
+    if(cleanedJD.length<180){
+      addToast({type:'warning',title:'Incomplete Job Description',message:'BYOC will not save a partial JD or score it. Paste at least 180 characters of real responsibilities and qualifications, or use Share from the original job app.'});
+      return;
+    }
+
     // Check Rejection Collision for custom jobs as well
     const check = checkRejectionCollision(customCompany.trim(), customTitle.trim());
     if (check.isCollision && check.pastRecord) {
@@ -415,7 +468,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
         matchedKeywords: [],
         missingKeywords: [],
         experienceLevel: 'Unspecified',
-        jobDescriptionRaw: customRawJD.trim()
+        jobDescriptionRaw: cleanedJD
       },
       masterResume
     );
@@ -437,7 +490,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       matchedKeywords: honest.matchedKeywords,
       missingKeywords: honest.missingKeywords,
       experienceLevel: 'Unspecified',
-      jobDescriptionRaw: customRawJD.trim() // Mandatory Raw JD Caching
+      jobDescriptionRaw: cleanedJD // Mandatory clean raw JD cache
     };
 
     commitNewJobToWorkspace(newJob);
@@ -472,6 +525,243 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     }
   };
 
+  const renderJobCardRef=React.useRef<(job:JobPosting)=>React.ReactNode>(()=>null);
+  renderJobCardRef.current=(job:JobPosting)=>{
+
+            const preferredCityToken=debouncedLocationFilter.split(',')[0].trim().toLowerCase();
+            const locationScope=preferredCityToken&&job.location.toLowerCase().includes(preferredCityToken)?'Preferred City':/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(job.location)?'India-wide / Remote':'Other City';
+            const isSelected = selectedJobId === job.id;
+            const isUpgrade = Boolean(job.isRoleUpgrade);
+            const isPreviouslyTracked = isJobPreviouslyTracked(job.company, job.title);
+            const trackedRecord = applications.find(app => app.company.trim().toLowerCase() === job.company.trim().toLowerCase() && app.role.trim().toLowerCase() === job.title.trim().toLowerCase());
+            const isNotSelected = trackedRecord?.status === 'Rejected';
+            const historyBadge = trackedRecord ? (t(isNotSelected ? 'Not Selected' : 'Previously Applied') + ' · ' + t('Applied') + ' ' + new Date(trackedRecord.appliedDate).toLocaleDateString()) : t('Previously Applied');
+            const matchWarning = getMatchWarningMessage(job);
+
+            return (
+              <div
+                className={`p-5 rounded-3xl border transition-all relative overflow-hidden ${
+                  isPreviouslyTracked
+                    ? 'border-slate-700/50 bg-slate-900/40 opacity-55 grayscale-[.15]'
+                    : isUpgrade
+                    ? 'border-amber-500/80 bg-gradient-to-br from-slate-800 via-slate-800/90 to-amber-950/30 shadow-xl shadow-amber-950/40'
+                    : isSelected
+                    ? 'border-amber-500 bg-slate-800 shadow-xl shadow-amber-950/30 ring-1 ring-amber-500/50'
+                    : 'border-amber-500/20 bg-slate-800/70 hover:border-slate-700 hover:bg-[#0B0F24]/80'
+                }`}
+              >
+                {/* Glowing Top Accent for Role Upgrade */}
+                {isUpgrade && (
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-500" />
+                )}
+
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <span className="text-xs font-mono font-bold text-amber-400">
+                        {job.company}
+                      </span>
+                      <span className="text-slate-600">•</span>
+                      <span className="text-[11px] text-slate-400">{job.postedDate}</span>
+
+                      {/* Source Portal Chip */}
+                      <span className="px-2 py-0.5 rounded-full bg-slate-700/60 text-slate-300 border border-slate-600/50 text-[10px] font-mono font-semibold flex items-center gap-1">
+                        <Globe className="w-2.5 h-2.5 text-amber-400" />
+                        <span>{job.source}</span>
+                      </span>
+
+                      {/* Sourcing Collision Filter Tag */}
+                      {isPreviouslyTracked && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
+                          <BookmarkCheck className="w-3 h-3 text-amber-400" />
+                          <span>{historyBadge}</span>
+                        </span>
+                      )}
+
+                      {/* Distinct Glowing Visual Badge for Role Upgrade */}
+                      {isUpgrade && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
+                          <TrendingUp className="w-3 h-3 text-amber-400" />
+                          <span>⭐ Unlocked Career Upgrade</span>
+                        </span>
+                      )}
+
+                      {isSelected && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold font-mono">
+                          Target Selected
+                        </span>
+                      )}
+                    </div>
+
+                    <h3 className="text-base sm:text-lg font-bold text-white mb-2">
+                      {job.title}
+                    </h3>
+
+                    {/* Metadata tags */}
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mb-3">
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-slate-500" />
+                        {job.location} ({job.workplaceType})
+                      </span>
+                      <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">{t(locationScope)}</span>
+                      <span className="flex items-center gap-1 text-emerald-400 font-medium">
+                        <DollarSign className="w-3.5 h-3.5" />
+                        {job.salary}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Level: {job.experienceLevel}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Prototype percentage ring */}
+                  <div className="flex shrink-0 items-center justify-center">
+                    {resumeIngested && job.fitScore !== null ? (() => {
+                      const score=job.fitScore;
+                      const color=score>=70?'#10B981':'#F59E0B';
+                      const circumference=144.51;
+                      return <div className="flex flex-col items-center gap-1">
+                        <div className="relative w-[58px] h-[58px]">
+                        <svg viewBox="0 0 58 58" className="w-full h-full -rotate-90">
+                          <circle cx="29" cy="29" r="23" fill="none" stroke="rgba(203,213,225,.15)" strokeWidth="5"/>
+                          <circle cx="29" cy="29" r="23" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference*(1-score/100)}/>
+                        </svg>
+                        <span title={t('ATS Match %')} aria-label={t('ATS Match %')} className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums" style={{color}}>{score}%</span>
+                        </div>
+                        <span className="text-[9px] text-slate-400">{t('ATS Match %')}</span>
+                      </div>;
+                    })() : <span className={job.fitStatusText==='No JD'?'rounded-full border border-slate-600 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-300':'text-right text-xs text-amber-300 max-w-28'}>{t(job.fitStatusText || 'Score not available yet')}</span>}
+                  </div>
+                </div>
+                {matchWarning && (
+                  <div
+                    role="status"
+                    className="mt-4 mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-100"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                      <p className="leading-relaxed">{matchWarning}</p>
+                    </div>
+                    <p className="mt-1 pl-6 text-[11px] text-amber-200/80">
+                      This is an advisory only. You can continue to My Resume or mark the job as Applied.
+                    </p>
+                  </div>
+                )}
+
+                {/* Role Upgrade Analytical Micro-Gap Analysis Overlay */}
+                {isUpgrade && job.roleUpgradeReason && (
+                  <div className="mb-4 p-3 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-xs space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-300 text-[11px]">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Role-Growth Analysis ({job.pastTitleMatchRef || 'Senior -> Staff Upgrade'})</span>
+                    </div>
+                    <p className="text-slate-200 leading-snug">
+                      {job.roleUpgradeReason}
+                    </p>
+                    {job.roleUpgradeGapAnalysis && (
+                      <p className="text-amber-300/80 text-[11px] pt-1 border-t border-amber-500/20">
+                        <strong>Bridge Strategy:</strong> {job.roleUpgradeGapAnalysis}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Skills tags */}
+                <div className="flex flex-wrap gap-1.5 mb-4">
+                  {job.skillsRequired.map((s, i) => {
+                    const isMatched = job.matchedKeywords.includes(s);
+                    return (
+                      <span
+                        key={i}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-mono border ${
+                          isMatched
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                            : 'bg-slate-900 border-slate-700/80 text-slate-400'
+                        }`}
+                      >
+                        {isMatched && '✓ '}
+                        {s}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                {/* Raw JD Preview: hide the duplicate snippet while the full description is expanded */}
+                {expandedJobId!==job.id&&<p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-amber-500/20">
+                  {job.jobDescriptionRaw}
+                </p>}
+
+                <button type="button" onClick={()=>void handleToggleDetails(job)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
+                  <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
+                </button>
+                {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-ivory">{t('Full Job Description')}</h4>
+                    <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='hydrated-json'?'Verified from Embedded Job Data':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
+                  </div>
+                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">{t('Verify on Original Site')} ↗</a>}
+                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||t('No full job description was provided.')}</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
+                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700/50">
+                    {sanitizeExternalHttpUrl(job.url) && <a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-bold text-amber-100">{t('Apply on Company Site')} ↗</a>}
+                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const existing=applications.find(app=>app.jobId===job.id);const app=existing||applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="min-h-10 flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3 text-xs font-bold text-[#060812] disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
+                    <button type="button" onClick={()=>{setSelectedJobId(job.id);setActiveTab('vetting')}} className="min-h-10 flex-1 rounded-xl border border-slate-600 px-3 text-xs font-semibold text-slate-200">{t('Vetting Analysis')}</button>
+                  </div>
+                </div>}
+                {/* The job card has only the two primary actions; more context stays in See Details. */}
+                {expandedJobId !== job.id && (
+                  <div className="grid grid-cols-2 gap-2 border-t border-slate-700/50 pt-3">
+                    <button type="button" onClick={() => void handleOpenTailor(job)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] px-3 text-xs font-bold text-[#060812] disabled:opacity-40">
+                      <Sparkles className="h-3.5 w-3.5" /> {t('Tailor Resume')}
+                    </button>
+                    <button type="button" disabled={isPreviouslyTracked} onClick={() => void handleSaveJob(job)} className="min-h-11 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-100 disabled:opacity-40">
+                      {t('Save Job')}
+                    </button>
+                  </div>
+                )}
+
+                {editingUrlJobId === job.id && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (updateJobUrl(job.id, inlineUrlDraft)) {
+                        setEditingUrlJobId(null);
+                        setInlineUrlDraft('');
+                      }
+                    }}
+                    className="mt-2.5 flex items-center gap-2 pt-2.5 border-t border-slate-700/50"
+                  >
+                    <input
+                      type="url"
+                      value={inlineUrlDraft}
+                      onChange={(e) => setInlineUrlDraft(e.target.value)}
+                      placeholder="https://company.com/careers/role-id"
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold cursor-pointer"
+                    >
+                      Save Link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingUrlJobId(null)}
+                      className="px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white text-xs cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                )}
+              </div>
+            );
+  };
+  const renderMemoizedJobCard=React.useCallback((job:JobPosting)=>renderJobCardRef.current(job),[]);
+
   return (
     <div className="space-y-5 pb-20">
       {/* Top Header */}
@@ -496,9 +786,9 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
           <Search className="w-4 h-4 text-amber-400 absolute left-3 top-[2.35rem]" />
           <input type="text" role="combobox" aria-autocomplete="list" aria-expanded={occupationSuggestionsOpen&&occupationSuggestions.length>0} aria-controls="occupation-suggestions" aria-activedescendant={occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?'occupation-option-'+activeSuggestionIndex:undefined}
             value={searchQuery} onFocus={()=>setOccupationSuggestionsOpen(true)} onBlur={()=>setTimeout(()=>setOccupationSuggestionsOpen(false),150)} onChange={(e)=>{setSearchQuery(e.target.value);setSearchPage(1);setActiveSuggestionIndex(0);setOccupationSuggestionsOpen(true);}}
-            onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim().length>=2){e.preventDefault();const chosen=occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex]?occupationSuggestions[activeSuggestionIndex]:searchQuery.trim();setSearchQuery(chosen);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(chosen);}}}
+            onKeyDown={(e)=>{if(e.key==='Escape')setOccupationSuggestionsOpen(false);if(e.key==='ArrowDown'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.min(i+1,occupationSuggestions.length-1));}if(e.key==='ArrowUp'&&occupationSuggestionsOpen&&occupationSuggestions.length){e.preventDefault();setActiveSuggestionIndex(i=>Math.max(i-1,0));}if(e.key==='Enter'&&searchQuery.trim().length>=2){e.preventDefault();if(occupationSuggestionsOpen&&occupationSuggestions[activeSuggestionIndex])setSearchQuery(occupationSuggestions[activeSuggestionIndex]);setOccupationSuggestionsOpen(false);}}}
             placeholder={t('Enter job title')} className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-amber-500" />
-          {occupationSuggestionsOpen&&occupationSuggestions.length>0&&<div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">{occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={'occupation-option-'+i} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);void handleDiscoverJobs(suggestion);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/10 border-b border-amber-500/20 last:border-0">{suggestion}</button>)}</div>}
+          {occupationSuggestionsOpen&&occupationSuggestions.length>0&&<div id="occupation-suggestions" role="listbox" className="absolute z-30 top-full mt-1 left-0 right-0 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">{occupationSuggestions.map((suggestion,i)=><button key={suggestion} type="button" role="option" id={'occupation-option-'+i} aria-selected={i===activeSuggestionIndex} onMouseEnter={()=>setActiveSuggestionIndex(i)} onClick={()=>{setSearchQuery(suggestion);setOccupationSuggestionsOpen(false);}} className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-amber-500/10 border-b border-amber-500/20 last:border-0">{suggestion}</button>)}</div>}
         </div>
         <div className="relative">
           <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">{t('Enter preferred city')}</label>
@@ -509,6 +799,12 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
           {locationSuggestionsOpen&&locationSuggestions.length>0&&<div role="listbox" aria-label="City suggestions" className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl bg-[#0F1630] border border-amber-500/25 shadow-xl p-1">{locationSuggestions.map((city,i)=><button type="button" role="option" aria-selected={false} key={city} id={'city-option-'+i} onMouseDown={e=>e.preventDefault()} onClick={()=>{setOptionalLocation(city);setSearchPage(1);setCandidatePreferences({preferredLocations:[city]});setLocationSuggestionsOpen(false)}} className="block w-full text-left rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-amber-500/10">{city}</button>)}<span className="block px-2 py-1 text-[9px] text-slate-500">City results via OpenStreetMap</span></div>}
         </div>
         <button type="button" onClick={()=>void handleDiscoverJobs()} disabled={isDiscoveringJobs||!searchQuery.trim()} className="w-full sm:col-span-2 px-4 py-3 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:brightness-110 text-[#060812] text-sm font-extrabold shadow-lg shadow-amber-500/20 disabled:opacity-50">{isDiscoveringJobs?t('Loading employer boards…'):t('Search Jobs')}</button>
+        <div className="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-900/50 p-3 space-y-2">
+          <label className="block text-xs font-semibold text-slate-300">Custom Company Career Boards</label>
+          <div className="flex flex-col sm:flex-row gap-2"><input type="url" value={customCareerBoardUrl} onChange={event=>setCustomCareerBoardUrl(event.target.value)} placeholder="https://jobs.ashbyhq.com/company" className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder:text-slate-500"/><button type="button" onClick={saveCustomCareerBoard} disabled={!customCareerBoardUrl.trim()} className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200 disabled:opacity-40">Save Board</button></div>
+          {(candidatePreferences.customCareerBoardUrls||[]).length>0&&<div className="flex flex-wrap gap-2">{candidatePreferences.customCareerBoardUrls!.map(url=><span key={url} className="inline-flex items-center gap-1 rounded-full border border-slate-700 px-2.5 py-1 text-[10px] text-slate-300">{parseCustomAtsBoardUrl(url)?.company||url}<button type="button" aria-label="Remove custom board" onClick={()=>removeCustomCareerBoard(url)} className="text-slate-400 hover:text-rose-300"><X className="h-3 w-3"/></button></span>)}</div>}
+          <p className="text-[10px] text-slate-500">Supported public boards: Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Recruitee. Saved locally in your encrypted preferences.</p>
+        </div>
         <p className="sm:col-span-2 text-[11px] text-slate-400">Type at least 2 characters for city suggestions. {t('Search includes preferred-city, All-India and Remote employer roles.')}</p>
       </div>
 
@@ -673,7 +969,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
             </span>
           </div>
           <p className="text-[11px] text-slate-400">{liveSearchReport.locationNotice}</p>
-          <p className="text-[10px] text-slate-400">{t('Loaded')} {atsLoadedBoards}/{MULTI_ATS_BOARD_COUNT} {t('employer boards')} · {t('Found')} {liveSearchReport.totalFound} {t('live roles')}</p>
+          <p className="text-[10px] text-slate-400">{t('Loaded')} {atsLoadedBoards}/{atsTotalBoards} {t('employer boards')} · {t('Found')} {liveSearchReport.totalFound} {t('live roles')}</p>
           <p className="text-[10px] text-slate-400">{t('Highest ATS match scores first; role relevance and recency break ties.')}</p>
         </div>
       )}
@@ -715,245 +1011,18 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
             </div>
           )
         ) : (
-          pagedJobs.jobs.map((job) => {
-            const preferredCityToken=optionalLocation.split(',')[0].trim().toLowerCase();
-            const locationScope=preferredCityToken&&job.location.toLowerCase().includes(preferredCityToken)?'Preferred City':/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(job.location)?'India-wide / Remote':'Other City';
-            const isSelected = selectedJobId === job.id;
-            const isUpgrade = Boolean(job.isRoleUpgrade);
-            const isPreviouslyTracked = isJobPreviouslyTracked(job.company, job.title);
-            const trackedRecord = applications.find(app => app.company.trim().toLowerCase() === job.company.trim().toLowerCase() && app.role.trim().toLowerCase() === job.title.trim().toLowerCase());
-            const isNotSelected = trackedRecord?.status === 'Rejected';
-            const historyBadge = trackedRecord ? (t(isNotSelected ? 'Not Selected' : 'Previously Applied') + ' · ' + t('Applied') + ' ' + new Date(trackedRecord.appliedDate).toLocaleDateString()) : t('Previously Applied');
-            const matchWarning = getMatchWarningMessage(job);
-
-            return (
-              <div
-                key={job.id}
-                className={`p-5 rounded-3xl border transition-all relative overflow-hidden ${
-                  isPreviouslyTracked
-                    ? 'border-slate-700/50 bg-slate-900/40 opacity-55 grayscale-[.15]'
-                    : isUpgrade
-                    ? 'border-amber-500/80 bg-gradient-to-br from-slate-800 via-slate-800/90 to-amber-950/30 shadow-xl shadow-amber-950/40'
-                    : isSelected
-                    ? 'border-amber-500 bg-slate-800 shadow-xl shadow-amber-950/30 ring-1 ring-amber-500/50'
-                    : 'border-amber-500/20 bg-slate-800/70 hover:border-slate-700 hover:bg-[#0B0F24]/80'
-                }`}
-              >
-                {/* Glowing Top Accent for Role Upgrade */}
-                {isUpgrade && (
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-amber-500 to-amber-500" />
-                )}
-
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="text-xs font-mono font-bold text-amber-400">
-                        {job.company}
-                      </span>
-                      <span className="text-slate-600">•</span>
-                      <span className="text-[11px] text-slate-400">{job.postedDate}</span>
-
-                      {/* Source Portal Chip */}
-                      <span className="px-2 py-0.5 rounded-full bg-slate-700/60 text-slate-300 border border-slate-600/50 text-[10px] font-mono font-semibold flex items-center gap-1">
-                        <Globe className="w-2.5 h-2.5 text-amber-400" />
-                        <span>{job.source}</span>
-                      </span>
-
-                      {/* Sourcing Collision Filter Tag */}
-                      {isPreviouslyTracked && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
-                          <BookmarkCheck className="w-3 h-3 text-amber-400" />
-                          <span>{historyBadge}</span>
-                        </span>
-                      )}
-
-                      {/* Distinct Glowing Visual Badge for Role Upgrade */}
-                      {isUpgrade && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold font-mono tracking-wide flex items-center gap-1 shadow-sm">
-                          <TrendingUp className="w-3 h-3 text-amber-400" />
-                          <span>⭐ Unlocked Career Upgrade</span>
-                        </span>
-                      )}
-
-                      {isSelected && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold font-mono">
-                          Target Selected
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="text-base sm:text-lg font-bold text-white mb-2">
-                      {job.title}
-                    </h3>
-
-                    {/* Metadata tags */}
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mb-3">
-                      <span className="flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-slate-500" />
-                        {job.location} ({job.workplaceType})
-                      </span>
-                      <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">{t(locationScope)}</span>
-                      <span className="flex items-center gap-1 text-emerald-400 font-medium">
-                        <DollarSign className="w-3.5 h-3.5" />
-                        {job.salary}
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        Level: {job.experienceLevel}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Prototype percentage ring */}
-                  <div className="flex shrink-0 items-center justify-center">
-                    {resumeIngested && job.fitScore !== null ? (() => {
-                      const score=job.fitScore;
-                      const color=score>=70?'#10B981':'#F59E0B';
-                      const circumference=144.51;
-                      return <div className="flex flex-col items-center gap-1">
-                        <div className="relative w-[58px] h-[58px]">
-                        <svg viewBox="0 0 58 58" className="w-full h-full -rotate-90">
-                          <circle cx="29" cy="29" r="23" fill="none" stroke="rgba(203,213,225,.15)" strokeWidth="5"/>
-                          <circle cx="29" cy="29" r="23" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference*(1-score/100)}/>
-                        </svg>
-                        <span title={t('ATS Match %')} aria-label={t('ATS Match %')} className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums" style={{color}}>{score}%</span>
-                        </div>
-                        <span className="text-[9px] text-slate-400">{t('ATS Match %')}</span>
-                      </div>;
-                    })() : <div className="text-right text-xs text-amber-300 max-w-28">{t(job.fitStatusText || 'Score not available yet')}</div>}
-                  </div>
-                </div>
-                {matchWarning && (
-                  <div
-                    role="status"
-                    className="mt-4 mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-100"
-                  >
-                    <div className="flex items-start gap-2">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                      <p className="leading-relaxed">{matchWarning}</p>
-                    </div>
-                    <p className="mt-1 pl-6 text-[11px] text-amber-200/80">
-                      This is an advisory only. You can continue to My Resume or mark the job as Applied.
-                    </p>
-                  </div>
-                )}
-
-                {/* Role Upgrade Analytical Micro-Gap Analysis Overlay */}
-                {isUpgrade && job.roleUpgradeReason && (
-                  <div className="mb-4 p-3 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-xs space-y-1">
-                    <div className="flex items-center gap-1.5 font-bold text-amber-300 text-[11px]">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Role-Growth Analysis ({job.pastTitleMatchRef || 'Senior -> Staff Upgrade'})</span>
-                    </div>
-                    <p className="text-slate-200 leading-snug">
-                      {job.roleUpgradeReason}
-                    </p>
-                    {job.roleUpgradeGapAnalysis && (
-                      <p className="text-amber-300/80 text-[11px] pt-1 border-t border-amber-500/20">
-                        <strong>Bridge Strategy:</strong> {job.roleUpgradeGapAnalysis}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* Skills tags */}
-                <div className="flex flex-wrap gap-1.5 mb-4">
-                  {job.skillsRequired.map((s, i) => {
-                    const isMatched = job.matchedKeywords.includes(s);
-                    return (
-                      <span
-                        key={i}
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-mono border ${
-                          isMatched
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                            : 'bg-slate-900 border-slate-700/80 text-slate-400'
-                        }`}
-                      >
-                        {isMatched && '✓ '}
-                        {s}
-                      </span>
-                    );
-                  })}
-                </div>
-
-                {/* Raw JD Preview: hide the duplicate snippet while the full description is expanded */}
-                {expandedJobId!==job.id&&<p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed bg-slate-900/40 p-2.5 rounded-xl border border-amber-500/20">
-                  {job.jobDescriptionRaw}
-                </p>}
-
-                <button type="button" onClick={()=>void handleToggleDetails(job)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
-                  <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
-                </button>
-                {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-sm font-bold text-ivory">{t('Full Job Description')}</h4>
-                    <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='hydrated-json'?'Verified from Embedded Job Data':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
-                  </div>
-                  {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">{t('Verify on Original Site')} ↗</a>}
-                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||t('No full job description was provided.')}</p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
-                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
-                  </div>
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700/50">
-                    {sanitizeExternalHttpUrl(job.url) && <a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-bold text-amber-100">{t('Apply on Company Site')} ↗</a>}
-                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const existing=applications.find(app=>app.jobId===job.id);const app=existing||applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="min-h-10 flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3 text-xs font-bold text-[#060812] disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
-                    <button type="button" onClick={()=>{setSelectedJobId(job.id);setActiveTab('vetting')}} className="min-h-10 flex-1 rounded-xl border border-slate-600 px-3 text-xs font-semibold text-slate-200">{t('Vetting Analysis')}</button>
-                  </div>
-                </div>}
-                {/* The job card has only the two primary actions; more context stays in See Details. */}
-                {expandedJobId !== job.id && (
-                  <div className="grid grid-cols-2 gap-2 border-t border-slate-700/50 pt-3">
-                    <button type="button" onClick={() => void handleOpenTailor(job)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#EA580C] px-3 text-xs font-bold text-[#060812] disabled:opacity-40">
-                      <Sparkles className="h-3.5 w-3.5" /> {t('Tailor Resume')}
-                    </button>
-                    <button type="button" disabled={isPreviouslyTracked} onClick={() => void handleSaveJob(job)} className="min-h-11 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-100 disabled:opacity-40">
-                      {t('Save Job')}
-                    </button>
-                  </div>
-                )}
-
-                {editingUrlJobId === job.id && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (updateJobUrl(job.id, inlineUrlDraft)) {
-                        setEditingUrlJobId(null);
-                        setInlineUrlDraft('');
-                      }
-                    }}
-                    className="mt-2.5 flex items-center gap-2 pt-2.5 border-t border-slate-700/50"
-                  >
-                    <input
-                      type="url"
-                      value={inlineUrlDraft}
-                      onChange={(e) => setInlineUrlDraft(e.target.value)}
-                      placeholder="https://company.com/careers/role-id"
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500"
-                      required
-                    />
-                    <button
-                      type="submit"
-                      className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F59E0B] to-[#EA580C] hover:from-[#FBBF24] hover:to-[#F97316] text-[#060812] text-xs font-bold cursor-pointer"
-                    >
-                      Save Link
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingUrlJobId(null)}
-                      className="px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white text-xs cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </form>
-                )}
-              </div>
-            );
-          })
+          pagedJobs.jobs.map(job=>{
+          const preferredCityToken=debouncedLocationFilter.split(',')[0].trim().toLowerCase();
+          const locationScope=preferredCityToken&&job.location.toLowerCase().includes(preferredCityToken)?'Preferred City':/remote|anywhere|all[- ]india|india[- ]wide|^india$|india\s*\/\s*remote/i.test(job.location)?'India-wide / Remote':'Other City';
+          const trackedRecord=applications.find(app=>app.company.trim().toLowerCase()===job.company.trim().toLowerCase()&&app.role.trim().toLowerCase()===job.title.trim().toLowerCase());
+          const isPreviouslyTracked=isJobPreviouslyTracked(job.company,job.title);
+          const historyBadge=trackedRecord?(t(trackedRecord.status==='Rejected'?'Not Selected':'Previously Applied')+' · '+t('Applied')+' '+new Date(trackedRecord.appliedDate).toLocaleDateString()):t('Previously Applied');
+          return <MemoizedJobCard key={job.id} job={job} renderCard={renderMemoizedJobCard} expanded={expandedJobId===job.id} selected={selectedJobId===job.id} trackedRecord={trackedRecord} historyBadge={historyBadge} matchWarning={getMatchWarningMessage(job)} locationScope={locationScope} previouslyTracked={isPreviouslyTracked} upgrade={Boolean(job.isRoleUpgrade)} editing={editingUrlJobId===job.id} editDraft={editingUrlJobId===job.id?inlineUrlDraft:''} resumeIngested={resumeIngested} translate={t}/>;
+        })
         )}
         {filteredJobs.length>0&&<div className="flex items-center justify-center gap-4 py-3 border-t border-slate-800">
-          <button type="button" disabled={pagedJobs.page<=1} onClick={()=>setSearchPage(page=>Math.max(1,page-1))} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 disabled:opacity-40">{t('Previous')}</button>
-          <span className="text-xs text-slate-300">{t('Page')} {pagedJobs.page} {t('of')} {pagedJobs.totalPages}</span>
-          <button type="button" disabled={pagedJobs.page>=pagedJobs.totalPages} onClick={()=>setSearchPage(page=>Math.min(pagedJobs.totalPages,page+1))} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200 disabled:opacity-40">{t('Next')}</button>
+          <span className="text-xs text-slate-300">{t('Showing')} {pagedJobs.jobs.length} {t('of')} {pagedJobs.total}</span>
+          {pagedJobs.page<pagedJobs.totalPages&&<button type="button" onClick={()=>setSearchPage(page=>Math.min(pagedJobs.totalPages,page+1))} className="px-4 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-amber-200">{t('Load More')}</button>}
         </div>}
       </div>
 

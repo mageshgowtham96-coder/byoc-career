@@ -67,6 +67,12 @@ export interface MasterResume {
   };
 }
 
+export interface SavedResumeProfile {
+  id: string;
+  resume: MasterResume;
+  savedAt: string;
+}
+
 export interface JobVetting {
   cultureFit: number; // 0 - 100
   redFlags: string[];
@@ -301,6 +307,7 @@ export interface CandidatePreferences {
   preferredLocations: string[];
   portals: JobSourcePortal[];
   portalShortcuts?: PortalShortcut[];
+  customCareerBoardUrls?: string[];
   profession?: string;
   targetRole?: string;
   seniority?: string;
