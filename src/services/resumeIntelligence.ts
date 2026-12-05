@@ -109,7 +109,7 @@ function parseDate(value: string, end = false): number | null {
 export function calculateNonOverlappingExperienceYears(resume: MasterResume): number {
   const intervals = resume.experiences.flatMap(experience => {
     const start = parseDate(experience.startDate);
-    const end = parseDate(experience.endDate || (experience.isCurrent ? 'Present' : ''));
+    const end = parseDate(experience.endDate || (experience.isCurrent ? 'Present' : ''), true);
     return start !== null && end !== null && start <= end ? [{ start, end }] : [];
   }).sort((a, b) => a.start - b.start);
   const merged: Array<{ start: number; end: number }> = [];
