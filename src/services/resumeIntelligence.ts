@@ -72,7 +72,7 @@ export async function cacheResumeIntelligence(profile: ResumeIntelligenceProfile
 }
 
 export function createResumeContentHash(resume: MasterResume): string {
-  const source = resume.rawText || JSON.stringify(resume);
+  const source = JSON.stringify(resume);
   let hash = 2166136261;
   for (let index = 0; index < source.length; index += 1) hash = Math.imul(hash ^ source.charCodeAt(index), 16777619);
   return (hash >>> 0).toString(16).padStart(8, '0');
@@ -195,8 +195,9 @@ function buildDeterministicProfile(resumeId: string, contentHash: string, resume
     Math.max(1, totalBullets)) * 100);
   const skills = buildVerifiedSkills(resume, bullets);
   const raw = resume.rawText || '';
+  const normalizedRaw = ` ${raw.toLowerCase().replace(/[^a-z]+/g, ' ').trim()} `;
   const fluffPhrasesRemoved = FLUFF_PHRASES.filter(phrase =>
-    new RegExp(`\\\b${phrase.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}\\\b`, 'i').test(raw));
+    normalizedRaw.includes(` ${phrase.toLowerCase().replace(/[^a-z]+/g, ' ').trim()} `));
   const bulletsWithActionOrMetric = bullets.filter(item => ACTION_VERBS.test(item.originalText) || item.hasQuantifiedMetric).length;
   const signalToNoiseRatio = Math.round((bulletsWithActionOrMetric / Math.max(1, totalBullets)) * 100);
   const recentRole = resume.experiences[0];
