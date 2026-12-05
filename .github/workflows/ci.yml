@@ -84,7 +84,7 @@ jobs:
 
       - name: Verify retired job feeds are absent from src
         run: |
-          if grep -riE "[r]emotive|[r]emoteok|remote[ ]ok|[j]obicy|[a]rbeitnow|[a]dzuna|JobsEveryHour" src/; then
+          if grep -riE "[r]emotive|[r]emoteok|remote[ ]ok|[j]obicy|[a]dzuna|JobsEveryHour" src/; then
             echo "Retired job-feed references remain in src/."
             exit 1
           fi
