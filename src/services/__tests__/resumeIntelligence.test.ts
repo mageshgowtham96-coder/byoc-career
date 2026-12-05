@@ -84,6 +84,6 @@ describe('resume intelligence deterministic rules', () => {
     const profile = await analyzeResumeIntelligence('cache-test', makeResume(), undefined, { force: true });
     const cached = await getCachedResumeIntelligence('cache-test', createResumeContentHash(makeResume()));
     expect(cached).toEqual(profile);
-    expect(records.has(`cache-test:${createResumeContentHash(makeResume())}`)).toBe(true);
+    expect(records.has('dim24_v1:cache-test:' + createResumeContentHash(makeResume()))).toBe(true);
   });
 });
