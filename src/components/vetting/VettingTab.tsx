@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
+import { calculateHonestMatch, prepareSemanticMatch } from '../../services/jobSearchService';
 import { vetJobWithGemini, formatGeminiError } from '../../services/geminiService';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
@@ -20,14 +21,26 @@ export const VettingTab: React.FC = () => {
     selectedJobId,
     jobs,
     masterResume,
-    updateJobVetting,
+    activeResumeId,
     geminiApiKey,
+    updateJobVetting,
     setActiveTab,
     setTailoringJob,
     addToast
   } = useWizardStore();
 
-  const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
+  const selectedJobRecord = jobs.find((j) => j.id === selectedJobId) || null;
+  const selectedMatch = selectedJobRecord ? calculateHonestMatch(selectedJobRecord, masterResume, { apiKey: geminiApiKey, resumeId: activeResumeId || 'active-resume' }) : null;
+  const selectedJob = selectedJobRecord && selectedMatch ? { ...selectedJobRecord, fitScore: selectedMatch.score, fitStatusText: selectedMatch.statusText, matchedKeywords: selectedMatch.matchedKeywords, missingKeywords: selectedMatch.missingKeywords, eligibility: selectedMatch.eligibility } : selectedJobRecord;
+  const [semanticRevision,setSemanticRevision]=useState(0);
+  useEffect(()=>{
+    let mounted=true;
+    if(activeTab==='vetting'&&selectedJobRecord&&masterResume&&geminiApiKey.trim()&&selectedJobRecord.skillsRequired.length>0){
+      void prepareSemanticMatch(selectedJobRecord,masterResume,{apiKey:geminiApiKey,resumeId:activeResumeId||'active-resume'}).then(()=>{if(mounted)setSemanticRevision(value=>value+1);});
+    }
+    return()=>{mounted=false;};
+  },[activeTab,selectedJobId,selectedJobRecord?.jobDescriptionRaw,selectedJobRecord?.skillsRequired,masterResume,activeResumeId,geminiApiKey]);
+  void semanticRevision;
   const [isVettingLoading, setIsVettingLoading] = useState(false);
   const [vettingError, setVettingError] = useState<string | null>(null);
 
@@ -63,7 +76,7 @@ export const VettingTab: React.FC = () => {
       void runVetting();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedJobId]);
+  }, [activeTab, selectedJobId, activeResumeId]);
 
   // Action Gate Check
   if (!selectedJob) {
@@ -108,6 +121,7 @@ export const VettingTab: React.FC = () => {
   return (
     <div className="space-y-6 pb-8">
       <button type="button" onClick={() => setActiveTab('sourcing')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-500/20 bg-[#0B0F24] px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">← Back to Find Jobs</button>
+      <div className="rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-3 flex items-center justify-between gap-3"><span className="text-xs text-slate-400">Shared ATS Match</span><span className={selectedMatch?.statusText==='No JD'?'rounded-full border border-slate-600 bg-slate-800 px-3 py-1 text-xs text-slate-300':'text-sm font-bold text-amber-300'}>{selectedMatch?.statusText==='No JD'?'No JD':selectedMatch?.score==null?'—':selectedMatch.score+'%'}</span></div>
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

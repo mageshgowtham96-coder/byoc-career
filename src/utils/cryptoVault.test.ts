@@ -335,7 +335,7 @@ describe('Job Search Service', () => {
         stats: { wordCount: 0, pageCount: 1, charCount: 0, lastParsedDate: '', sourceFileName: '' }
       };
       const result = calculateHonestMatch(job, resume);
-      expect(result.score).toBe(50); // Weighted full-profile score; skills are one evidence category.
+      expect(result.score).toBe(53); // Deterministic stage-one evidence fallback without cached vectors.
       expect(result.matchedKeywords).toContain('TypeScript');
       expect(result.matchedKeywords).toContain('React');
       expect(result.missingKeywords).toContain('Node.js');

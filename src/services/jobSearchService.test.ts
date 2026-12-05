@@ -18,7 +18,7 @@ const makeJob = (overrides: Partial<JobPosting> = {}): JobPosting => ({
   workplaceType: 'Hybrid',
   salary: 'Undisclosed',
   postedDate: '2026-11-28',
-  jobDescriptionRaw: 'Build accessible React interfaces.',
+  jobDescriptionRaw: 'Responsibilities include building accessible React interfaces, implementing TypeScript components, collaborating with product and design teams, reviewing code, writing unit tests, maintaining quality and documenting software. Required qualifications include React, TypeScript, frontend development, testing, accessibility, communication and problem solving. Experience with component architecture and modern web development is preferred.',
   url: 'https://example.com/jobs/1',
   source: 'User Import',
   skillsRequired: ['React', 'TypeScript'],
@@ -118,10 +118,16 @@ describe('local job search', () => {
     expect(result.matchedKeywords).toEqual(expect.arrayContaining(['SQL', 'Excel', 'Fraud Investigation']));
   });
 
-  it('redistributes qualification weight when a job has no extracted skill pills', () => {
+  it('returns neutral No JD when extracted requirements are absent', () => {
     const result = calculateHonestMatch(makeJob({ skillsRequired: [] }), makeResume());
-    expect(result.score).not.toBeNull();
-    expect(result.statusText).toContain('Full-profile Match');
+    expect(result.score).toBeNull();
+    expect(result.statusText).toBe('No JD');
+  });
+
+  it('returns neutral No JD when the description is missing or too short', () => {
+    const result = calculateHonestMatch(makeJob({ jobDescriptionRaw: '' }), makeResume());
+    expect(result.score).toBeNull();
+    expect(result.statusText).toBe('No JD');
   });
 
   it('matches atomic tokens from compound skills without changing their displayed phrase', () => {

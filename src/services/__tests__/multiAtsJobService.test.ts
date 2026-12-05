@@ -7,6 +7,7 @@ import {
   matchAtsRole,
   MULTI_ATS_BOARD_COUNT,
   paginateAtsJobs,
+  parseCustomAtsBoardUrl,
   rankAtsJobs,
   searchMultiAtsJobs
 } from '../multiAtsJobService';
@@ -27,8 +28,22 @@ describe('multi ATS employer search',()=>{
   });
   afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 
-  it('defines the requested 31 employer boards',()=>{
-    expect(MULTI_ATS_BOARD_COUNT).toBe(31);
+  it('defines the configured public employer boards',()=>{
+    expect(MULTI_ATS_BOARD_COUNT).toBe(32);
+  });
+
+  it('extracts supported ATS provider and board slug from custom career URLs',()=>{
+    expect(parseCustomAtsBoardUrl('https://boards.greenhouse.io/acme')).toMatchObject({ats:'greenhouse',slug:'acme'});
+    expect(parseCustomAtsBoardUrl('https://jobs.eu.lever.co/contoso')).toMatchObject({ats:'lever',slug:'contoso',tenant:'eu'});
+    expect(parseCustomAtsBoardUrl('https://apply.workable.com/example/')).toMatchObject({ats:'workable',slug:'example'});
+    expect(parseCustomAtsBoardUrl('https://sample.recruitee.com/o/analyst')).toMatchObject({ats:'recruitee',slug:'sample'});
+    expect(parseCustomAtsBoardUrl('javascript:alert(1)')).toBeNull();
+    expect(parseCustomAtsBoardUrl('https://example.com/careers')).toBeNull();
+  });
+
+  it('defaults to incremental pages of twenty jobs',()=>{
+    const items=Array.from({length:25},(_,index)=>index);
+    expect(paginateAtsJobs(items)).toMatchObject({page:1,totalPages:2,total:25,jobs:items.slice(0,20)});
   });
 
   it('strips company-overview and benefits sections before retaining qualification sections',()=>{
@@ -137,9 +152,9 @@ describe('multi ATS employer search',()=>{
     const progress: {wave:string;completedBoards:number;jobs:JobPosting[]}[]=[];
     const result=await searchMultiAtsJobs('accountant','Chennai',null,event=>progress.push(event));
     expect(progress.map(item=>item.wave)).toEqual(['wave1','wave2']);
-    expect(progress[0].completedBoards).toBe(18);
-    expect(progress[1].completedBoards).toBe(31);
-    expect(result.loadedBoards).toBe(31);
-    expect(result.totalBoards).toBe(31);
+    expect(progress[0].completedBoards).toBe(19);
+    expect(progress[1].completedBoards).toBe(32);
+    expect(result.loadedBoards).toBe(32);
+    expect(result.totalBoards).toBe(32);
   });
 });
