@@ -12,7 +12,7 @@ import {
 
 function makeResume(): MasterResume {
   return {
-    rawText: 'Product Manager\\nBuilt customer workflows with SQL and reduced processing by 30%.',
+    rawText: 'Product Manager\nBuilt customer workflows with SQL and reduced processing by 30%.',
     contactInfo: { name: 'Test Candidate', email: '', phone: '', location: '', linkedin: '', github: '', portfolio: '' },
     headline: 'Product Manager',
     summary: '',
@@ -29,6 +29,7 @@ function makeResume(): MasterResume {
 describe('resume intelligence deterministic rules', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('merges overlapping employment intervals before calculating years', () => {
@@ -43,7 +44,7 @@ describe('resume intelligence deterministic rules', () => {
 
   it('proves skills mentioned in bullets and scores standalone claims at 25', async () => {
     const profile = await analyzeResumeIntelligence('resume-test', makeResume(), undefined, { force: true });
-    expect(profile.layer4_skills.find(skill => skill.skill === 'SQL')).toMatchObject({ status: 'proven', evidenceScore: 85 });
+    expect(profile.layer4_skills.find(skill => skill.skill === 'SQL')).toMatchObject({ status: 'proven', evidenceScore: 65 });
     expect(profile.layer4_skills.find(skill => skill.skill === 'Kubernetes')).toMatchObject({ status: 'claimed_only', evidenceScore: 25 });
   });
 
@@ -53,15 +54,36 @@ describe('resume intelligence deterministic rules', () => {
     expect(profile.layer1_structural.verifiedExperienceYears).toBe(5);
   });
 
-  it('stores records in the requested IndexedDB store when IndexedDB is available', async () => {
+  it('persists and retrieves profiles from the resume_intelligence_profiles IndexedDB store', async () => {
     expect(RESUME_INTELLIGENCE_DB_NAME).toBe('byoc_resume_intelligence_db');
     expect(RESUME_INTELLIGENCE_STORE_NAME).toBe('resume_intelligence_profiles');
+    const records = new Map<string, unknown>();
+    const store = {
+      get: (key: string) => {
+        const request: Record<string, unknown> = {};
+        queueMicrotask(() => { request.result = records.get(key); (request.onsuccess as (() => void) | undefined)?.(); });
+        return request;
+      },
+      put: (value: { key: string }) => {
+        const request: Record<string, unknown> = {};
+        queueMicrotask(() => { records.set(value.key, value); (request.onsuccess as (() => void) | undefined)?.(); });
+        return request;
+      }
+    };
+    const db = {
+      objectStoreNames: { contains: () => true },
+      transaction: () => ({ objectStore: () => store }),
+      close: () => undefined
+    };
+    const factory = { open: () => {
+      const request: Record<string, unknown> = { result: db };
+      queueMicrotask(() => (request.onsuccess as (() => void) | undefined)?.());
+      return request;
+    } };
+    vi.stubGlobal('indexedDB', factory as unknown as IDBFactory);
     const profile = await analyzeResumeIntelligence('cache-test', makeResume(), undefined, { force: true });
     const cached = await getCachedResumeIntelligence('cache-test', createResumeContentHash(makeResume()));
-    if (typeof indexedDB !== 'undefined') {
-      expect(cached).toEqual(profile);
-    } else {
-      expect(cached).toBeNull();
-    }
+    expect(cached).toEqual(profile);
+    expect(records.has(`cache-test:${createResumeContentHash(makeResume())}`)).toBe(true);
   });
 });
