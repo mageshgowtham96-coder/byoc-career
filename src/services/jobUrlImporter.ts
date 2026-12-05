@@ -364,6 +364,7 @@ async function importJobFromUrlUncached(url: string): Promise<JobPosting> {
 
 /** Deterministic extraction from user-provided clipboard/share text; never invokes an AI provider. */
 export type ParsedPastedJobDescription = {
+  jobSections: ReturnType<typeof structureJobDescription>;
   title: string;
   company: string;
   location: string;
@@ -394,5 +395,5 @@ export function parsePastedJobDescription(text: string): ParsedPastedJobDescript
         : /\b(on[- ]?site|in[- ]office|office[- ]based|in person|work(?:ing)? at (?:the )?office)\b/i.test(normalized)
           ? 'On-site'
           : 'Unspecified';
-  return { title, company, location, skills, workplaceType };
+  return { title, company, location, skills, workplaceType, jobSections:sections };
 }

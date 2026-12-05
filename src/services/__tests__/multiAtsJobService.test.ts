@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { structureJobDescription } from '../jobDescriptionStructure';
 import {
   clearMultiAtsCache,
   expandOccupationSearchTermsLocally,
@@ -66,7 +67,7 @@ describe('multi ATS employer search',()=>{
       .toBe('Required skills\n• Payroll');
   });
 
-  it('extracts concise qualification phrases instead of generic description words',()=>{
+  it('splits JD requirement, preferred and responsibility sections and excludes perks',()=>{\n    const sections=structureJobDescription('Requirements:\\n• AML screening\\nPreferred Skills:\\n• SQL\\nResponsibilities:\\n• Investigate alerts\\nSenior role\\nBenefits:\\n• Free lunch\\nEqual Opportunity Employer');\n    expect(sections.mustHaveSkills).toContain('AML screening');expect(sections.preferredSkills).toContain('SQL');expect(sections.coreResponsibilities).toContain('Investigate alerts');expect(sections.scoringText).not.toMatch(/Free lunch|Equal Opportunity/i);expect(sections.seniorityLevel).toBe('senior');\n  });\n\n  it('extracts concise qualification phrases instead of generic description words',()=>{
     const pills=extractQualificationPills([
       'Role overview: Join the team and work with partners.',
       'Requirements:',
