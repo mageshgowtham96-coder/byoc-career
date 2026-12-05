@@ -10,6 +10,7 @@ import {
 import { formatGeminiError, parseResumeWithGemini } from '../../services/geminiService';
 import { safeRemoveItem, wipeCachedFormData } from '../../utils/storagePersistence';
 import { ExtractionLoadingSkeleton } from './ExtractionLoadingSkeleton';
+import { copyTextToClipboard } from '../../utils/clipboard';
 import { ChakraLogo } from '../ChakraLogo';
 import type { MasterResume, ExperienceItem, TailoredArtifact } from '../../types';
 import {
@@ -27,13 +28,18 @@ import {
   ArrowRight,
   PlusCircle,
   Wrench,
-  Gauge
+  Gauge,
+  Eye,
+  Copy
 } from 'lucide-react';
 
 export const IntakeTab: React.FC = () => {
   const { t } = useIndianLanguage();
   const {
     masterResume,
+    savedResumeProfiles,
+    activeResumeId,
+    selectResumeProfile,
     user,
     geminiApiKey,
     stagedParsedResume,
@@ -64,6 +70,8 @@ export const IntakeTab: React.FC = () => {
   const manualPasteRef = useRef<HTMLTextAreaElement>(null);
 
   // Clear Master Resume Confirmation State
+  const [inspectResumeId, setInspectResumeId] = useState<string | null>(null);
+  const inspectedProfile = savedResumeProfiles.find(profile => profile.id === inspectResumeId) || null;
   const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
   const [showReplaceMasterConfirm, setShowReplaceMasterConfirm] = useState(false);
   const [showUploadReplace, setShowUploadReplace] = useState(false);
@@ -389,6 +397,26 @@ export const IntakeTab: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Saved resume profiles are encrypted in the local vault. */}
+      {savedResumeProfiles.length > 0 && (
+        <section className="rounded-2xl border border-amber-500/20 bg-[#0B0F24]/70 p-4 space-y-3">
+          <div><h3 className="text-sm font-bold text-white">Saved Resume Profiles ({savedResumeProfiles.length})</h3><p className="text-xs text-slate-400">Choose the profile used by Find Jobs, Vetting and Tailoring.</p></div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {savedResumeProfiles.map(profile => (
+              <article key={profile.id} className={`rounded-xl border p-3 ${profile.id === activeResumeId ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-slate-700 bg-slate-900/50'}`}>
+                <div className="font-semibold text-sm text-white">{profile.resume.contactInfo.name || profile.resume.headline || 'Resume Profile'}</div>
+                <p className="text-xs text-amber-300 mt-1">{profile.resume.headline || profile.resume.experiences[0]?.role || 'Role not extracted'}</p>
+                <p className="text-[11px] text-slate-400 mt-1">{profile.resume.experiences.length} roles · {[...profile.resume.skills.technical,...profile.resume.skills.tools,...profile.resume.skills.domains].length} skills</p>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {profile.id !== activeResumeId ? <button type="button" onClick={() => selectResumeProfile(profile.id)} className="rounded-lg bg-amber-500/15 border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200">Use Profile</button> : <span className="rounded-lg border border-emerald-500/30 px-3 py-2 text-xs font-semibold text-emerald-300">Active Profile</span>}
+                  <button type="button" onClick={() => setInspectResumeId(profile.id)} className="inline-flex items-center gap-1 rounded-lg border border-slate-600 px-3 py-2 text-xs text-slate-200"><Eye className="w-3.5 h-3.5"/> Inspect Parsed Resume</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Mandatory Review Gate (If Staged File Exists) */}
       {stagedParsedResume && (
@@ -1049,6 +1077,18 @@ export const IntakeTab: React.FC = () => {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {inspectedProfile && (
+        <div data-byoc-modal="true" className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center">
+          <section role="dialog" aria-modal="true" aria-labelledby="inspect-resume-title" className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-amber-500/30 bg-[#0B0F24] p-4 sm:p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3"><div><h3 id="inspect-resume-title" className="text-lg font-bold text-white">Inspect Parsed Resume</h3><p className="text-xs text-amber-300">{inspectedProfile.resume.contactInfo.name} · {inspectedProfile.resume.headline}</p></div><button type="button" onClick={() => setInspectResumeId(null)} className="rounded-lg border border-slate-600 px-3 py-2 text-xs text-slate-200">Close</button></div>
+            <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-300 mb-1">Role Titles</h4><p className="text-sm text-slate-200 whitespace-pre-wrap">{[inspectedProfile.resume.headline,...inspectedProfile.resume.experiences.map(item => item.role)].filter(Boolean).join('\n') || 'None extracted'}</p></div>
+            <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-300 mb-1">Core Skills</h4><p className="text-sm text-slate-200 whitespace-pre-wrap">{[...new Set([...inspectedProfile.resume.skills.technical,...inspectedProfile.resume.skills.tools,...inspectedProfile.resume.skills.domains,...inspectedProfile.resume.skills.soft])].join(', ') || 'None extracted'}</p></div>
+            <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-300 mb-1">Experience Bullets</h4>{inspectedProfile.resume.experiences.map((experience,index)=><div key={experience.id || index} className="mb-3"><p className="text-xs font-semibold text-amber-200">{experience.role} — {experience.company}</p><ul className="list-disc pl-5 text-sm text-slate-200 space-y-1">{experience.bullets.map((bullet,bulletIndex)=><li key={bulletIndex}>{bullet}</li>)}</ul></div>)}</div>
+            <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-300 mb-1">Raw Text</h4><pre className="whitespace-pre-wrap break-words rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-300">{inspectedProfile.resume.rawText || 'No raw text retained'}</pre></div>
+            <button type="button" onClick={async()=>{const resume=inspectedProfile.resume;const diagnostic={profileId:inspectedProfile.id,name:resume.contactInfo.name,roleTitles:[resume.headline,...resume.experiences.map(item=>item.role)],coreSkills:{technical:resume.skills.technical,tools:resume.skills.tools,domains:resume.skills.domains,soft:resume.skills.soft},experienceBullets:resume.experiences.map(item=>({company:item.company,role:item.role,bullets:item.bullets})),rawText:resume.rawText};const copied=await copyTextToClipboard(JSON.stringify(diagnostic,null,2));addToast({type:copied?'success':'warning',message:copied?'Parsed resume diagnostic JSON copied.':'Clipboard unavailable; copy the parsed text manually.'});}} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-500 px-4 text-sm font-bold text-slate-950"><Copy className="w-4 h-4"/> Copy Diagnostic JSON</button>
+          </section>
         </div>
       )}
     </div>

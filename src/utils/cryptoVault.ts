@@ -12,7 +12,7 @@
  * 5. Wrong-passphrase and ciphertext tamper detection.
  */
 
-import type { CareerApplicationFormState, EmailInteraction } from '../types';
+import type { CareerApplicationFormState, EmailInteraction, SavedResumeProfile } from '../types';
 
 export const VAULT_STORAGE_KEY = 'byoc_secure_vault_envelope';
 export const ACTIVE_MVK_SESSION_STORAGE_KEY = 'byoc_active_mvk_session';
@@ -72,6 +72,8 @@ export interface VaultEnvelope {
 export interface DecryptedVaultData {
   geminiApiKey?: string;
   masterResume: any | null;
+  savedResumeProfiles?: SavedResumeProfile[];
+  activeResumeId?: string | null;
   careerFormDraft?: CareerApplicationFormState | null;
   emailInteractions?: EmailInteraction[];
   jobs: any[];

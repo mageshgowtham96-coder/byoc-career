@@ -391,6 +391,7 @@ function hasCustomCandidatePreferences(prefs: any): boolean {
   if (!prefs || typeof prefs !== 'object') return false;
   return Boolean(
     (Array.isArray(prefs.preferredLocations) && prefs.preferredLocations.length > 0) ||
+      (Array.isArray(prefs.customCareerBoardUrls) && prefs.customCareerBoardUrls.length > 0) ||
       prefs.noticePeriod ||
       prefs.expectedCtc ||
       prefs.currentCtc ||
