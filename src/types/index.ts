@@ -121,7 +121,6 @@ export interface JobPosting {
   domainAnchors?: string[];
   synthesizedSeniority?: 'junior'|'mid'|'senior'|'lead';
   jobSections?: { mustHaveSkills:string[]; preferredSkills:string[]; coreResponsibilities:string[]; seniorityLevel:'junior'|'mid'|'senior'|'lead'|'unspecified'; scoringText:string };
-  synthesizedSeniority?: 'junior'|'mid'|'senior'|'lead';
   department?: string;
   experienceLevel: 'Entry' | 'Mid' | 'Senior' | 'Staff' | 'Lead' | 'Unspecified';
   vetting?: JobVetting;
