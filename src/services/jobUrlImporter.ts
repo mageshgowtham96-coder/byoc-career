@@ -11,6 +11,7 @@ export interface ParsedJobDetails {
   location: string;
   workplaceType: JobPosting['workplaceType'];
   skillsRequired: string[];
+  jobSections?: ReturnType<typeof structureJobDescription>;
   jobDescriptionRaw: string;
   extractionSource: Exclude<JobExtractionSource, 'manual'>;
 }
@@ -170,12 +171,12 @@ function locationValue(value: unknown): string {
   return [address.addressLocality, address.addressRegion, address.addressCountry, obj.name].map(textValue).filter(Boolean).join(', ');
 }
 function makeDetails(title: string, company: string, location: string, description: string, source: ParsedJobDetails['extractionSource'], remote = false): ParsedJobDetails | null {
-  const clean = meaningful(description);
+  const clean = meaningful(description), sections=structureJobDescription(clean);
   if (!validTitle(title) || clean.length < MIN_DESCRIPTION_LENGTH || BLOCKED.test(clean)) return null;
   return {
     title: title.trim(), company: company.trim() || 'Company not listed', location: location || 'Location unspecified',
     workplaceType: remote ? 'Remote' : /\bremote\b/i.test(location + ' ' + clean) ? 'Remote' : /\bhybrid\b/i.test(clean) ? 'Hybrid' : 'Unspecified',
-    skillsRequired: [...new Set([...structureJobDescription(clean).mustHaveSkills,...structureJobDescription(clean).preferredSkills,...extractQualificationPhrases(clean)])].slice(0,50),
+    jobSections:sections, skillsRequired: [...new Set([...sections.mustHaveSkills,...sections.preferredSkills,...extractQualificationPhrases(clean)])].slice(0,50),
     jobDescriptionRaw: clean, extractionSource: source
   };
 }
@@ -357,7 +358,7 @@ async function importJobFromUrlUncached(url: string): Promise<JobPosting> {
     location: details.location, workplaceType: details.workplaceType, salary: 'Undisclosed',
     postedDate: 'Imported just now', jobDescriptionRaw: details.jobDescriptionRaw, url,
     source: 'URL Auto-Import', extractionSource: details.extractionSource,
-    skillsRequired: details.skillsRequired, fitScore: null, eligibility: extractWorkAuthorizationEligibility(details.jobDescriptionRaw), matchedKeywords: [],
+    skillsRequired: details.skillsRequired, jobSections:details.jobSections, fitScore: null, eligibility: extractWorkAuthorizationEligibility(details.jobDescriptionRaw), matchedKeywords: [],
     missingKeywords: [], experienceLevel: 'Unspecified'
   };
 }
@@ -395,5 +396,5 @@ export function parsePastedJobDescription(text: string): ParsedPastedJobDescript
         : /\b(on[- ]?site|in[- ]office|office[- ]based|in person|work(?:ing)? at (?:the )?office)\b/i.test(normalized)
           ? 'On-site'
           : 'Unspecified';
-  return { title, company, location, skills, workplaceType, jobSections:sections };
+  return { title, company, location, skills, workplaceType, jobSections:sec };
 }
