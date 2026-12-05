@@ -71,6 +71,13 @@ export async function cacheResumeIntelligence(profile: ResumeIntelligenceProfile
   }
 }
 
+export function createResumeId(resume: MasterResume): string {
+  let hash = 2166136261;
+  const source = resume.rawText || JSON.stringify({ headline: resume.headline, name: resume.contactInfo?.name });
+  for (let index = 0; index < source.length; index += 1) hash = Math.imul(hash ^ source.charCodeAt(index), 16777619);
+  return 'resume-' + (hash >>> 0).toString(36);
+}
+
 export function createResumeContentHash(resume: MasterResume): string {
   const source = JSON.stringify(resume);
   let hash = 2166136261;
