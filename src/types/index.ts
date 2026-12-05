@@ -114,6 +114,8 @@ export interface JobPosting {
   eligibility?: WorkAuthorizationEligibility;
   matchedKeywords: string[];
   missingKeywords: string[];
+  matchedSkills?: string[];
+  missingSkills?: string[];
   department?: string;
   experienceLevel: 'Entry' | 'Mid' | 'Senior' | 'Staff' | 'Lead' | 'Unspecified';
   vetting?: JobVetting;

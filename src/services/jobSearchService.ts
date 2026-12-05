@@ -244,14 +244,14 @@ function requirementSupported(requirement:string,profileText:string,profileToken
   return Boolean(group&&group.some(alias=>profileText.includes(normalizeMatchText(alias))));
 }
 export function calculateHonestMatch(job: JobPosting, masterResume: MasterResume | null, options: MatchOptions = {}): {
-  score: number | null; statusText: string; matchedKeywords: string[]; missingKeywords: string[];
+  score: number | null; statusText: string; matchedKeywords: string[]; missingKeywords: string[]; matchedSkills:string[]; missingSkills:string[];
   eligibility?: { countryRestricted: boolean; countries: string[]; clause: string };
 } {
   const description=(job.jobDescriptionRaw||'').trim();
   const eligibility=extractWorkAuthorizationEligibility(description);
   const qualifications=[...new Set((job.skillsRequired||[]).map(skill=>skill.trim()).filter(skill=>skill.length>1&&matchTokens(normalizeMatchText(skill)).length>0))];
-  if(!description||qualifications.length===0)return {score:null,statusText:'No JD',matchedKeywords:[],missingKeywords:[],eligibility};
-  if(!masterResume)return {score:null,statusText:'Insufficient profile data',matchedKeywords:[],missingKeywords:qualifications,eligibility};
+  if(!description||qualifications.length===0)return {score:null,statusText:'No JD',matchedKeywords:[],missingKeywords:[],matchedSkills:[],missingSkills:[],eligibility};
+  if(!masterResume)return {score:null,statusText:'Insufficient profile data',matchedKeywords:[],missingKeywords:qualifications,matchedSkills:[],missingSkills:qualifications,eligibility};
   const experienceEvidence=(masterResume.experiences||[]).flatMap(exp=>[exp.role,exp.company,...(exp.bullets||[])]).join(' ');
   const profileParts=[masterResume.headline,masterResume.summary,experienceEvidence,...(masterResume.skills?.technical||[]),...(masterResume.skills?.domains||[]),...(masterResume.skills?.tools||[]),...(masterResume.skills?.soft||[]),...(masterResume.certifications||[]).map(cert=>cert.name),masterResume.rawText||''].filter(Boolean);
   const profileText=normalizeMatchText(profileParts.join(' '));
@@ -270,7 +270,8 @@ export function calculateHonestMatch(job: JobPosting, masterResume: MasterResume
   const pair=semanticPairMemory.get(resumeKey+'|'+jobKey);
   const semantic=pair?Math.max(0,Math.min(100,Math.round(cosineSimilarity(pair.resumeVector,pair.jobVector)*100))):null;
   const score=semantic===null?stageOne:Math.round(stageOne*0.4+semantic*0.6);
-  return {score,statusText:semantic===null?score+'% Evidence Match (semantic unavailable)':score+'% Hybrid Match',matchedKeywords:matchedQualifications.slice(0,40),missingKeywords:missingQualifications.slice(0,40),eligibility};
+  const matchedSkills=matchedQualifications.slice(0,40),missingSkills=missingQualifications.slice(0,40);
+  return {score,statusText:semantic===null?score+'% Evidence Match (semantic unavailable)':score+'% Hybrid Match',matchedKeywords:matchedSkills,missingKeywords:missingSkills,matchedSkills,missingSkills,eligibility};
 }
 
 export function buildLocationScopeNotice(location?: string): string {

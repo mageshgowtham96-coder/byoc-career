@@ -100,6 +100,13 @@ describe('multi ATS employer search',()=>{
     expect(matchAtsRole(job('Operations Associate','Mumbai','Coordinate supply chain operations and vendor coordination'), 'Supply Chain')).toBe(25);
   });
 
+  it('expands equivalent occupation titles and domain terminology locally without widening generic role nouns',()=>{
+    expect(expandOccupationSearchTermsLocally('Customer Service Representative')).toEqual(expect.arrayContaining(['customer support agent','client services associate','contact center representative']));
+    expect(expandOccupationSearchTermsLocally('AML Analyst')).toEqual(expect.arrayContaining(['fraud investigator','financial crime analyst','kyc analyst']));
+    expect(expandOccupationSearchTermsLocally('Analyst')).toEqual([]);
+    expect(matchAtsRole(job('Customer Support Agent','Chennai','Resolve client queries'),'Customer Service Representative')).toBeGreaterThan(0);
+  });
+
   it('requires an occupation qualifier instead of matching generic role nouns alone',()=>{
     expect(expandOccupationSearchTermsLocally('Senior Fraud Analyst')).toEqual(expect.arrayContaining(['fraud','fraud detection','financial crime']));
     expect(expandOccupationSearchTermsLocally('Analyst')).toEqual([]);

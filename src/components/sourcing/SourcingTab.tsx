@@ -58,6 +58,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     selectedJobId,
     setSelectedJobId,
     masterResume,
+    savedResumeProfiles,
     activeResumeId,
     geminiApiKey,
     hasMasterResume,
@@ -233,7 +234,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       if(masterResume)await prepareSemanticMatch(extracted,masterResume,{apiKey:geminiApiKey,resumeId:activeResumeId || undefined});
       const currentState=useWizardStore.getState();if(!currentState.isAuthenticated||currentState.activeResumeId!==importProfileId)return;
       const match=calculateHonestMatch(extracted,masterResume,{apiKey:geminiApiKey,resumeId:activeResumeId || undefined});
-      const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
+      const fullJob={...extracted,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitStatusText:match.statusText,eligibility:match.eligibility};
       // Imported opportunities use the shared workspace commit path.
       commitNewJobToWorkspace(fullJob);
       setJobUrlInput('');setJobImportStatus(t('Job imported successfully. Full description is available for on-device matching.'));
@@ -255,7 +256,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
 
   const scoredJobs=React.useMemo(()=>jobs.map(job=>{
     const match=calculateHonestMatch(job,masterResume,{apiKey:geminiApiKey,resumeId:activeResumeId || undefined});
-    return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,eligibility:match.eligibility};
+    return {...job,fitScore:masterResume?match.score:null,fitStatusText:match.statusText,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,eligibility:match.eligibility};
   }),[jobs,masterResume,activeResumeId,geminiApiKey]);
   const filteredJobs=React.useMemo(()=>{
     const requiredTerms=expandOccupationSearchTermsLocally(debouncedSearchQuery);
@@ -702,8 +703,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                   {sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">{t('Verify on Original Site')} ↗</a>}
                   <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||t('No full job description was provided.')}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.matchedKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.matchedKeywords.length===0&&<p className="text-xs text-slate-500">No matched qualifications identified.</p>}</div>
-                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Qualifications')}</h5><ul className="space-y-1 text-xs text-slate-300">{job.missingKeywords.map(k=><li key={k}>• {k}</li>)}</ul>{job.missingKeywords.length===0&&<p className="text-xs text-slate-500">No missing qualifications identified.</p>}</div>
+                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Skills · Resume Evidence')}</h5><ul className="space-y-1 text-xs text-slate-300">{(job.matchedSkills||job.matchedKeywords).map(k=><li key={k}>✓ {k}</li>)}</ul>{(job.matchedSkills||job.matchedKeywords).length===0&&<p className="text-xs text-slate-500">No supported skill matches found.</p>}</div>
+                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Skills · Not evidenced in Resume')}</h5><ul className="space-y-1 text-xs text-slate-300">{(job.missingSkills||job.missingKeywords).map(k=><li key={k}>− {k}</li>)}</ul>{(job.missingSkills||job.missingKeywords).length===0&&<p className="text-xs text-slate-500">No extracted requirements are missing.</p>}</div>
                   </div>
                   <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700/50">
                     {sanitizeExternalHttpUrl(job.url) && <a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-bold text-amber-100">{t('Apply on Company Site')} ↗</a>}
@@ -977,7 +978,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       {/* Opportunities List */}
       <div className="space-y-4">
         {liveSearchReport&&<p className="text-[11px] text-amber-200">Loaded {atsLoadedBoards}/{MULTI_ATS_BOARD_COUNT} employer boards · Found {liveSearchReport.totalFound} live roles</p>}
-        {filteredJobs.length === 0 ? (
+        {resumeIngested&&<div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-3 text-sm font-semibold text-amber-100 shadow-sm"><span className="rounded-full bg-amber-400 p-1"><FileText className="h-3.5 w-3.5 text-slate-950"/></span><span>Active Resume: {savedResumeProfiles.find(profile=>profile.id===activeResumeId)?.resume.stats.sourceFileName||savedResumeProfiles.find(profile=>profile.id===activeResumeId)?.resume.contactInfo.name||savedResumeProfiles.find(profile=>profile.id===activeResumeId)?.resume.headline||'Current Resume'}</span></div>}
+      {filteredJobs.length === 0 ? (
           jobs.length === 0 ? (
             <div className="p-10 rounded-3xl bg-slate-800/50 border border-slate-700/80 text-center max-w-xl mx-auto my-6">
               <div className="w-14 h-14 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center mx-auto mb-4">
