@@ -1,5 +1,6 @@
 export type OwnershipTier = 'owner_builder' | 'contributor_executor' | 'passive_participant';
 export type RecencyTier = 'current_role' | 'recent_3yr' | 'older';
+export type DimensionRecencyTier = 'active' | 'aging' | 'stale';
 
 export interface CausalityBullet {
   bulletId: string;
@@ -59,7 +60,7 @@ export interface VerifiedSkillDetailedItem {
   skill: string;
   category: 'technical' | 'domain' | 'leadership' | 'tooling' | 'compliance';
   evidenceCount: number;
-  recencyTier: RecencyTier;
+  recencyTier: DimensionRecencyTier;
   verifiedInExperience: boolean;
   matchedRoles: Array<string>;
 }

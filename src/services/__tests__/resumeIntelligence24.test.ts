@@ -1,0 +1,94 @@
+import React, { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MasterResume } from '../../types';
+import type { ResumeIntelligenceProfile } from '../../types/resumeIntelligence';
+import { analyzeResumeIntelligence, assertAll24DimensionsPresent, cacheResumeIntelligence, createResumeContentHash, getCachedResumeIntelligence, matchesSkillBoundary } from '../resumeIntelligence';
+import { MasterResumeIntelligenceInspector } from '../../components/intake/IntakeTab';
+
+function makeResume(): MasterResume {
+  return {
+    rawText: 'Senior Product Manager. Banking domain. Built SQL and R reporting workflows, delivered 30% faster reconciliation.',
+    contactInfo: { name: 'Test Candidate', email: 'candidate@example.com', phone: '+91 9876543210', location: 'Chennai', linkedin: '', github: '', portfolio: '' },
+    headline: 'Senior Product Manager',
+    summary: 'Product leader with experience in banking operations and measurable workflow improvements.',
+    skills: { technical: ['SQL', 'R', 'C++'], soft: ['Stakeholder Management'], tools: ['Excel'], domains: ['Banking'] },
+    experiences: [
+      { id: 'role-one', company: 'Example Bank', role: 'Product Analyst', startDate: 'Jan 2019', endDate: 'Dec 2021', location: 'Chennai', bullets: ['Built SQL reporting workflows and reduced reconciliation time by 30%.', 'Used R to analyze 12,000 transaction records.'] },
+      { id: 'role-two', company: 'Example Fintech', role: 'Senior Product Manager', startDate: 'Jan 2022', endDate: 'Present', location: 'Chennai', bullets: ['Led cross-functional teams to improve payment operations.', 'Built C++ service integration with SQL data pipelines.'] }
+    ],
+    education: [], projects: [], certifications: [],
+    stats: { wordCount: 45, pageCount: 1, charCount: 280, lastParsedDate: '', sourceFileName: 'resume.txt' }
+  };
+}
+
+describe('24-dimension deterministic resume intelligence', () => {
+  beforeEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('populates all 24 dimensions deterministically from a realistic MasterResume', async () => {
+    const profile = await analyzeResumeIntelligence('realistic-resume', makeResume(), 'ignored-test-key', { force: true });
+    expect(profile.analysisSource).toBe('deterministic_fallback');
+    expect(profile.verifiedDimensionCount).toBe(24);
+    expect(Object.keys(profile.dimensions)).toHaveLength(24);
+    expect(assertAll24DimensionsPresent(profile)).toBe(24);
+    expect(profile.dimensions.d21_atsParseabilityAndStructure).toMatchObject({ hasContactEmail: true, hasPhone: true, hasExperienceSection: true, hasSkillsSection: true });
+  });
+
+  it('matches R, C++ and SQL on token boundaries without matching React or NoSQL', () => {
+    expect(matchesSkillBoundary('Built reports in R for analysis.', 'R')).toBe(true);
+    expect(matchesSkillBoundary('Built interfaces with React.', 'R')).toBe(false);
+    expect(matchesSkillBoundary('Maintained C++ services.', 'C++')).toBe(true);
+    expect(matchesSkillBoundary('Queried NoSQL collections.', 'SQL')).toBe(false);
+    expect(matchesSkillBoundary('Optimized SQL queries.', 'SQL')).toBe(true);
+  });
+
+  it('ignores legacy and incomplete cache entries and writes the dim24_v1 key', async () => {
+    const resume = makeResume(), profile = await analyzeResumeIntelligence('cache-contract', resume, undefined, { force: true });
+    const hash = createResumeContentHash(resume), legacyKey = 'cache-contract:' + hash, currentKey = 'dim24_v1:cache-contract:' + hash;
+    const records = new Map<string, { key: string; profile: ResumeIntelligenceProfile }>();
+    const store = {
+      get: (key: string) => { const request: Record<string, any> = {}; queueMicrotask(() => { request.result = records.get(key); request.onsuccess?.(); }); return request; },
+      put: (value: { key: string; profile: ResumeIntelligenceProfile }) => { const request: Record<string, any> = {}; queueMicrotask(() => { records.set(value.key, value); request.onsuccess?.(); }); return request; }
+    };
+    const db = { objectStoreNames: { contains: () => true }, transaction: () => ({ objectStore: () => store }), close: () => undefined };
+    const factory = { open: () => { const request: Record<string, any> = { result: db }; queueMicrotask(() => request.onsuccess?.()); return request; } };
+    vi.stubGlobal('indexedDB', factory as unknown as IDBFactory);
+    records.set(legacyKey, { key: legacyKey, profile });
+    expect(await getCachedResumeIntelligence('cache-contract', hash)).toBeNull();
+    records.set(currentKey, { key: currentKey, profile: { ...profile, dimensions: undefined } as unknown as ResumeIntelligenceProfile });
+    expect(await getCachedResumeIntelligence('cache-contract', hash)).toBeNull();
+    await cacheResumeIntelligence(profile);
+    expect(records.has(currentKey)).toBe(true);
+    expect(await getCachedResumeIntelligence('cache-contract', hash)).toEqual(profile);
+  });
+
+  it('renders six collapsible pillars with four dimension cards each', async () => {
+    const profile = await analyzeResumeIntelligence('inspector-test', makeResume(), undefined, { force: true });
+    const host = document.createElement('div'); document.body.appendChild(host);
+    const root: Root = createRoot(host);
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    try {
+      await act(async () => { root.render(createElement(MasterResumeIntelligenceInspector, { profile })); });
+      const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-expanded]'));
+      expect(buttons).toHaveLength(6);
+      expect(buttons[0].getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelectorAll('[data-dimension-card]')).toHaveLength(4);
+      await act(async () => { buttons[0].click(); });
+      expect(buttons[0].getAttribute('aria-expanded')).toBe('false');
+      expect(host.querySelectorAll('[data-dimension-card]')).toHaveLength(0);
+      await act(async () => { buttons[0].click(); });
+      expect(buttons[0].getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelectorAll('[data-dimension-card]')).toHaveLength(4);
+      for (let index = 1; index < buttons.length; index += 1) {
+        await act(async () => { buttons[index].click(); });
+        expect(buttons[index].getAttribute('aria-expanded')).toBe('true');
+        expect(buttons.filter((_, j) => j !== index).every(button => button.getAttribute('aria-expanded') === 'false')).toBe(true);
+        expect(host.querySelectorAll('[data-dimension-card]')).toHaveLength(4);
+        await act(async () => { buttons[index].click(); });
+        expect(buttons[index].getAttribute('aria-expanded')).toBe('false');
+        expect(host.querySelectorAll('[data-dimension-card]')).toHaveLength(0);
+      }
+    } finally { await act(async () => { root.unmount(); }); host.remove(); }
+  });
+});

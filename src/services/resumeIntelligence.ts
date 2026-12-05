@@ -1,11 +1,10 @@
 import type { MasterResume } from '../types';
 import type {
   BulletImpactCalibrationItem, CausalityBullet, ClaimVerificationPromptItem, ConsistencyIssueItem,
-  DimensionAgencyTier, ExternalArtifactItem, IntegratedSkillClusterItem, OwnershipTier, ParsedCredentialItem,
+  DimensionAgencyTier, DimensionRecencyTier, ExternalArtifactItem, IntegratedSkillClusterItem, OwnershipTier, ParsedCredentialItem,
   RecencyTier, RecruiterObjection, ResumeDimensions24, ResumeIntelligenceProfile, RewritePriorityQueueItem,
   RoleQualityBreakdownItem, RoleTransitionDeltaItem, VerifiedSkill, VerifiedSkillDetailedItem
 } from '../types/resumeIntelligence';
-import { callGeminiChat } from './geminiService';
 
 export const RESUME_INTELLIGENCE_DB_NAME = 'byoc_resume_intelligence_db';
 export const RESUME_INTELLIGENCE_STORE_NAME = 'resume_intelligence_profiles';
@@ -217,8 +216,9 @@ export function uniqueRegexMatches(text:string,regex:RegExp):Array<string> {
  return Array.from(found);
 }
 export function matchesSkillBoundary(text:string,skill:string):boolean {
- const clean=skill.trim();if(!clean)return false;
- const escaped=clean.replace(/[.*+?^$()|[\]\\{}]/g,'\\function buildDeterministicProfile(');
+ const clean=skill.trim();
+ if(!clean)return false;
+ const escaped=clean.replace(/[.*+?^$()|[\]\\{}]/g,'\\$&');
  return new RegExp('(?:^|[^a-zA-Z0-9+#.])'+escaped+'(?=$|[^a-zA-Z0-9+#.])','i').test(text);
 }
 export function assertAll24DimensionsPresent(profile:ResumeIntelligenceProfile):number {
@@ -282,8 +282,8 @@ function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],d
   const matched=roles.map((role,index)=>({role,index,yes:matchesSkillBoundary((role.bullets||new Array<string>()).join('\n'),skill)})).filter(x=>x.yes);
   const evidenceCount=roles.reduce((n,r)=>n+(r.bullets||new Array<string>()).filter(b=>matchesSkillBoundary(b,skill)).length,0);
   const maxEndYear=matched.reduce((n,x)=>Math.max(n,dates[x.index]?.ey??0),0),verifiedInExperience=evidenceCount>0;
-  const recencyTier=verifiedInExperience&&maxEndYear>=now-1?'active':verifiedInExperience&&maxEndYear>=now-4&&maxEndYear<now-1?'aging':'stale';
-  return {skill,category,evidenceCount,recencyTier:recencyTier as unknown as RecencyTier,verifiedInExperience,matchedRoles:matched.map(x=>x.role.role)};
+  const recencyTier:DimensionRecencyTier=verifiedInExperience&&maxEndYear>=now-1?'active':verifiedInExperience&&maxEndYear>=now-4&&maxEndYear<now-1?'aging':'stale';
+  return {skill,category,evidenceCount,recencyTier,verifiedInExperience,matchedRoles:matched.map(x=>x.role.role)};
  });
  const totalListedSkills=listed.length,verifiedSkillCount=d13Items.filter(x=>x.verifiedInExperience).length,unverifiedSkillCount=totalListedSkills-verifiedSkillCount;
  const verificationRatio=totalListedSkills?Number((verifiedSkillCount/totalListedSkills).toFixed(2)):0,d13={totalListedSkills,verifiedSkillCount,unverifiedSkillCount,verificationRatio,items:d13Items};
@@ -392,134 +392,23 @@ function buildDeterministicProfile(resumeId: string, contentHash: string, resume
   };
 }
 
-function asObject(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-function asStrings(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').map(item => item.trim()).filter(Boolean) : [];
-}
-function normalizeGeminiProfile(parsed: unknown, fallback: ResumeIntelligenceProfile, resume: MasterResume): ResumeIntelligenceProfile {
-  const normalizedInput = normalizeInput(resume);
-  const value = asObject(parsed);
-  const layer1 = asObject(value.layer1_structural);
-  const layer5 = asObject(value.layer5_archetype);
-  const layer6 = asObject(value.layer6_swot);
-  const layer8 = asObject(value.layer8_readability);
-  const proposedBullets = Array.isArray(value.layer2_causality) ? value.layer2_causality : [];
-  const bullets = buildCausality(resume, proposedBullets);
-  const ownerBuilderCount = bullets.filter(item => item.ownershipTier === 'owner_builder').length;
-  const contributorCount = bullets.filter(item => item.ownershipTier === 'contributor_executor').length;
-  const passiveCount = bullets.filter(item => item.ownershipTier === 'passive_participant').length;
-  const totalBullets = bullets.length;
-  const skills = buildVerifiedSkills(resume, bullets);
-  const raw = resume.rawText || '';
-  const fluffPhrasesRemoved = fallback.layer1_structural.fluffPhrasesRemoved;
-  const bulletsWithActionOrMetric = bullets.filter(item => ACTION_VERBS.test(item.originalText) || item.hasQuantifiedMetric).length;
-  const signalToNoiseRatio = Math.round((bulletsWithActionOrMetric / Math.max(1, totalBullets)) * 100);
-  const recentRole = resume.experiences[0];
-  const recentBullets = bullets.filter(item => recentRole && item.roleTitle === recentRole.role);
-  const quantifiedRecent = recentBullets.filter(item => item.hasQuantifiedMetric).length;
-  const passiveRatio = totalBullets ? passiveCount / totalBullets : 0;
-  const claimedRatio = skills.length ? skills.filter(item => item.status === 'claimed_only').length / skills.length : 0;
-  const topText = raw.slice(0, 300);
-  const hasHeadline = Boolean(resume.headline.trim() && topText.toLowerCase().includes(resume.headline.trim().toLowerCase()));
-  let clarity = 100;
-  if (!hasHeadline) clarity -= 20;
-  if (quantifiedRecent < 2) clarity -= 20;
-  if (passiveRatio > 0.3) clarity -= 15;
-  if (claimedRatio > 0.5) clarity -= 15;
-  const objections: RecruiterObjection[] = Array.isArray(value.layer7_objections)
-    ? value.layer7_objections.flatMap(item => {
-      const row = asObject(item);
-      if (typeof row.objection !== 'string' || typeof row.honestCounterEvidence !== 'string') return [];
-      const severity = ['high', 'medium', 'low'].includes(String(row.severity)) ? row.severity as RecruiterObjection['severity'] : 'low';
-      return [{ objection: row.objection, severity, honestCounterEvidence: row.honestCounterEvidence }];
-    }) : [];
-  const dimensionBullets = buildCausality(normalizedInput.resume, proposedBullets);
-  const dimensions = buildDimensions(normalizedInput.resume, normalizedInput.roles, normalizedInput.dates, normalizedInput.listed, normalizedInput.bullets, normalizedInput.full, dimensionBullets, objections);
-  const normalizedProfile: ResumeIntelligenceProfile = {
-    ...fallback,
-    analysisSource: 'gemini_structured',
-    layer1_structural: {
-      ...fallback.layer1_structural,
-      progressionPattern: ['upward', 'lateral', 'pivot', 'early_career'].includes(String(layer1.progressionPattern))
-        ? layer1.progressionPattern as ResumeIntelligenceProfile['layer1_structural']['progressionPattern']
-        : fallback.layer1_structural.progressionPattern,
-      verifiedExperienceYears: calculateNonOverlappingExperienceYears(resume),
-      roleCount: resume.experiences.length,
-      fluffPhrasesRemoved,
-      signalToNoiseRatio
-    },
-    layer2_causality: bullets,
-    layer3_ownership: { ownerBuilderCount, contributorCount, passiveCount, agencyScore: clampScore(((ownerBuilderCount + contributorCount * 0.5 + passiveCount * 0.1) / Math.max(1, totalBullets)) * 100) },
-    layer4_skills: skills,
-    layer5_archetype: {
-      coreOperatingArchetype: typeof layer5.coreOperatingArchetype === 'string' ? layer5.coreOperatingArchetype : '',
-      primaryRoleTracks: asStrings(layer5.primaryRoleTracks),
-      adjacentTransferableTracks: asStrings(layer5.adjacentTransferableTracks)
-    },
-    layer6_swot: {
-      strengths: asStrings(layer6.strengths), weaknesses: asStrings(layer6.weaknesses),
-      opportunities: asStrings(layer6.opportunities), threats: asStrings(layer6.threats)
-    },
-    layer7_objections: objections,
-    layer8_readability: {
-      tenSecondClarityScore: clampScore(clarity),
-      topThirdValueProposition: typeof layer8.topThirdValueProposition === 'string' ? layer8.topThirdValueProposition : (resume.headline || ''),
-      structuralWarnings: fallback.layer8_readability.structuralWarnings
-    },
-    dimensions,
-    verifiedDimensionCount: 24
-  };
-  assertAll24DimensionsPresent(normalizedProfile);
-  return normalizedProfile;
-}
-
-const RESUME_INTELLIGENCE_JSON_SCHEMA = `{
-  "resumeId": "string", "contentHash": "string", "analyzedAt": "ISO-8601 string",
-  "analysisSource": "gemini_structured",
-  "layer1_structural": {"verifiedExperienceYears": 0, "roleCount": 0, "progressionPattern": "upward|lateral|pivot|early_career", "fluffPhrasesRemoved": ["string"], "signalToNoiseRatio": 0},
-  "layer2_causality": [{"bulletId":"string","originalText":"string","roleTitle":"string","recencyTier":"current_role|recent_3yr|older","problemBottleneck":"string","mechanismAction":"string","measurableDelta":"string|null","hasQuantifiedMetric":false,"ownershipTier":"owner_builder|contributor_executor|passive_participant"}],
-  "layer3_ownership": {"ownerBuilderCount":0,"contributorCount":0,"passiveCount":0,"agencyScore":0},
-  "layer4_skills": [{"skill":"string","status":"proven|claimed_only","supportingBulletIds":["string"],"recencyTier":"current_role|recent_3yr|older","evidenceScore":0}],
-  "layer5_archetype": {"coreOperatingArchetype":"string","primaryRoleTracks":["string"],"adjacentTransferableTracks":["string"]},
-  "layer6_swot": {"strengths":["string"],"weaknesses":["string"],"opportunities":["string"],"threats":["string"]},
-  "layer7_objections": [{"objection":"string","severity":"high|medium|low","honestCounterEvidence":"string"}],
-  "layer8_readability": {"tenSecondClarityScore":0,"topThirdValueProposition":"string","structuralWarnings":["string"]}
-}`;
-
 export async function analyzeResumeIntelligence(
   resumeId: string,
   resume: MasterResume,
-  apiKey?: string,
+  _apiKey?: string,
   options: { force?: boolean } = {}
 ): Promise<ResumeIntelligenceProfile> {
   const contentHash = createResumeContentHash(resume);
   if (!options.force) {
     const cached = await getCachedResumeIntelligence(resumeId, contentHash);
-    if (cached) { assertAll24DimensionsPresent(cached); return cached; }
+    if (cached) {
+      assertAll24DimensionsPresent(cached);
+      return cached;
+    }
   }
-  const fallback = buildDeterministicProfile(resumeId, contentHash, resume);
-  if (!apiKey?.trim() || typeof navigator !== 'undefined' && navigator.onLine === false) {
-    assertAll24DimensionsPresent(fallback);
-    await cacheResumeIntelligence(fallback).catch(() => undefined);
-    return fallback;
-  }
-  try {
-    const systemPrompt = `Analyze a resume into the exact JSON contract below. Use only evidence in the supplied resume. Do not invent facts, metrics, dates, qualifications, skills, or achievements. For every experience bullet, preserve bulletId and originalText exactly; populate problemBottleneck, mechanismAction, and measurableDelta only from that bullet. Populate layer5_archetype, layer6_swot and layer7_objections from documented evidence only. Return valid JSON matching this exact schema, with every field present: ${RESUME_INTELLIGENCE_JSON_SCHEMA}. Numeric values and classification fields are provisional; the application will recompute them deterministically.`;
-    const userPrompt = `Resume ID: ${resumeId}\nResume content hash: ${contentHash}\nParsed resume JSON:\n${JSON.stringify({
-      headline: resume.headline, summary: resume.summary, skills: resume.skills,
-      experiences: resume.experiences.map(item => ({ role: item.role, company: item.company, startDate: item.startDate, endDate: item.endDate, isCurrent: item.isCurrent, bullets: item.bullets }))
-    })}`;
-    const raw = await callGeminiChat(systemPrompt, userPrompt, apiKey);
-    const parsed = JSON.parse(raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '').trim());
-    const normalized = normalizeGeminiProfile(parsed, fallback, resume);
-    assertAll24DimensionsPresent(normalized);
-    await cacheResumeIntelligence(normalized).catch(() => undefined);
-    return normalized;
-  } catch {
-    assertAll24DimensionsPresent(fallback);
-    await cacheResumeIntelligence(fallback).catch(() => undefined);
-    return fallback;
-  }
+  const profile = buildDeterministicProfile(resumeId, contentHash, resume);
+  profile.verifiedDimensionCount = 24;
+  assertAll24DimensionsPresent(profile);
+  await cacheResumeIntelligence(profile).catch(() => undefined);
+  return profile;
 }
