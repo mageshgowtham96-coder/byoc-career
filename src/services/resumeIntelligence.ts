@@ -104,9 +104,12 @@ function parseDate(value: string, end = false): number | null {
 }
 
 export function calculateNonOverlappingExperienceYears(resume: MasterResume): number {
-  const intervals = resume.experiences.flatMap(experience => {
-    const start = parseDate(experience.startDate);
-    const end = parseDate(experience.endDate || (experience.isCurrent ? 'Present' : ''), true);
+  const experiences = Array.isArray(resume?.experiences) ? resume.experiences : new Array<MasterResume['experiences'][number]>();
+  const intervals = experiences.flatMap(experience => {
+    if (!experience || typeof experience !== 'object') return [];
+    const start = parseDate(typeof experience.startDate === 'string' ? experience.startDate : '');
+    const rawEnd = typeof experience.endDate === 'string' ? experience.endDate : '';
+    const end = parseDate(rawEnd || (experience.isCurrent === true ? 'Present' : ''), true);
     return start !== null && end !== null && start <= end ? [{ start, end }] : [];
   }).sort((a, b) => a.start - b.start);
   const merged: Array<{ start: number; end: number }> = [];
@@ -143,6 +146,7 @@ function extractMetric(text: string): string | null {
 }
 
 export function clampScore(value: number): number {
+  if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
@@ -221,43 +225,102 @@ export function matchesSkillBoundary(text:string,skill:string):boolean {
   const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = new RegExp('(?:^|[^a-zA-Z0-9+#.])' + escaped + '(?=$|[^a-zA-Z0-9+#.])', 'i'); return pattern.test(text);
 }
-export function assertAll24DimensionsPresent(profile:ResumeIntelligenceProfile):number {
- const keys:Array<keyof ResumeDimensions24>=[
- 'd01_experienceTimeline','d02_careerVelocityAndProgression','d03_tenureAndGapDiagnostics','d04_employmentContinuityScore',
- 'd05_educationAndAcademicDepth','d06_certificationsAndLicenses','d07_continuingLearningVelocity','d08_portfolioAndExternalArtifacts',
- 'd09_bulletImpactCalibration','d10_quantificationDensity','d11_ownershipAndAgencyTier','d12_actionVerbStrength',
- 'd13_verifiedSkillEvidence','d14_skillRecencyAndDecay','d15_integratedSkillClusters','d16_domainAndIndustryDepth',
- 'd17_leadershipAndScopeIndex','d18_crossFunctionalCollaboration','d19_roleTransitionReadiness','d20_roleQualityAndSeniorityFit',
- 'd21_atsParseabilityAndStructure','d22_recruiterObjections','d23_claimVerificationPrompts','d24_consistencyAndRewriteQueue'];
- for(const k of keys)if(!profile.dimensions||profile.dimensions[k]===undefined||profile.dimensions[k]===null)throw new Error('Missing dimension '+String(k)+' in ResumeIntelligenceProfile');
- return keys.length;
+export function assertAll24DimensionsPresent(profile: ResumeIntelligenceProfile): number {
+  const keys: Array<keyof ResumeDimensions24> = [
+    'd01_experienceTimeline','d02_careerVelocityAndProgression','d03_tenureAndGapDiagnostics','d04_employmentContinuityScore',
+    'd05_educationAndAcademicDepth','d06_certificationsAndLicenses','d07_continuingLearningVelocity','d08_portfolioAndExternalArtifacts',
+    'd09_bulletImpactCalibration','d10_quantificationDensity','d11_ownershipAndAgencyTier','d12_actionVerbStrength',
+    'd13_verifiedSkillEvidence','d14_skillRecencyAndDecay','d15_integratedSkillClusters','d16_domainAndIndustryDepth',
+    'd17_leadershipAndScopeIndex','d18_crossFunctionalCollaboration','d19_roleTransitionReadiness','d20_roleQualityAndSeniorityFit',
+    'd21_atsParseabilityAndStructure','d22_recruiterObjections','d23_claimVerificationPrompts','d24_consistencyAndRewriteQueue'
+  ];
+  const finiteTree = (value: unknown): boolean => {
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (Array.isArray(value)) return value.every(finiteTree);
+    if (value && typeof value === 'object') return Object.values(value as Record<string, unknown>).every(finiteTree);
+    return true;
+  };
+  for (const key of keys) {
+    const dimension = profile?.dimensions?.[key];
+    if (!dimension || typeof dimension !== 'object' || Array.isArray(dimension)) throw new Error('Missing or invalid dimension ' + String(key));
+    if (!finiteTree(dimension)) throw new Error('Non-finite numeric value in ' + String(key));
+  }
+  return keys.length;
 }
-type RoleDates={sy:number;sm:number;ey:number;em:number;months:number};
-function dateParts(v:string,end:boolean,y:number,m:number):{year:number;month:number}{
- if(/\b(present|current|now|till date)\b/i.test(v))return {year:y,month:m};
- const ys=v.match(/\b(19\d{2}|20\d{2})\b/g),year=ys?.length?Number(end?ys[ys.length-1]:ys[0]):y;
- const names='jan feb mar apr may jun jul aug sep oct nov dec'.split(' '),mm=v.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i),nm=v.match(/\b(0?[1-9]|1[0-2])\/(?:19\d{2}|20\d{2})\b/);
- return {year,month:mm?names.indexOf(mm[1].slice(0,3).toLowerCase())+1:nm?Number(nm[1]):(end&&ys?12:1)};
+type RoleDates = { sy: number; sm: number; ey: number; em: number; months: number; dated: boolean };
+function safeString(value: unknown): string { return typeof value === 'string' ? value : ''; }
+function safeStringArray(value: unknown): Array<string> {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : new Array<string>();
 }
-function normalizeInput(resume:MasterResume){
- const y=new Date().getFullYear(),m=new Date().getMonth()+1,roles=Array.isArray(resume.experiences)?[...resume.experiences]:[];
- const sk=resume.skills&&typeof resume.skills==='object'?resume.skills:{technical:[],soft:[],tools:[],domains:[]};
- const listed=Array.from(new Set<string>([...(Array.isArray(sk.technical)?sk.technical:[]),...(Array.isArray(sk.soft)?sk.soft:[]),...(Array.isArray(sk.tools)?sk.tools:[]),...(Array.isArray(sk.domains)?sk.domains:[])].map(v=>v.trim()).filter(Boolean)));
- const sorted=roles.map(role=>{const a=dateParts(role.startDate||'',false,y,m),b=dateParts(role.endDate||(role.isCurrent?'Present':''),true,y,m);return {role,d:{sy:a.year,sm:a.month,ey:b.year,em:b.month,months:Math.max(1,(b.year-a.year)*12+b.month-a.month+1)}};}).sort((a,b)=>a.d.sy*12+a.d.sm-(b.d.sy*12+b.d.sm));
- const rs=sorted.map(x=>x.role),ds=sorted.map(x=>x.d),bullets=rs.flatMap(r=>Array.isArray(r.bullets)?r.bullets:[]);
- const education=(resume.education||[]).map(e=>[e.degree,e.field,e.institution,e.gradYear].join(' ')),certs=(resume.certifications||[]).map(c=>[c.name,c.issuer,c.issueDate].join(' '));
- const full=[resume.summary||'',...rs.flatMap(r=>[r.role,r.company,r.startDate,r.endDate,(r.bullets||[]).join(' ')]),...bullets,...listed,...education,...certs,resume.rawText||''].join('\n');
- const normalized:MasterResume={...resume,experiences:rs,skills:{technical:Array.isArray(sk.technical)?sk.technical:[],soft:Array.isArray(sk.soft)?sk.soft:[],tools:Array.isArray(sk.tools)?sk.tools:[],domains:Array.isArray(sk.domains)?sk.domains:[]},education:Array.isArray(resume.education)?resume.education:[],certifications:Array.isArray(resume.certifications)?resume.certifications:[],rawText:resume.rawText||''};
- return {resume:normalized,roles:rs,dates:ds,listed,bullets,full};
+function dateParts(value: string): { year: number; month: number } | null {
+  const clean = safeString(value).trim();
+  if (!clean) return null;
+  const monthNames = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+  const named = clean.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(19\d{2}|20\d{2})\b/i);
+  if (named) return { year: Number(named[2]), month: monthNames.indexOf(named[1].slice(0,3).toLowerCase()) + 1 };
+  const yearMonth = clean.match(/\b(19\d{2}|20\d{2})[-/](0?[1-9]|1[0-2])\b/);
+  if (yearMonth) return { year: Number(yearMonth[1]), month: Number(yearMonth[2]) };
+  const monthYear = clean.match(/\b(0?[1-9]|1[0-2])\/(19\d{2}|20\d{2})\b/);
+  if (monthYear) return { year: Number(monthYear[2]), month: Number(monthYear[1]) };
+  const year = clean.match(/\b(19\d{2}|20\d{2})\b/);
+  return year ? { year: Number(year[1]), month: 1 } : null;
+}
+function normalizeInput(resume: MasterResume) {
+  const today = new Date(), currentYear = today.getFullYear(), currentMonth = today.getMonth() + 1;
+  const roles = (Array.isArray(resume?.experiences) ? resume.experiences : new Array<MasterResume['experiences'][number]>())
+    .filter((r): r is MasterResume['experiences'][number] => Boolean(r && typeof r === 'object'))
+    .map(r => ({ ...r, id: safeString(r.id), role: safeString(r.role), company: safeString(r.company),
+      startDate: safeString(r.startDate), endDate: safeString(r.endDate), location: safeString(r.location),
+      bullets: safeStringArray(r.bullets), isCurrent: r.isCurrent === true }));
+  const skills = (resume?.skills && typeof resume.skills === 'object' ? resume.skills : {}) as Partial<MasterResume['skills']>;
+  const technical = safeStringArray(skills.technical), soft = safeStringArray(skills.soft);
+  const tools = safeStringArray(skills.tools), domains = safeStringArray(skills.domains);
+  const listed = Array.from(new Set<string>([...technical,...soft,...tools,...domains].map(x => x.trim()).filter(Boolean)));
+  const sorted = roles.map(role => {
+    const start = dateParts(role.startDate);
+    const current = role.isCurrent === true || /present|current|now/i.test(role.endDate);
+    const end = current ? { year: currentYear, month: currentMonth } : dateParts(role.endDate);
+    const startOrdinal = start ? start.year * 12 + start.month : null;
+    const endOrdinal = end ? end.year * 12 + end.month : null;
+    const dated = startOrdinal !== null && endOrdinal !== null && endOrdinal >= startOrdinal;
+    const months = dated ? (end!.year - start!.year) * 12 + end!.month - start!.month + 1 : 0;
+    return { role, d: { sy: start?.year ?? 0, sm: start?.month ?? 0, ey: end?.year ?? 0, em: end?.month ?? 0, months, dated } };
+  }).sort((a,b) => a.d.dated !== b.d.dated ? (a.d.dated ? -1 : 1) : a.d.sy*12+a.d.sm-b.d.sy*12-b.d.sm);
+  const normalizedRoles = sorted.map(x => x.role), dates = sorted.map(x => x.d);
+  const bullets = normalizedRoles.flatMap(r => r.bullets);
+  const education = (Array.isArray(resume?.education) ? resume.education : new Array<NonNullable<MasterResume['education']>[number]>())
+    .filter(x => Boolean(x && typeof x === 'object')).map(x => ({...x, degree:safeString(x.degree), field:safeString(x.field), institution:safeString(x.institution), gradYear:safeString(x.gradYear)}));
+  const certifications = (Array.isArray(resume?.certifications) ? resume.certifications : new Array<NonNullable<MasterResume['certifications']>[number]>())
+    .filter(x => Boolean(x && typeof x === 'object')).map(x => ({...x, name:safeString(x.name), issuer:safeString(x.issuer), issueDate:safeString(x.issueDate)}));
+  const summary=safeString(resume?.summary), rawText=safeString(resume?.rawText), headline=safeString(resume?.headline);
+  const normalized: MasterResume = {...resume, headline, summary, rawText, experiences:normalizedRoles,
+    skills:{technical,soft,tools,domains}, education, certifications};
+  const full=[summary,...normalizedRoles.flatMap(r=>[r.role,r.company,r.startDate,r.endDate,r.bullets.join(' ')]),...bullets,...listed,
+    ...education.map(x=>[x.degree,x.field,x.institution,x.gradYear].join(' ')),
+    ...certifications.map(x=>[x.name,x.issuer,x.issueDate].join(' ')),rawText].join('\n');
+  return {resume:normalized,roles:normalizedRoles,dates,listed,bullets,full};
 }
 function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],dates:RoleDates[],listed:string[],all:string[],full:string,bullets:CausalityBullet[],objections:RecruiterObjection[]):ResumeDimensions24 {
- const now=new Date().getFullYear(),months=dates.reduce((n,d)=>n+d.months,0),years=Number((months/12).toFixed(1)),count=roles.length,total=all.length;
- const earliest=dates.length?Math.min(...dates.map(d=>d.sy)):now,latest=dates.length?Math.max(...dates.map(d=>d.ey)):now;
+ const now=new Date().getFullYear();
+ const intervals=dates.filter(d=>d.dated).map(d=>({start:d.sy*12+d.sm,end:d.ey*12+d.em}));
+ const merged: Array<{start:number;end:number}>=[];
+ for(const interval of intervals.sort((a,b)=>a.start-b.start)){
+   const previous=merged[merged.length-1];
+   if(previous&&interval.start<=previous.end+1)previous.end=Math.max(previous.end,interval.end);
+   else merged.push({...interval});
+ }
+ const mergedMonths=merged.reduce((sum,item)=>sum+item.end-item.start+1,0);
+ const months=mergedMonths,years=Math.round((mergedMonths/12)*10)/10,count=roles.length,total=all.length;
+ const dated=dates.filter(d=>d.dated);
+ const earliest=dated.length?Math.min(...dated.map(d=>d.sy)):now,latest=dated.length?Math.max(...dated.map(d=>d.ey)):now;
  const matched=roles.map(r=>listed.filter(s=>matchesSkillBoundary((r.bullets||[]).join(' '),s)));
  let promotions=0,lateral=0,pivots=0;const transitions:RoleTransitionDeltaItem[]=[];
  for(let i=1;i<count;i++){const delta=seniorityRank(roles[i].role)-seniorityRank(roles[i-1].role),overlap=skillOverlapRatio(matched[i-1],matched[i]);if(delta>0)promotions++;else if(delta===0&&overlap>=.35)lateral++;else if(delta===0)pivots++;transitions.push({fromRole:roles[i-1].role,toRole:roles[i].role,seniorityDelta:delta,skillOverlapRatio:overlap,transitionType:delta>0?'promotion':delta<0?'step_down':overlap>=.35?'lateral':'pivot'});}
- let gapCount=0,gapTotal=0;for(let i=1;i<dates.length;i++){const p=dates[i-1],c=dates[i],g=Math.max(0,(c.sy*12+c.sm)-(p.ey*12+p.em)-1);if(g>3){gapCount++;gapTotal+=g;}}
- const shortest=dates.length?Math.min(...dates.map(d=>d.months)):0,longest=dates.length?Math.max(...dates.map(d=>d.months)):0;
+ const chronological=dates.filter(d=>d.dated).slice().sort((a,b)=>a.sy*12+a.sm-b.sy*12-b.sm);
+ let gapCount=0,gapTotal=0;
+ for(let i=1;i<chronological.length;i++){const p=chronological[i-1],c=chronological[i],g=Math.max(0,(c.sy*12+c.sm)-(p.ey*12+p.em)-1);if(g>3){gapCount++;gapTotal+=g;}}
+ const durations=dates.filter(d=>d.dated).map(d=>d.months);
+ const shortest=durations.length?Math.min(...durations):0,longest=durations.length?Math.max(...durations):0;
  const current=roles.some(r=>r.isCurrent===true||/\b(present|current|now|till date)\b/i.test(r.endDate||'')),activeRatio=count?Number((months/Math.max(1,months+gapTotal)).toFixed(2)):0;
  const edu:ParsedCredentialItem[]=(resume.education||[]).map(e=>({title:[e.degree,e.field].filter(Boolean).join(' '),institution:e.institution||'',year:e.gradYear||'',level:(/ph\.?d|doctorate/i.test(e.degree)?'doctorate':/master|m\.sc|m\.tech|mba/i.test(e.degree)?'masters':/bachelor|b\.sc|b\.tech/i.test(e.degree)?'bachelors':/diploma/i.test(e.degree)?'diploma':'coursework') as ParsedCredentialItem['level'],verifiedInText:Boolean(e.degree&&(resume.rawText||'').toLowerCase().includes(e.degree.toLowerCase()))}));
  const et=[...(resume.education||[]).map(e=>e.degree+' '+e.field),full].join(' ');
@@ -265,7 +328,13 @@ function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],d
  const eduScore=highest==='doctorate'?95:highest==='masters'?85:highest==='bachelors'?75:highest==='diploma'?60:40;
  const cr=/\b(certified|certification|certificate|license|licensed|aws|azure|gcp|pmp|cissp|cisa|cfa|acca|six sigma|scrum master|csm|itil|iso\s*27001|aml|kyc)\b/i;
  const credential:ParsedCredentialItem[]=[...(resume.certifications||[]).map(c=>({title:c.name,institution:c.issuer,year:c.issueDate})),...(resume.education||[]).map(e=>({title:e.degree+' '+e.field,institution:e.institution,year:e.gradYear}))].filter(c=>cr.test(c.title+' '+c.institution+' '+c.year)).map(c=>({...c,level:(/license/i.test(c.title)?'license':'certification') as ParsedCredentialItem['level'],verifiedInText:full.toLowerCase().includes(c.title.toLowerCase())}));
- const learning=uniqueRegexMatches(full,/\b(202[2-9]|bootcamp|nanodegree|specialization|coursera|udemy|edx|workshop|upskilling|fellowship)\b/i);
+ const currentYear=now;
+ const recentYearPattern=new RegExp('\\\\b('+[currentYear-3,currentYear-2,currentYear-1,currentYear].join('|')+')\\\\b');
+ const learningKeywords=/\b(certification|certificate|licensed|course|coursework|bootcamp|nanodegree|specialization|coursera|udemy|edx|workshop|upskilling|fellowship|training)\b/i;
+ const learningEntries=[...resume.certifications.map(x=>[x.name,x.issuer,x.issueDate].join(' ')),
+   ...resume.education.map(x=>[x.degree,x.field,x.institution,x.gradYear].join(' ')),
+   ...full.split(/\r?\n/).filter(line=>learningKeywords.test(line))];
+ const learning=Array.from(new Set(learningEntries.filter(entry=>recentYearPattern.test(entry)&&learningKeywords.test(entry))));
  const urls=uniqueRegexMatches(full,/https?:\/\/[^\s)>,]+/i),artifacts:ExternalArtifactItem[]=urls.map(url=>({type:/github\.com/i.test(url)?'github':/linkedin\.com/i.test(url)?'linkedin':/patent/i.test(url)?'patent':/doi\.org|arxiv|publication|journal/i.test(url)?'publication':'portfolio',urlOrReference:url,evidenceSnippet:url}));
  const metric=/(\d+(?:\.\d+)?%|\$\s?\d[\d,]*(?:\.\d+)?[kmb]?|₹\s?\d[\d,]*(?:\.\d+)?|\b\d+(?:\.\d+)?x\b|\b\d[\d,]+\s*(?:users|clients|cases|accounts|engineers|analysts|teams|hours|days|projects|tickets)\b)/i,causal=/\b(resulting in|leading to|which reduced|which increased|thereby|enabling|cutting|boosting|improving|saving)\b/i;
  const tier=(t:string):DimensionAgencyTier=>/\b(architected|designed|spearheaded|founded|pioneered|established|invented)\b/i.test(t)?'architected':/\b(led|managed|directed|mentored|supervised|owned|orchestrated|headed)\b/i.test(t)?'led':/\b(built|developed|implemented|analyzed|investigated|conducted|delivered|automated|optimized|resolved)\b/i.test(t)?'executed':'assisted';
@@ -298,8 +367,9 @@ function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],d
  const stakeholderKeywords=uniqueRegexMatches(full,/\b(product|engineering|legal|compliance|operations|leadership|clients|vendors|auditors|regulators)\b/i),collaborationCount=stakeholderKeywords.length,collaborationScore=clampScore(40+collaborationCount*10),d18={stakeholderKeywords,collaborationCount,collaborationScore};
  const roleTransitions:RoleTransitionDeltaItem[]=[];for(let i=1;i<roles.length;i++){const prev=roles.at(i-1)!,curr=roles.at(i)!,prevTitle=prev.role||'Role',currTitle=curr.role||'Role',delta=seniorityRank(currTitle)-seniorityRank(prevTitle),prevSkills=listed.filter(s=>matchesSkillBoundary((prev.bullets||new Array<string>()).join('\n'),s)),currSkills=listed.filter(s=>matchesSkillBoundary((curr.bullets||new Array<string>()).join('\n'),s)),overlap=skillOverlapRatio(prevSkills,currSkills),transitionType:RoleTransitionDeltaItem['transitionType']=delta>0?'promotion':delta<0?'step_down':overlap>=.35?'lateral':'pivot';roleTransitions.push({fromRole:prevTitle,toRole:currTitle,seniorityDelta:delta,skillOverlapRatio:overlap,transitionType});}
  const readinessScore=clampScore(55+roleTransitions.filter(t=>t.transitionType==='promotion'||t.transitionType==='lateral').length*15),d19={transitions:roleTransitions,readinessScore};
- const maxRank=roles.reduce((n,r)=>Math.max(n,seniorityRank(r.role||'')),2),inferredSeniority=rankToSeniorityLabel(maxRank),metricRegex=/(\d+(?:\.\d+)?%|\$\s?\d[\d,]*(?:\.\d+)?[kmb]?|₹\s?\d[\d,]*(?:\.\d+)?|\b\d+(?:\.\d+)?x\b|\b\d[\d,]+\s*(?:users|clients|cases|accounts|engineers|analysts|teams|hours|days|projects|tickets)\b)/i;
- const roleBreakdowns:RoleQualityBreakdownItem[]=roles.map((r,i)=>{const roleTitle=r.role||'Role',company=r.company||'Organization',durationMonths=Math.max(1,dates[i]?.months??1),seniorityLabel=rankToSeniorityLabel(seniorityRank(roleTitle)),bs=r.bullets||new Array<string>(),bulletCount=bs.length,quantifiedBulletCount=bs.filter(x=>metricRegex.test(x)).length,qualityScore=clampScore(40+Math.min(bulletCount,5)*6+Math.min(quantifiedBulletCount,3)*10);return {roleTitle,company,durationMonths,seniorityLabel,bulletCount,quantifiedBulletCount,qualityScore};});
+ const maxRank=roles.length?roles.reduce((n,r)=>Math.max(n,seniorityRank(r.role||'')),1):0;
+ const inferredSeniority=roles.length?rankToSeniorityLabel(maxRank):'Insufficient Experience Evidence',metricRegex=/(\d+(?:\.\d+)?%|\$\s?\d[\d,]*(?:\.\d+)?[kmb]?|₹\s?\d[\d,]*(?:\.\d+)?|\b\d+(?:\.\d+)?x\b|\b\d[\d,]+\s*(?:users|clients|cases|accounts|engineers|analysts|teams|hours|days|projects|tickets)\b)/i;
+ const roleBreakdowns:RoleQualityBreakdownItem[]=roles.map((r,i)=>{const roleTitle=r.role||'Role',company=r.company||'Organization',durationMonths=dates[i]?.months??0,seniorityLabel=rankToSeniorityLabel(seniorityRank(roleTitle)),bs=r.bullets||new Array<string>(),bulletCount=bs.length,quantifiedBulletCount=bs.filter(x=>metricRegex.test(x)).length,qualityScore=clampScore(40+Math.min(bulletCount,5)*6+Math.min(quantifiedBulletCount,3)*10);return {roleTitle,company,durationMonths,seniorityLabel,bulletCount,quantifiedBulletCount,qualityScore};});
  const averageRoleQuality=roleBreakdowns.length?Math.round(roleBreakdowns.reduce((n,r)=>n+r.qualityScore,0)/roleBreakdowns.length):0,d20={inferredSeniority,averageRoleQuality,roleBreakdowns};
  const contactFields=resume as MasterResume&{email?:string;phone?:string},email=contactFields.email??resume.contactInfo?.email,phone=contactFields.phone??resume.contactInfo?.phone;
  const hasContactEmail=Boolean(email&&email.trim().length>0),hasPhone=Boolean(phone&&phone.trim().length>0),hasSummary=Boolean(resume.summary&&resume.summary.trim().length>20),hasExperienceSection=roles.length>0,hasSkillsSection=listed.length>0,d05_educationAndAcademicDepth={items:edu},hasEducationSection=d05_educationAndAcademicDepth.items.length>0,parseabilityScore=clampScore([hasContactEmail,hasPhone,hasSummary,hasExperienceSection,hasSkillsSection,hasEducationSection].filter(Boolean).length*16.67),d21={hasContactEmail,hasPhone,hasSummary,hasExperienceSection,hasSkillsSection,hasEducationSection,parseabilityScore};
@@ -338,6 +408,7 @@ function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],d
 
 function buildDeterministicProfile(resumeId: string, contentHash: string, resume: MasterResume): ResumeIntelligenceProfile {
   const normalizedInput = normalizeInput(resume);
+  resume = normalizedInput.resume;
   const bullets = buildCausality(resume, []);
   const dimensionBullets = buildCausality(normalizedInput.resume, []);
   const dimensions = buildDimensions(normalizedInput.resume, normalizedInput.roles, normalizedInput.dates, normalizedInput.listed, normalizedInput.bullets, normalizedInput.full, dimensionBullets, []);

@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MasterResume } from '../../types';
 import type { ResumeIntelligenceProfile } from '../../types/resumeIntelligence';
-import { analyzeResumeIntelligence, assertAll24DimensionsPresent, cacheResumeIntelligence, createResumeContentHash, getCachedResumeIntelligence, matchesSkillBoundary } from '../resumeIntelligence';
+import { analyzeResumeIntelligence, assertAll24DimensionsPresent, cacheResumeIntelligence, clampScore, createResumeContentHash, getCachedResumeIntelligence, matchesSkillBoundary } from '../resumeIntelligence';
 import { MasterResumeIntelligenceInspector } from '../../components/intake/IntakeTab';
 
 function makeResume(): MasterResume {
@@ -91,4 +91,65 @@ describe('24-dimension deterministic resume intelligence', () => {
       }
     } finally { await act(async () => { root.unmount(); }); host.remove(); }
   });
+
+  it('clamps NaN and Infinity to zero', () => {
+    expect(clampScore(Number.NaN)).toBe(0);
+    expect(clampScore(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+  it('handles empty experience and skills without fabricated seniority or verification', async () => {
+    const resume={...makeResume(),experiences:[],skills:{technical:[],soft:[],tools:[],domains:[]}} as MasterResume;
+    const profile=await analyzeResumeIntelligence('empty-history',resume,undefined,{force:true});
+    expect(profile.dimensions.d01_experienceTimeline.totalMonths).toBe(0);
+    expect(profile.dimensions.d13_verifiedSkillEvidence.verificationRatio).toBe(0);
+    expect(profile.dimensions.d20_roleQualityAndSeniorityFit.inferredSeniority).toContain('Insufficient');
+    expect(profile.dimensions.d20_roleQualityAndSeniorityFit.inferredSeniority).not.toContain('Mid-Level');
+  });
+  it('does not fabricate months for missing, invalid, or reversed dates', async () => {
+    const cases=[{startDate:'',endDate:'Present'},{startDate:'bad-date',endDate:'Present'},{startDate:'Jan 2022',endDate:''},{startDate:'Jan 2022',endDate:'bad-date'},{startDate:'Dec 2023',endDate:'Jan 2022'}];
+    for(const dates of cases){
+      const resume={...makeResume(),experiences:[{...makeResume().experiences[0],...dates,bullets:[]}]} as MasterResume;
+      const profile=await analyzeResumeIntelligence('invalid-date-'+dates.startDate+dates.endDate,resume,undefined,{force:true});
+      expect(profile.dimensions.d01_experienceTimeline.totalMonths).toBe(0);
+      expect(profile.dimensions.d20_roleQualityAndSeniorityFit.roleBreakdowns[0].durationMonths).toBe(0);
+    }
+  });
+  it('merges overlapping employment intervals into 24 months', async () => {
+    const base=makeResume(),resume={...base,experiences:[
+      {...base.experiences[0],id:'overlap-a',startDate:'2022-01',endDate:'2023-12',isCurrent:false},
+      {...base.experiences[1],id:'overlap-b',startDate:'2022-06',endDate:'2023-12',isCurrent:false}
+    ]} as MasterResume;
+    const profile=await analyzeResumeIntelligence('overlapping-roles',resume,undefined,{force:true});
+    expect(profile.dimensions.d01_experienceTimeline.totalMonths).toBe(24);
+    expect(profile.dimensions.d01_experienceTimeline.totalYears).toBe(2);
+  });
+  it('rejects NaN cache values and recomputes the deterministic profile', async () => {
+    const resume=makeResume(),hash=createResumeContentHash(resume);
+    const records=new Map<string,{key:string;profile:ResumeIntelligenceProfile}>();
+    const store={
+      get:(key:string)=>{const request:Record<string,any>={};queueMicrotask(()=>{request.result=records.get(key);request.onsuccess?.();});return request;},
+      put:(value:{key:string;profile:ResumeIntelligenceProfile})=>{const request:Record<string,any>={};queueMicrotask(()=>{records.set(value.key,value);request.onsuccess?.();});return request;}
+    };
+    const db={objectStoreNames:{contains:()=>true},transaction:()=>({objectStore:()=>store}),close:()=>undefined};
+    vi.stubGlobal('indexedDB',{open:()=>{const request:Record<string,any>={result:db};queueMicrotask(()=>request.onsuccess?.());return request;}} as unknown as IDBFactory);
+    const valid=await analyzeResumeIntelligence('nan-cache',resume,undefined,{force:true}),key='dim24_v1:nan-cache:'+hash;
+    records.set(key,{key,profile:{...valid,dimensions:{...valid.dimensions,d01_experienceTimeline:{...valid.dimensions.d01_experienceTimeline,totalMonths:Number.NaN}}}});
+    expect(await getCachedResumeIntelligence('nan-cache',hash)).toBeNull();
+    const recomputed=await analyzeResumeIntelligence('nan-cache',resume);
+    expect(Number.isFinite(recomputed.dimensions.d01_experienceTimeline.totalMonths)).toBe(true);
+    expect(recomputed.dimensions.d01_experienceTimeline.totalMonths).toBe(valid.dimensions.d01_experienceTimeline.totalMonths);
+  });
+  it('renders mobile wrapping classes for long unbroken inspector values', async () => {
+    const profile=await analyzeResumeIntelligence('mobile-wrap',makeResume(),undefined,{force:true});
+    profile.dimensions.d01_experienceTimeline.careerArcSummary='UNBROKEN_'+ 'X'.repeat(180);
+    const host=document.createElement('div');document.body.appendChild(host);const root:Root=createRoot(host);
+    (globalThis as typeof globalThis & {IS_REACT_ACT_ENVIRONMENT:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
+    try{
+      await act(async()=>{root.render(createElement(MasterResumeIntelligenceInspector,{profile}));});
+      const value=host.querySelector('dd');
+      expect(value?.className).toContain('break-words');
+      expect(value?.className).toContain('[overflow-wrap:anywhere]');
+      expect(host.querySelector('h5')?.className).toContain('break-words');
+    }finally{await act(async()=>{root.unmount();});host.remove();}
+  });
+
 });
