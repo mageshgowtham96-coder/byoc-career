@@ -341,10 +341,7 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
     if(resume&&matchOptions.apiKey?.trim()){
       for(let index=0;index<unique.length;index+=3)await Promise.all(unique.slice(index,index+3).filter(job=>job.skillsRequired.length>0).map(job=>prepareSemanticMatch(job,resume,matchOptions)));
     }
-    const scored=unique.map(job=>{
-      const match=calculateHonestMatch(job,resume,matchOptions);
-      return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
-    });
+    const scored=unique.map(job=>{const st=structureJobDescription(job.jobDescriptionRaw);const enriched={...job,synthesizedTargetTitles:searchTitles,domainAnchors:synthesized?.domainAnchors||[],synthesizedSeniority:synthesized?.inferredSeniority,jobSections:st,skillsRequired:st.mustHaveSkills.length?st.mustHaveSkills:job.skillsRequired};const match=calculateHonestMatch(enriched,resume,{...matchOptions,synthesizedTitles:searchTitles});return {...enriched,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitSummary:match.fitSummary,fitStatusText:match.statusText,eligibility:match.eligibility};});
     const ranked=rankAtsJobs(scored,query,city);
     onProgress?.({wave,completedBoards:loaded,totalBoards,jobs:ranked,sources:[...sources]});
   };

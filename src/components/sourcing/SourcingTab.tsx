@@ -13,7 +13,7 @@ import {
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
-import { importJobFromUrl, parsePastedJobDescription, cleanJobDescriptionHtml } from '../../services/jobUrlImporter';
+import { importJobFromUrl, parsePastedJobDescription, cleanJobDescriptionHtml, structureJobDescription } from '../../services/jobUrlImporter';
 import { searchMultiAtsJobs, rankAtsJobs, hydrateMultiAtsJobDescription, expandOccupationSearchTermsLocally, parseCustomAtsBoardUrl, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
 
 import {
@@ -419,7 +419,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       return;
     }
 
-    const cleanedJD=cleanJobDescriptionHtml(customRawJD.trim());
+    const cleanedJD=cleanJobDescriptionHtml(customRawJD.trim()),jobSections=structureJobDescription(cleanedJD);
     if(cleanedJD.length<180){
       addToast({type:'warning',title:'Incomplete Job Description',message:'BYOC will not save a partial JD or score it. Paste at least 180 characters of real responsibilities and qualifications, or use Share from the original job app.'});
       return;
@@ -469,7 +469,8 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
         matchedKeywords: [],
         missingKeywords: [],
         experienceLevel: 'Unspecified',
-        jobDescriptionRaw: cleanedJD
+        jobDescriptionRaw: cleanedJD,
+        jobSections
       },
       masterResume
     );
@@ -491,7 +492,9 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       matchedKeywords: honest.matchedKeywords,
       missingKeywords: honest.missingKeywords,
       experienceLevel: 'Unspecified',
-      jobDescriptionRaw: cleanedJD // Mandatory clean raw JD cache
+      jobDescriptionRaw: cleanedJD, // Mandatory clean raw JD cache
+      jobSections,
+      matchedSkills:honest.matchedSkills,missingSkills:honest.missingSkills,fitSummary:honest.fitSummary
     };
 
     commitNewJobToWorkspace(newJob);
