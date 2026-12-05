@@ -119,6 +119,7 @@ export interface JobPosting {
   fitSummary?: string;
   synthesizedTargetTitles?: string[];
   domainAnchors?: string[];
+  synthesizedSeniority?: 'junior'|'mid'|'senior'|'lead';
   department?: string;
   experienceLevel: 'Entry' | 'Mid' | 'Senior' | 'Staff' | 'Lead' | 'Unspecified';
   vetting?: JobVetting;
