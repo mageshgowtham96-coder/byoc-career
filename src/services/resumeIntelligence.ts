@@ -1,11 +1,9 @@
 import type { MasterResume } from '../types';
 import type {
-  CausalityBullet,
-  OwnershipTier,
-  RecencyTier,
-  RecruiterObjection,
-  ResumeIntelligenceProfile,
-  VerifiedSkill
+  BulletImpactCalibrationItem, CausalityBullet, ClaimVerificationPromptItem, ConsistencyIssueItem,
+  DimensionAgencyTier, ExternalArtifactItem, IntegratedSkillClusterItem, OwnershipTier, ParsedCredentialItem,
+  RecencyTier, RecruiterObjection, ResumeDimensions24, ResumeIntelligenceProfile, RewritePriorityQueueItem,
+  RoleQualityBreakdownItem, RoleTransitionDeltaItem, VerifiedSkill, VerifiedSkillDetailedItem
 } from '../types/resumeIntelligence';
 import { callGeminiChat } from './geminiService';
 
@@ -44,20 +42,20 @@ export async function getCachedResumeIntelligence(resumeId: string, contentHash:
   try {
     db = await openDatabase();
     return await new Promise((resolve, reject) => {
-      const request = db!.transaction(RESUME_INTELLIGENCE_STORE_NAME, 'readonly')
-        .objectStore(RESUME_INTELLIGENCE_STORE_NAME).get(`${resumeId}:${contentHash}`);
-      request.onsuccess = () => resolve((request.result as StoredProfile | undefined)?.profile || null);
+      const request = db!.transaction(RESUME_INTELLIGENCE_STORE_NAME, 'readonly').objectStore(RESUME_INTELLIGENCE_STORE_NAME).get(`dim24_v1:${resumeId}:${contentHash}`);
+      request.onsuccess = () => {
+        const profile = (request.result as StoredProfile | undefined)?.profile;
+        if (!profile || !profile.dimensions || profile.verifiedDimensionCount !== 24) { resolve(null); return; }
+        try { assertAll24DimensionsPresent(profile); resolve(profile); } catch { resolve(null); }
+      };
       request.onerror = () => reject(request.error || new Error('Resume intelligence cache read failed'));
     });
-  } catch {
-    return null;
-  } finally {
-    db?.close();
-  }
+  } catch { return null; } finally { db?.close(); }
 }
 
 export async function cacheResumeIntelligence(profile: ResumeIntelligenceProfile): Promise<void> {
-  const key = `${profile.resumeId}:${profile.contentHash}`;
+  assertAll24DimensionsPresent(profile);
+  const key = `dim24_v1:${profile.resumeId}:${profile.contentHash}`;
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -145,7 +143,7 @@ function extractMetric(text: string): string | null {
   return match?.[0] || null;
 }
 
-function clampScore(value: number): number {
+export function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
@@ -192,8 +190,138 @@ function buildVerifiedSkills(resume: MasterResume, bullets: CausalityBullet[]): 
   });
 }
 
+
+export function seniorityRank(title:string):number {
+ const lower=title.toLowerCase();
+ if(/\b(chief|ceo|cto|cfo|coo|cio|ciso|vp|vice president|svp|evp|head of|director)\b/.test(lower))return 5;
+ if(/\b(principal|staff|architect|distinguished|fellow|group manager)\b/.test(lower))return 4;
+ if(/\b(senior|sr\.?|lead|manager|supervisor|team lead)\b/.test(lower))return 3;
+ if(/\b(analyst|engineer|developer|specialist|consultant|coordinator|officer|associate)\b/.test(lower))return 2;
+ if(/\b(intern|trainee|apprentice|junior|jr\.?|assistant|entry)\b/.test(lower))return 1; return 2;
+}
+export function rankToSeniorityLabel(rank:number):string {
+ if(rank>=5)return 'Executive / Director'; if(rank===4)return 'Principal / Staff'; if(rank===3)return 'Senior / Manager'; if(rank===2)return 'Mid-Level / Individual Contributor'; return 'Entry / Junior';
+}
+export function skillOverlapRatio(a:Array<string>,b:Array<string>):number {
+ const A=new Set(a.map(s=>s.trim().toLowerCase()).filter(Boolean)),B=new Set(b.map(s=>s.trim().toLowerCase()).filter(Boolean));
+ if(!A.size||!B.size)return 0; let n=0; A.forEach(x=>{if(B.has(x))n++;}); return Number((n/Math.min(A.size,B.size)).toFixed(2));
+}
+export function jaccardTokenSimilarity(a:string,b:string):number {
+ const A=new Set(a.toLowerCase().split(/[^a-z0-9]+/).filter(t=>t.length>2)),B=new Set(b.toLowerCase().split(/[^a-z0-9]+/).filter(t=>t.length>2));
+ if(!A.size||!B.size)return 0; let n=0; A.forEach(t=>{if(B.has(t))n++;}); const u=A.size+B.size-n; return u?Number((n/u).toFixed(2)):0;
+}
+export function uniqueRegexMatches(text:string,regex:RegExp):Array<string> {
+ const flags=regex.flags.includes('g')?regex.flags:regex.flags+'g', r=new RegExp(regex.source,flags), found=new Set<string>();
+ let m:RegExpExecArray|null=r.exec(text);
+ while(m!==null){const v=typeof m.at(0)==='string'?String(m.at(0)).trim():'';if(v)found.add(v);if(m.index===r.lastIndex)r.lastIndex++;m=r.exec(text);}
+ return Array.from(found);
+}
+export function matchesSkillBoundary(text:string,skill:string):boolean {
+ const clean=skill.trim();if(!clean)return false;
+ const escaped=clean.replace(/[.*+?^$()|[\]\\{}]/g,'\\function buildDeterministicProfile(');
+ return new RegExp('(?:^|[^a-zA-Z0-9+#.])'+escaped+'(?=$|[^a-zA-Z0-9+#.])','i').test(text);
+}
+export function assertAll24DimensionsPresent(profile:ResumeIntelligenceProfile):number {
+ const keys:Array<keyof ResumeDimensions24>=[
+ 'd01_experienceTimeline','d02_careerVelocityAndProgression','d03_tenureAndGapDiagnostics','d04_employmentContinuityScore',
+ 'd05_educationAndAcademicDepth','d06_certificationsAndLicenses','d07_continuingLearningVelocity','d08_portfolioAndExternalArtifacts',
+ 'd09_bulletImpactCalibration','d10_quantificationDensity','d11_ownershipAndAgencyTier','d12_actionVerbStrength',
+ 'd13_verifiedSkillEvidence','d14_skillRecencyAndDecay','d15_integratedSkillClusters','d16_domainAndIndustryDepth',
+ 'd17_leadershipAndScopeIndex','d18_crossFunctionalCollaboration','d19_roleTransitionReadiness','d20_roleQualityAndSeniorityFit',
+ 'd21_atsParseabilityAndStructure','d22_recruiterObjections','d23_claimVerificationPrompts','d24_consistencyAndRewriteQueue'];
+ for(const k of keys)if(!profile.dimensions||profile.dimensions[k]===undefined||profile.dimensions[k]===null)throw new Error('Missing dimension '+String(k)+' in ResumeIntelligenceProfile');
+ return keys.length;
+}
+type RoleDates={sy:number;sm:number;ey:number;em:number;months:number};
+function dateParts(v:string,end:boolean,y:number,m:number):{year:number;month:number}{
+ if(/\b(present|current|now|till date)\b/i.test(v))return {year:y,month:m};
+ const ys=v.match(/\b(19\d{2}|20\d{2})\b/g),year=ys?.length?Number(end?ys[ys.length-1]:ys[0]):y;
+ const names='jan feb mar apr may jun jul aug sep oct nov dec'.split(' '),mm=v.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i),nm=v.match(/\b(0?[1-9]|1[0-2])\/(?:19\d{2}|20\d{2})\b/);
+ return {year,month:mm?names.indexOf(mm[1].slice(0,3).toLowerCase())+1:nm?Number(nm[1]):(end&&ys?12:1)};
+}
+function normalizeInput(resume:MasterResume){
+ const y=new Date().getFullYear(),m=new Date().getMonth()+1,roles=Array.isArray(resume.experiences)?[...resume.experiences]:[];
+ const sk=resume.skills&&typeof resume.skills==='object'?resume.skills:{technical:[],soft:[],tools:[],domains:[]};
+ const listed=Array.from(new Set<string>([...(Array.isArray(sk.technical)?sk.technical:[]),...(Array.isArray(sk.soft)?sk.soft:[]),...(Array.isArray(sk.tools)?sk.tools:[]),...(Array.isArray(sk.domains)?sk.domains:[])].map(v=>v.trim()).filter(Boolean)));
+ const sorted=roles.map(role=>{const a=dateParts(role.startDate||'',false,y,m),b=dateParts(role.endDate||(role.isCurrent?'Present':''),true,y,m);return {role,d:{sy:a.year,sm:a.month,ey:b.year,em:b.month,months:Math.max(1,(b.year-a.year)*12+b.month-a.month+1)}};}).sort((a,b)=>a.d.sy*12+a.d.sm-(b.d.sy*12+b.d.sm));
+ const rs=sorted.map(x=>x.role),ds=sorted.map(x=>x.d),bullets=rs.flatMap(r=>Array.isArray(r.bullets)?r.bullets:[]);
+ const education=(resume.education||[]).map(e=>[e.degree,e.field,e.institution,e.gradYear].join(' ')),certs=(resume.certifications||[]).map(c=>[c.name,c.issuer,c.issueDate].join(' '));
+ const full=[resume.summary||'',...rs.flatMap(r=>[r.role,r.company,r.startDate,r.endDate,(r.bullets||[]).join(' ')]),...bullets,...listed,...education,...certs,resume.rawText||''].join('\n');
+ const normalized:MasterResume={...resume,experiences:rs,skills:{technical:Array.isArray(sk.technical)?sk.technical:[],soft:Array.isArray(sk.soft)?sk.soft:[],tools:Array.isArray(sk.tools)?sk.tools:[],domains:Array.isArray(sk.domains)?sk.domains:[]},education:Array.isArray(resume.education)?resume.education:[],certifications:Array.isArray(resume.certifications)?resume.certifications:[],rawText:resume.rawText||''};
+ return {resume:normalized,roles:rs,dates:ds,listed,bullets,full};
+}
+function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],dates:RoleDates[],listed:string[],all:string[],full:string,bullets:CausalityBullet[],objections:RecruiterObjection[]):ResumeDimensions24 {
+ const now=new Date().getFullYear(),months=dates.reduce((n,d)=>n+d.months,0),years=Number((months/12).toFixed(1)),count=roles.length,total=all.length;
+ const earliest=dates.length?Math.min(...dates.map(d=>d.sy)):now,latest=dates.length?Math.max(...dates.map(d=>d.ey)):now;
+ const matched=roles.map(r=>listed.filter(s=>matchesSkillBoundary((r.bullets||[]).join(' '),s)));
+ let promotions=0,lateral=0,pivots=0;const transitions:RoleTransitionDeltaItem[]=[];
+ for(let i=1;i<count;i++){const delta=seniorityRank(roles[i].role)-seniorityRank(roles[i-1].role),overlap=skillOverlapRatio(matched[i-1],matched[i]);if(delta>0)promotions++;else if(delta===0&&overlap>=.35)lateral++;else if(delta===0)pivots++;transitions.push({fromRole:roles[i-1].role,toRole:roles[i].role,seniorityDelta:delta,skillOverlapRatio:overlap,transitionType:delta>0?'promotion':delta<0?'step_down':overlap>=.35?'lateral':'pivot'});}
+ let gapCount=0,gapTotal=0;for(let i=1;i<dates.length;i++){const p=dates[i-1],c=dates[i],g=Math.max(0,(c.sy*12+c.sm)-(p.ey*12+p.em)-1);if(g>3){gapCount++;gapTotal+=g;}}
+ const shortest=dates.length?Math.min(...dates.map(d=>d.months)):0,longest=dates.length?Math.max(...dates.map(d=>d.months)):0;
+ const current=roles.some(r=>r.isCurrent===true||/\b(present|current|now|till date)\b/i.test(r.endDate||'')),activeRatio=count?Number((months/Math.max(1,months+gapTotal)).toFixed(2)):0;
+ const edu:ParsedCredentialItem[]=(resume.education||[]).map(e=>({title:[e.degree,e.field].filter(Boolean).join(' '),institution:e.institution||'',year:e.gradYear||'',level:(/ph\.?d|doctorate/i.test(e.degree)?'doctorate':/master|m\.sc|m\.tech|mba/i.test(e.degree)?'masters':/bachelor|b\.sc|b\.tech/i.test(e.degree)?'bachelors':/diploma/i.test(e.degree)?'diploma':'coursework') as ParsedCredentialItem['level'],verifiedInText:Boolean(e.degree&&(resume.rawText||'').toLowerCase().includes(e.degree.toLowerCase()))}));
+ const et=[...(resume.education||[]).map(e=>e.degree+' '+e.field),full].join(' ');
+ const highest:ResumeDimensions24['d05_educationAndAcademicDepth']['highestLevel']=/\b(ph\.?d|doctorate|doctor of philosophy|d\.phil)\b/i.test(et)?'doctorate':/\b(m\.?s\.?|m\.?sc|m\.?tech|m\.?b\.?a|master of|masters)\b/i.test(et)?'masters':/\b(b\.?s\.?|b\.?sc|b\.?tech|b\.?e\.?|b\.?a\.?|b\.?com|bachelor of|bachelors)\b/i.test(et)?'bachelors':/\b(diploma|associate degree|polytechnic)\b/i.test(et)?'diploma':'none';
+ const eduScore=highest==='doctorate'?95:highest==='masters'?85:highest==='bachelors'?75:highest==='diploma'?60:40;
+ const cr=/\b(certified|certification|certificate|license|licensed|aws|azure|gcp|pmp|cissp|cisa|cfa|acca|six sigma|scrum master|csm|itil|iso\s*27001|aml|kyc)\b/i;
+ const credential:ParsedCredentialItem[]=[...(resume.certifications||[]).map(c=>({title:c.name,institution:c.issuer,year:c.issueDate})),...(resume.education||[]).map(e=>({title:e.degree+' '+e.field,institution:e.institution,year:e.gradYear}))].filter(c=>cr.test(c.title+' '+c.institution+' '+c.year)).map(c=>({...c,level:(/license/i.test(c.title)?'license':'certification') as ParsedCredentialItem['level'],verifiedInText:full.toLowerCase().includes(c.title.toLowerCase())}));
+ const learning=uniqueRegexMatches(full,/\b(202[2-9]|bootcamp|nanodegree|specialization|coursera|udemy|edx|workshop|upskilling|fellowship)\b/i);
+ const urls=uniqueRegexMatches(full,/https?:\/\/[^\s)>,]+/i),artifacts:ExternalArtifactItem[]=urls.map(url=>({type:/github\.com/i.test(url)?'github':/linkedin\.com/i.test(url)?'linkedin':/patent/i.test(url)?'patent':/doi\.org|arxiv|publication|journal/i.test(url)?'publication':'portfolio',urlOrReference:url,evidenceSnippet:url}));
+ const metric=/(\d+(?:\.\d+)?%|\$\s?\d[\d,]*(?:\.\d+)?[kmb]?|₹\s?\d[\d,]*(?:\.\d+)?|\b\d+(?:\.\d+)?x\b|\b\d[\d,]+\s*(?:users|clients|cases|accounts|engineers|analysts|teams|hours|days|projects|tickets)\b)/i,causal=/\b(resulting in|leading to|which reduced|which increased|thereby|enabling|cutting|boosting|improving|saving)\b/i;
+ const tier=(t:string):DimensionAgencyTier=>/\b(architected|designed|spearheaded|founded|pioneered|established|invented)\b/i.test(t)?'architected':/\b(led|managed|directed|mentored|supervised|owned|orchestrated|headed)\b/i.test(t)?'led':/\b(built|developed|implemented|analyzed|investigated|conducted|delivered|automated|optimized|resolved)\b/i.test(t)?'executed':'assisted';
+ const impacts:BulletImpactCalibrationItem[]=bullets.map(b=>{const hasMetric=metric.test(b.originalText),hasCausality=causal.test(b.originalText),ownershipTier=tier(b.originalText),impactScore=clampScore(35+(hasMetric?35:0)+(hasCausality?20:0)+(ownershipTier==='architected'||ownershipTier==='led'?10:0));return {roleTitle:b.roleTitle,company:roles.find(r=>r.role===b.roleTitle)?.company||'',bulletText:b.originalText,hasMetric,hasCausality,ownershipTier,impactScore,suggestedRewrite:b.originalText};});
+ const high=impacts.filter(i=>i.impactScore>=70).length,avg=impacts.length?Math.round(impacts.reduce((n,i)=>n+i.impactScore,0)/impacts.length):0;
+ const metrics=uniqueRegexMatches(all.join('\n'),/(\d+(?:\.\d+)?%|\$\s?\d[\d,]*(?:\.\d+)?[kmb]?|₹\s?\d[\d,]*(?:\.\d+)?|\b\d+(?:\.\d+)?x\b|\b\d[\d,]+\b)/i),quant=all.filter(b=>metric.test(b)).length;
+ const counts={architected:impacts.filter(i=>i.ownershipTier==='architected').length,led:impacts.filter(i=>i.ownershipTier==='led').length,executed:impacts.filter(i=>i.ownershipTier==='executed').length,assisted:impacts.filter(i=>i.ownershipTier==='assisted').length};
+ const order:DimensionAgencyTier[]=['executed','architected','led','assisted'],dominant=order.reduce((a,b)=>counts[b]>counts[a]?b:a,'executed');
+ const strong=/^(architected|spearheaded|led|designed|built|developed|implemented|automated|optimized|reduced|increased|accelerated|streamlined|investigated|mitigated|orchestrated|delivered|launched|mentored|transformed)\b/i,weak=/^(helped|assisted|worked on|responsible for|participated in|involved in|handled|did|supported)\b/i;
+ const verbs=all.map(b=>b.trim().match(strong)?.[1]).filter((x):x is string=>Boolean(x));
+ const verified:VerifiedSkillDetailedItem[]=listed.map(skill=>{const matches=roles.filter(r=>matchesSkillBoundary((r.bullets||[]).join(' '),skill)),evidence=matches.reduce((n,r)=>n+r.bullets.filter(b=>matchesSkillBoundary(b,skill)).length,0),recency:RecencyTier=matches.length?getRecencyTier(matches[matches.length-1]):'older';const category:VerifiedSkillDetailedItem['category']=resume.skills.technical.includes(skill)?'technical':resume.skills.tools.includes(skill)?'tooling':resume.skills.domains.includes(skill)?'domain':/lead|manage|mentor|strategy/i.test(skill)?'leadership':'compliance';return {skill,category,evidenceCount:evidence,recencyTier:recency,verifiedInExperience:evidence>0,matchedRoles:matches.map(r=>r.role)};});
+ const unverified=verified.filter(v=>!v.verifiedInExperience),active=verified.filter(v=>v.recencyTier==='current_role').length,aging=verified.filter(v=>v.recencyTier==='recent_3yr').length,stale=verified.filter(v=>v.recencyTier==='older').length;
+ const roleBreakdowns:RoleQualityBreakdownItem[]=roles.map((r,i)=>{const q=r.bullets.filter(b=>metric.test(b)).length,n=r.bullets.length,score=clampScore((n?45+q/n*35:35)+Math.min(20,seniorityRank(r.role)*4));return {roleTitle:r.role,company:r.company,durationMonths:dates[i]?.months||0,seniorityLabel:rankToSeniorityLabel(seniorityRank(r.role)),bulletCount:n,quantifiedBulletCount:q,qualityScore:score};});
+ const averageRoleQuality=roleBreakdowns.length?Math.round(roleBreakdowns.reduce((n,r)=>n+r.qualityScore,0)/roleBreakdowns.length):0;
+ const join=all.join('\n'),management=uniqueRegexMatches(join,/\b(managed|mentored|supervised|coached|hired|team of \d+)\b/i).length,cross=uniqueRegexMatches(join,/\b(cross-functional|stakeholders|departments|teams|collaborated|partnered)\b/i).length,budget=uniqueRegexMatches(join,/\b(budget|p&l|profit and loss|revenue|cost center)\b/i).length;
+ const stakeholders=uniqueRegexMatches(join,/\b(product|engineering|finance|sales|marketing|operations|legal|compliance|customers|stakeholders|vendors|leadership)\b/i),collab=uniqueRegexMatches(join,/\b(collaborated|partnered|coordinated|liaised|worked with)\b/i).length;
+ const domains=resume.skills.domains.length?resume.skills.domains:uniqueRegexMatches(full,/\b(finance|healthcare|banking|insurance|retail|manufacturing|logistics|education|telecom|technology|compliance)\b/i);
+ const issues:ConsistencyIssueItem[]=[];for(let i=1;i<dates.length;i++){const p=dates[i-1],c=dates[i],overlap=p.ey*12+p.em-(c.sy*12+c.sm)+1,gap=Math.max(0,c.sy*12+c.sm-(p.ey*12+p.em)-1);if(overlap>0)issues.push({issueType:'date_overlap',severity:overlap>6?'high':'medium',description:'Employment dates overlap between adjacent roles.',affectedSnippet:roles[i-1].role+' / '+roles[i].role});if(gap>3)issues.push({issueType:'date_gap',severity:gap>12?'high':'medium',description:'A gap longer than three months appears between adjacent roles.',affectedSnippet:roles[i-1].role+' / '+roles[i].role});}
+ unverified.slice(0,20).forEach(v=>issues.push({issueType:'unsubstantiated_skill',severity:'medium',description:'Listed skill has no matching experience bullet evidence.',affectedSnippet:v.skill}));
+ const prompts:ClaimVerificationPromptItem[]=unverified.slice(0,10).map(v=>({claimText:v.skill,sourceSection:'Skills',riskLevel:'medium',verificationQuestion:'Which role or project provides evidence for '+v.skill+'?'}));
+ const queue:RewritePriorityQueueItem[]=impacts.slice().sort((a,b)=>a.impactScore-b.impactScore).slice(0,10).map((v,i)=>({priorityRank:i+1,targetSection:'Experience',originalText:v.bulletText,recommendedText:v.suggestedRewrite,expectedScoreGain:Math.max(0,70-v.impactScore),rationale:v.hasMetric?'Clarify the causal result and ownership.':'Add a verifiable metric and causal outcome if supported.'}));
+ const d21={hasContactEmail:/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(full),hasPhone:/(?:\+\d{1,3}[\s-]?)?(?:\(?\d{2,5}\)?[\s-]?)?\d{5,}/.test(full),hasSummary:Boolean(resume.summary.trim()),hasExperienceSection:count>0,hasSkillsSection:listed.length>0,hasEducationSection:resume.education.length>0,parseabilityScore:0};
+ d21.parseabilityScore=clampScore([d21.hasContactEmail,d21.hasPhone,d21.hasSummary,d21.hasExperienceSection,d21.hasSkillsSection,d21.hasEducationSection].filter(Boolean).length/6*100);
+ return {
+ d01_experienceTimeline:{totalMonths:months,totalYears:years,roleCount:count,earliestStartYear:earliest,latestEndYear:latest,careerArcSummary:count+' roles spanning '+years+' years ('+earliest+'–'+latest+').'},
+ d02_careerVelocityAndProgression:{promotionCount:promotions,lateralMoveCount:lateral,pivotCount:pivots,averageMonthsPerRole:count?Math.round(months/count):0,velocityScore:clampScore(50+promotions*15+lateral*5-pivots*5)},
+ d03_tenureAndGapDiagnostics:{shortestTenureMonths:shortest,longestTenureMonths:longest,gapCountOver3Months:gapCount,totalGapMonths:gapTotal,tenureStabilityScore:clampScore(100-gapCount*15-(shortest>0&&shortest<12?10:0))},
+ d04_employmentContinuityScore:{continuityScore:clampScore(activeRatio*85+(current?15:0)),activeEmploymentRatio:activeRatio,hasCurrentRole:current},
+ d05_educationAndAcademicDepth:{highestLevel:highest,items:edu,educationScore:eduScore},
+ d06_certificationsAndLicenses:{count:credential.length,items:credential,certificationScore:clampScore(40+credential.length*15)},
+ d07_continuingLearningVelocity:{recentCredentialCount:learning.length,learningSignals:learning,velocityScore:clampScore(45+learning.length*12)},
+ d08_portfolioAndExternalArtifacts:{artifactCount:artifacts.length,items:artifacts,artifactImpactSummary:artifacts.length?artifacts.length+' external proof artifact(s) detected.':'No external portfolio, GitHub, or publication links detected.',artifactScore:clampScore(35+artifacts.length*20)},
+ d09_bulletImpactCalibration:{totalBullets:total,highImpactBullets:high,averageBulletScore:avg,items:impacts,topRewrites:impacts.slice().sort((a,b)=>a.impactScore-b.impactScore).slice(0,3).map(i=>i.suggestedRewrite)},
+ d10_quantificationDensity:{quantifiedBullets:quant,totalBullets:total,densityPercentage:total?Math.round(quant/total*100):0,extractedMetrics:metrics},
+ d11_ownershipAndAgencyTier:{dominantTier:dominant,...counts,agencyScore:clampScore(total?(counts.architected*100+counts.led*85+counts.executed*65+counts.assisted*40)/total:40)},
+ d12_actionVerbStrength:{strongVerbCount:verbs.length,weakVerbCount:all.filter(b=>weak.test(b.trim())).length,strongVerbRatio:total?Number((verbs.length/total).toFixed(2)):0,topStrongVerbs:Array.from(new Set(verbs.map(v=>v.toLowerCase()))).slice(0,6)},
+ d13_verifiedSkillEvidence:{totalListedSkills:listed.length,verifiedSkillCount:verified.length-unverified.length,unverifiedSkillCount:unverified.length,verificationRatio:listed.length?Number(((verified.length-unverified.length)/listed.length).toFixed(2)):0,items:verified},
+ d14_skillRecencyAndDecay:{activeSkillsCount:active,agingSkillsCount:aging,staleSkillsCount:stale,freshnessScore:listed.length?clampScore((active+aging*.6)/listed.length*100):0},
+ d15_integratedSkillClusters:{clusterCount:0,clusters:[] as IntegratedSkillClusterItem[]},
+ d16_domainAndIndustryDepth:{primaryDomain:domains[0]||'',secondaryDomains:domains.slice(1),domainKeywords:domains,domainDepthScore:clampScore(domains.length*20),domainNarrative:domains.length?'Domain signals detected from resume text and domain skills.':'No explicit domain signals detected.'},
+ d17_leadershipAndScopeIndex:{peopleManagementSignals:management,crossTeamScopeSignals:cross,budgetOrPnlSignals:budget,leadershipScore:clampScore(management*20+cross*10+budget*15)},
+ d18_crossFunctionalCollaboration:{stakeholderKeywords:stakeholders,collaborationCount:collab,collaborationScore:clampScore(collab*20+stakeholders.length*5)},
+ d19_roleTransitionReadiness:{transitions,readinessScore:clampScore(transitions.length?transitions.reduce((n,t)=>n+(t.transitionType==='promotion'?80:t.transitionType==='lateral'?70:55),0)/transitions.length:40)},
+ d20_roleQualityAndSeniorityFit:{inferredSeniority:count?rankToSeniorityLabel(Math.max(...roles.map(r=>seniorityRank(r.role)))):'Entry / Junior',averageRoleQuality,roleBreakdowns},
+ d21_atsParseabilityAndStructure:d21,
+ d22_recruiterObjections:{objectionCount:objections.length,objections},
+ d23_claimVerificationPrompts:{promptCount:prompts.length,prompts},
+ d24_consistencyAndRewriteQueue:{consistencyScore:clampScore(100-issues.reduce((n,i)=>n+(i.severity==='high'?20:10),0)),issues,priorityQueue:queue}
+ };
+}
+
 function buildDeterministicProfile(resumeId: string, contentHash: string, resume: MasterResume): ResumeIntelligenceProfile {
+  const normalizedInput = normalizeInput(resume);
   const bullets = buildCausality(resume, []);
+  const dimensionBullets = buildCausality(normalizedInput.resume, []);
+  const dimensions = buildDimensions(normalizedInput.resume, normalizedInput.roles, normalizedInput.dates, normalizedInput.listed, normalizedInput.bullets, normalizedInput.full, dimensionBullets, []);
   const ownerBuilderCount = bullets.filter(item => item.ownershipTier === 'owner_builder').length;
   const contributorCount = bullets.filter(item => item.ownershipTier === 'contributor_executor').length;
   const passiveCount = bullets.filter(item => item.ownershipTier === 'passive_participant').length;
@@ -239,7 +367,9 @@ function buildDeterministicProfile(resumeId: string, contentHash: string, resume
     layer5_archetype: { coreOperatingArchetype: '', primaryRoleTracks: [], adjacentTransferableTracks: [] },
     layer6_swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
     layer7_objections: [],
-    layer8_readability: { tenSecondClarityScore: clampScore(clarity), topThirdValueProposition: resume.headline || '', structuralWarnings: warnings }
+    layer8_readability: { tenSecondClarityScore: clampScore(clarity), topThirdValueProposition: resume.headline || '', structuralWarnings: warnings },
+    dimensions,
+    verifiedDimensionCount: 24
   };
 }
 
@@ -250,6 +380,7 @@ function asStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').map(item => item.trim()).filter(Boolean) : [];
 }
 function normalizeGeminiProfile(parsed: unknown, fallback: ResumeIntelligenceProfile, resume: MasterResume): ResumeIntelligenceProfile {
+  const normalizedInput = normalizeInput(resume);
   const value = asObject(parsed);
   const layer1 = asObject(value.layer1_structural);
   const layer5 = asObject(value.layer5_archetype);
@@ -285,7 +416,9 @@ function normalizeGeminiProfile(parsed: unknown, fallback: ResumeIntelligencePro
       const severity = ['high', 'medium', 'low'].includes(String(row.severity)) ? row.severity as RecruiterObjection['severity'] : 'low';
       return [{ objection: row.objection, severity, honestCounterEvidence: row.honestCounterEvidence }];
     }) : [];
-  return {
+  const dimensionBullets = buildCausality(normalizedInput.resume, proposedBullets);
+  const dimensions = buildDimensions(normalizedInput.resume, normalizedInput.roles, normalizedInput.dates, normalizedInput.listed, normalizedInput.bullets, normalizedInput.full, dimensionBullets, objections);
+  const normalizedProfile: ResumeIntelligenceProfile = {
     ...fallback,
     analysisSource: 'gemini_structured',
     layer1_structural: {
@@ -315,8 +448,12 @@ function normalizeGeminiProfile(parsed: unknown, fallback: ResumeIntelligencePro
       tenSecondClarityScore: clampScore(clarity),
       topThirdValueProposition: typeof layer8.topThirdValueProposition === 'string' ? layer8.topThirdValueProposition : (resume.headline || ''),
       structuralWarnings: fallback.layer8_readability.structuralWarnings
-    }
+    },
+    dimensions,
+    verifiedDimensionCount: 24
   };
+  assertAll24DimensionsPresent(normalizedProfile);
+  return normalizedProfile;
 }
 
 const RESUME_INTELLIGENCE_JSON_SCHEMA = `{
@@ -341,10 +478,11 @@ export async function analyzeResumeIntelligence(
   const contentHash = createResumeContentHash(resume);
   if (!options.force) {
     const cached = await getCachedResumeIntelligence(resumeId, contentHash);
-    if (cached) return cached;
+    if (cached) { assertAll24DimensionsPresent(cached); return cached; }
   }
   const fallback = buildDeterministicProfile(resumeId, contentHash, resume);
   if (!apiKey?.trim() || typeof navigator !== 'undefined' && navigator.onLine === false) {
+    assertAll24DimensionsPresent(fallback);
     await cacheResumeIntelligence(fallback).catch(() => undefined);
     return fallback;
   }
@@ -357,9 +495,11 @@ export async function analyzeResumeIntelligence(
     const raw = await callGeminiChat(systemPrompt, userPrompt, apiKey);
     const parsed = JSON.parse(raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '').trim());
     const normalized = normalizeGeminiProfile(parsed, fallback, resume);
+    assertAll24DimensionsPresent(normalized);
     await cacheResumeIntelligence(normalized).catch(() => undefined);
     return normalized;
   } catch {
+    assertAll24DimensionsPresent(fallback);
     await cacheResumeIntelligence(fallback).catch(() => undefined);
     return fallback;
   }
