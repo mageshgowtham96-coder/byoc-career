@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MasterResume } from '../../types';
 import type { ResumeIntelligenceProfile } from '../../types/resumeIntelligence';
-import { analyzeResumeIntelligence, assertAll24DimensionsPresent, cacheResumeIntelligence, clampScore, createResumeContentHash, getCachedResumeIntelligence, matchesSkillBoundary } from '../resumeIntelligence';
+import { analyzeResumeIntelligence, assertAll24DimensionsPresent, cacheResumeIntelligence, calculateNonOverlappingExperienceYears, clampScore, createResumeContentHash, getCachedResumeIntelligence, matchesSkillBoundary } from '../resumeIntelligence';
 import { MasterResumeIntelligenceInspector } from '../../components/intake/IntakeTab';
 
 function makeResume(): MasterResume {
@@ -145,11 +145,50 @@ describe('24-dimension deterministic resume intelligence', () => {
     (globalThis as typeof globalThis & {IS_REACT_ACT_ENVIRONMENT:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
     try{
       await act(async()=>{root.render(createElement(MasterResumeIntelligenceInspector,{profile}));});
-      const value=host.querySelector('dd');
-      expect(value?.className).toContain('break-words');
-      expect(value?.className).toContain('[overflow-wrap:anywhere]');
-      expect(host.querySelector('h5')?.className).toContain('break-words');
+      const heading = host.querySelector('h5');
+      const label = host.querySelector('dt');
+      const value = host.querySelector('dd');
+      for (const element of [heading, label, value]) {
+        expect(element).not.toBeNull();
+        expect(element?.className).toContain('min-w-0');
+        expect(element?.className).toContain('break-words');
+        expect(element?.className).toContain('[overflow-wrap:anywhere]');
+      }
     }finally{await act(async()=>{root.unmount();});host.remove();}
+  });
+
+
+  it('rejects an empty endDate even when isCurrent is true but accepts explicit Present', async () => {
+    const base = makeResume();
+    const role = { ...base.experiences[0], role: 'Engineer', company: 'Acme', startDate: '2023-01', endDate: '', isCurrent: true, bullets: ['Built API'] };
+    const missingEnd = await analyzeResumeIntelligence('empty-current-end', { ...base, experiences: [role] } as MasterResume, undefined, { force: true });
+    expect(missingEnd.dimensions.d01_experienceTimeline.totalMonths).toBe(0);
+    const explicitPresent = await analyzeResumeIntelligence('explicit-present-end', { ...base, experiences: [{ ...role, endDate: 'Present' }] } as MasterResume, undefined, { force: true });
+    expect(explicitPresent.dimensions.d01_experienceTimeline.totalMonths).toBeGreaterThan(0);
+  });
+
+  it('uses identical merged months and years for year-only dates in both experience engines', async () => {
+    const base = makeResume();
+    const resume = { ...base, experiences: [{ ...base.experiences[0], startDate: '2020', endDate: '2021', isCurrent: false }] } as MasterResume;
+    const profile = await analyzeResumeIntelligence('year-only-consistency', resume, undefined, { force: true });
+    expect(profile.dimensions.d01_experienceTimeline.totalMonths).toBe(24);
+    expect(profile.dimensions.d01_experienceTimeline.totalYears).toBe(2);
+    expect(profile.layer1_structural.verifiedExperienceYears).toBe(2);
+    expect(calculateNonOverlappingExperienceYears(resume)).toBe(2);
+  });
+
+  it('counts only credentials with a recent explicit year in continuing learning velocity', async () => {
+    const base = makeResume();
+    const resume = {
+      ...base,
+      certifications: [
+        { name: 'AWS Certification', issuer: 'Example', issueDate: '2025' },
+        { name: 'Old Certification', issuer: 'Example', issueDate: '2016' },
+        { name: 'Undated Certification', issuer: 'Example', issueDate: '' }
+      ]
+    } as MasterResume;
+    const profile = await analyzeResumeIntelligence('dated-learning-velocity', resume, undefined, { force: true });
+    expect(profile.dimensions.d07_continuingLearningVelocity.recentCredentialCount).toBe(1);
   });
 
 });
