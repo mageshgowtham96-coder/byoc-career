@@ -97,7 +97,7 @@ function parseDate(value: string, end = false): number | null {
     const month = monthNames.findIndex(name => name === monthMatch[1].slice(0, 3).toLowerCase());
     return Number(monthMatch[2]) * 12 + month + (end ? 1 : 0);
   }
-  const numeric = clean.match(/\b(0?[1-9]|1[0-2])\\/(19\d{2}|20\d{2})\b/);
+  const numeric = clean.match(/\b(0?[1-9]|1[0-2])\/(19\d{2}|20\d{2})\b/);
   if (numeric) return Number(numeric[2]) * 12 + Number(numeric[1]) - 1 + (end ? 1 : 0);
   const year = clean.match(/\b(19\d{2}|20\d{2})\b/);
   if (year) return Number(year[1]) * 12 + (end ? 12 : 0);
