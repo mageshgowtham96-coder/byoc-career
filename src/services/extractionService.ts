@@ -675,7 +675,7 @@ export function parseRawResumeToStructured(
 
   // 4. Work-history extraction. Date anchors, not section names, gate role creation.
   const experiences: Array<ExperienceItem> = [];
-  const degreeLinePattern = /\b(?:bachelor|master|phd|d\.phil|b\.s|m\.s|b\.tech|m\.tech|b\.a|m\.a|bca|mca|mba|degree|diploma|university|college|institute of technology|school of)\b/i;
+  const degreeLinePattern = /\b(?:bachelor|master|phd|d\.phil|b\.s|m\.s|b\.sc|m\.sc|bsc|msc|b\.com|m\.com|bcom|mcom|b\.tech|m\.tech|btech|mtech|b\.a|m\.a|ba|ma|bca|mca|mba|llb|llm|mbbs|md|jd|degree|diploma|university|college|institute of technology|school of)\b/i;
   const dateToken = '(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?\\s*(?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])\\/(?:19|20)\\d{2}|(?:19|20)\\d{2})';
   const dateRange = new RegExp('(' + dateToken + '\\s*(?:[-–—]|\\bto\\b)\\s*(?:' + dateToken + '|present|current|now|ongoing))|\\b(?:present|current|now|ongoing)\\b|\\b\\d+\\+?\\s+years?\\b', 'i');
   const singleDateCue = new RegExp('(?:^|[|•·]\\s*|(?:release|released|shipped|launched|published|completed|date)\\s*[:：]\\s*)(' + dateToken + ')\\s*$', 'i');
