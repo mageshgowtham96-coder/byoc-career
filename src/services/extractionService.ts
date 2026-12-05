@@ -696,7 +696,12 @@ export function parseRawResumeToStructured(
       const at = cleaned.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
       if (at) return { role: at[1].trim(), company: at[2].trim() };
       const parts = cleaned.split(/\s*[|•]\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean);
-      return parts.length >= 2 ? { role: parts[0], company: parts.slice(1).join(' | ') } : { role: cleaned, company: '' };
+      if (parts.length >= 2) return { role: parts[0], company: parts.slice(1).join(' | ') };
+      const commaParts = cleaned.split(/\s*,\s*/).map(part => part.trim()).filter(Boolean);
+      if (commaParts.length === 2 && !/^(?:inc|llc|ltd|corp|co|plc|gmbh|pvt)\.?$/i.test(commaParts[1])) {
+        return { role: commaParts[0], company: commaParts[1] };
+      }
+      return { role: cleaned, company: '' };
     };
     for (let index = 0; index < sliceLines.length; index += 1) {
       const line = sliceLines[index].trim();
