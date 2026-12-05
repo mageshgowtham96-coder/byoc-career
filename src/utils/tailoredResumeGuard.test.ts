@@ -77,6 +77,22 @@ describe('tailored resume evidence gate', () => {
     expect(result.issues.join(' ')).toContain('unverified skill');
   });
 
+  it('reverts a source-absent leadership verb without rejecting unrelated bullets',()=>{
+    const sanitized=sanitizeTailoredResumeBullets(resume,[
+      bullet('Prepared monthly reports for 12 teams.','Spearheaded monthly reports for 12 teams.'),
+      bullet('Automated spreadsheet checks.','Automated spreadsheet checks.')
+    ]);
+    expect(sanitized[0].tailoredBullet).toBe('Prepared monthly reports for 12 teams.');
+    expect(sanitized[1].tailoredBullet).toBe('Automated spreadsheet checks.');
+  });
+
+  it('allows standard action verbs such as spearheaded, collaborated and orchestrated when evidence-grounded', () => {
+    const source = { ...resume, experiences: [{ ...resume.experiences[0], bullets: ['Collaborated with analysts.', 'Orchestrated monthly reporting.', 'Spearheaded documented review work.'] }] };
+    const sanitized = sanitizeTailoredResumeBullets(source, source.experiences[0].bullets.map(originalBullet => bullet(originalBullet, originalBullet)));
+    expect(sanitized.map(item => item.tailoredBullet)).toEqual(source.experiences[0].bullets);
+    expect(validateTailoredResumeStructure(source, sanitized).valid).toBe(true);
+  });
+
   it('accepts supported domain-language bridging without adding tools or metrics', () => {
     const source = { ...resume, experiences: [{ ...resume.experiences[0], bullets: ['Monitored customer transactions and account activity.', 'Automated spreadsheet checks.'] }] };
     const sanitized = sanitizeTailoredResumeBullets(source, [

@@ -18,7 +18,7 @@ describe('job URL extraction trust guards', () => {
   it('keeps evaluative role sections while discarding company overview and benefit prose', () => {
     const description = [
       '<h2>About the Company</h2><p>We are a global organization with a vibrant culture and exciting story.</p>',
-      '<h2>Responsibilities</h2><p>Coordinate payroll reconciliation and maintain accurate operational records.</p>',
+      '<h2>Responsibilities</h2><p>Coordinate payroll reconciliation and maintain accurate operational records. Ensure timely reporting, audit-ready documentation, accurate handoffs, and monthly controls for confidential employee data.</p>',
       '<h2>Benefits &amp; Perks</h2><p>Enjoy paid time off, free meals and team events.</p>',
       '<h2>Requirements</h2><p>Experience with payroll reconciliation and Excel reporting.</p>'
     ].join('');
@@ -34,12 +34,34 @@ describe('job URL extraction trust guards', () => {
   it('strips inline company, alert, application and social sections while extracting requirement phrases', () => {
     const html = `<script type="application/ld+json">${JSON.stringify({
       '@type':'JobPosting', title:'Operations Specialist', hiringOrganization:{name:'Example Employer'},
-      description:'About the Company: We are a global culture focused on exciting stories.\nRequirements: Experience with payroll reconciliation and Excel reporting.\nWe are looking for enthusiastic people.\nResponsibilities: Coordinate daily operations and maintain records.\nBenefits & Perks: Enjoy paid time off and free meals.\nApplication Form Fields: Enter your name and email.\nFollow us: Join our social channels.\nJob Alert Prompts: Subscribe for updates.'
+      description:'About the Company: We are a global culture focused on exciting stories.\nRequirements: Experience with payroll reconciliation and Excel reporting.\nWe are looking for enthusiastic people.\nResponsibilities: Coordinate daily operations and maintain records. Ensure timely reporting, audit-ready documentation, and accurate handoffs across teams.\nBenefits & Perks: Enjoy paid time off and free meals.\nApplication Form Fields: Enter your name and email.\nFollow us: Join our social channels.\nJob Alert Prompts: Subscribe for updates.'
     })}</script>`;
     const result = extractJobPostingFromHtml(html);
     expect(result?.jobDescriptionRaw).toContain('payroll reconciliation');
     expect(result?.jobDescriptionRaw).not.toMatch(/global culture|paid time off|enter your name|social channels|subscribe for updates/i);
     expect(result?.skillsRequired).toEqual(expect.arrayContaining(['payroll reconciliation', 'Excel reporting']));
+  });
+
+  it('uses sanitized DOM description fallback after structured data and hydration are absent',()=>{
+    const html=`<html><head><title>Data Analyst - Example</title><meta property="og:site_name" content="Example Corp"></head><body>
+      <nav>Home Jobs Cookie Preferences</nav><header>Global navigation</header><div class="cookie-banner">Accept cookies</div>
+      <main><h1>Data Analyst</h1><article class="job-description"><h2>Responsibilities</h2><p>${longDescription}</p><h2>Benefits</h2><p>Free meals and paid time off.</p></article><form id="application-form"><input name="email"></form><footer>Privacy policy</footer></main>
+    </body></html>`;
+    const result=extractJobPostingFromHtml(html);
+    expect(result?.title).toBe('Data Analyst');
+    expect(result?.company).toBe('Example Corp');
+    expect(result?.jobDescriptionRaw.length).toBeGreaterThanOrEqual(180);
+    expect(result?.jobDescriptionRaw).not.toMatch(/Cookie Preferences|Accept cookies|Free meals|Privacy policy|application-form/i);
+    expect(result?.extractionSource).toBe('reader-markdown');
+  });
+
+  it('recursively extracts hydrated job fields from window.__INITIAL_STATE__',()=>{
+    const state={job:{title:'AML Analyst',company:'Example Compliance',description:longDescription,location:'Chennai'}};
+    const html=`<script>window.__INITIAL_STATE__ = ${JSON.stringify(state)};</script>`;
+    const result=extractJobPostingFromHtml(html);
+    expect(result?.title).toBe('AML Analyst');
+    expect(result?.company).toBe('Example Compliance');
+    expect(result?.extractionSource).toBe('hydrated-json');
   });
 
   it('extracts long job descriptions from Next.js __NEXT_DATA__ hydrated payloads', () => {
@@ -141,5 +163,7 @@ describe('HTML entity decoding', () => {
     expect(decodeHtmlEntities('&amp;amp;#39;')).toBe("'");
     expect(decodeHtmlEntities('&amp;lt;strong&amp;gt;Verified&amp;lt;/strong&amp;gt;')).toBe('<strong>Verified</strong>');
     expect(decodeHtmlEntities('A&amp;amp;B')).toBe('A&B');
+    expect(decodeHtmlEntities('A\\u00a0B')).toBe('A B');
+    expect(decodeHtmlEntities('A\u00a0B')).toBe('A B');
   });
 });

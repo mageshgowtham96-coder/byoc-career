@@ -641,77 +641,36 @@ export function validateInterviewPrepQuestions(input: unknown): InterviewQuestio
   });
 }
 
-/**
- * Validates and sanitizes 3 distinct sibling variants from LLM output
- */
-export function validateTailoredOutput(parsed: any, job: JobPosting, masterResume: MasterResume): TailoredArtifact {
-  if (!parsed || typeof parsed !== 'object') {
-    throw new GeminiApiError('LLM response was not valid JSON.', 502, 'SCHEMA_ERROR');
+/** Validates one concise tailoring proposal and self-heals unsafe bullet replacements locally. */
+export function validateTailoredOutput(parsed: unknown, job: JobPosting, masterResume: MasterResume): TailoredArtifact {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new GeminiApiError('Tailored output was not a valid JSON object.', 502, 'SCHEMA_ERROR');
   }
-
-  const rawVariants = Array.isArray(parsed.variants) ? parsed.variants : [];
-  if (rawVariants.length < 3) {
-    throw new GeminiApiError(
-      `Model returned only ${rawVariants.length} variants instead of the required 3 distinct sibling variants.`,
-      502,
-      'INSUFFICIENT_VARIANTS',
-      'Please retry tailoring to generate all 3 sibling variations.'
-    );
+  const value=parsed as Record<string,unknown>;
+  const optimizedBullets=sanitizeTailoredResumeBullets(masterResume,value.optimizedBullets);
+  const highlightedSkills=filterVerifiedTailoredSkills(masterResume,value.highlightedSkills);
+  let tailoredSummary=typeof value.tailoredSummary==='string'&&value.tailoredSummary.trim()?value.tailoredSummary.trim():masterResume.summary;
+  const safeSkills=highlightedSkills.length?highlightedSkills:filterVerifiedTailoredSkills(masterResume,masterResume.skills.technical.slice(0,8));
+  let structure=validateTailoredResumeStructure(masterResume,optimizedBullets,[tailoredSummary],safeSkills);
+  if(!structure.valid){
+    tailoredSummary=masterResume.summary;
+    structure=validateTailoredResumeStructure(masterResume,optimizedBullets,[tailoredSummary],safeSkills);
   }
-
-  const defaultBadges = [
-    { id: 'variant-a', name: 'Variant A: Leadership & Metric Outcomes', badge: 'Leadership & Scale' },
-    { id: 'variant-b', name: 'Variant B: Technical Depth & Systems Architecture', badge: 'Systems & Reliability' },
-    { id: 'variant-c', name: 'Variant C: Direct ATS Keyword Alignment', badge: 'ATS Match & Delivery' }
-  ];
-  const validatedVariants: TailoredVariant[] = defaultBadges.map((def, idx) => {
-    const rv = rawVariants[idx] || {};
-
-    const optimizedBullets = sanitizeTailoredResumeBullets(masterResume, rv.optimizedBullets);
-    const interviewPrepQuestions = validateInterviewPrepQuestions(rv.interviewPrepQuestions);
-    const highlightedSkills = filterVerifiedTailoredSkills(masterResume, rv.highlightedSkills);
-    const tailoredSummary = String(rv.tailoredSummary || masterResume.summary || '');
-    const coverLetter = String(rv.coverLetter || '');
-    const structure = validateTailoredResumeStructure(masterResume, optimizedBullets, [tailoredSummary, coverLetter], highlightedSkills);
-    if (!structure.valid) {
-      throw new GeminiApiError(
-        `Tailored output failed evidence validation: ${structure.issues.slice(0, 3).join(' ')}`,
-        502,
-        'UNVERIFIED_EVIDENCE',
-        'Retry tailoring after reviewing the Master Resume evidence.'
-      );
-    }
-
-    return {
-      id: def.id,
-      name: String(rv.name || def.name),
-      badge: String(rv.badge || def.badge),
-      description: String(rv.description || `Specialized tailoring focusing on ${def.badge}.`),
-      tailoredSummary,
-      highlightedSkills: highlightedSkills.length > 0 ? highlightedSkills : filterVerifiedTailoredSkills(masterResume, masterResume.skills.technical.slice(0, 8)),
-      optimizedBullets,
-      coverLetter,
-      interviewPrepQuestions
-    };
-  });
-
-  const active = validatedVariants[0];
-
+  if(!structure.valid){
+    throw new GeminiApiError('Tailored output could not be repaired against the Master Resume evidence.',502,'UNVERIFIED_EVIDENCE','Review the source resume and retry.');
+  }
+  const active:TailoredVariant={
+    id:'variant-a',name:'Targeted Resume',badge:'ATS Alignment',
+    description:'One concise, evidence-checked resume draft for this job.',
+    tailoredSummary,highlightedSkills:safeSkills,optimizedBullets,coverLetter:'',
+    interviewPrepQuestions:validateInterviewPrepQuestions(value.interviewPrepQuestions)
+  };
   return {
-    id: 'tailored-' + Date.now(),
-    jobId: job.id,
-    jobTitle: job.title,
-    company: job.company,
-    selectedVariantId: active.id,
-    variants: validatedVariants,
-    tailoredSummary: active.tailoredSummary,
-    highlightedSkills: active.highlightedSkills,
-    optimizedBullets: active.optimizedBullets,
-    coverLetter: active.coverLetter,
-    interviewPrepQuestions: active.interviewPrepQuestions,
-    generationTimestamp: new Date().toISOString(),
-    // Bullets and displayed skills are checked against source data, but AI-generated prose still requires review.
-    authenticityGuaranteed: false
+    id:'tailored-'+Date.now(),jobId:job.id,jobTitle:job.title,company:job.company,
+    selectedVariantId:active.id,variants:[active],tailoredSummary:active.tailoredSummary,
+    highlightedSkills:active.highlightedSkills,optimizedBullets:active.optimizedBullets,
+    coverLetter:'',interviewPrepQuestions:active.interviewPrepQuestions,
+    generationTimestamp:new Date().toISOString(),authenticityGuaranteed:false
   };
 }
 
@@ -739,16 +698,17 @@ STRICT NEGATIVE EVIDENCE GATE:
 - Preserve exact job titles, company names, dates, and experience ordering. Keep every original experience and exactly one output bullet for every original bullet, in the same order. Never merge, split, drop, or invent bullet slots.
 
 HUMAN VOICE:
-- Never use these clichés: spearheaded, mastered, facilitated seamless, orchestrated, leveraged, synergized, cutting-edge, results-driven, game-changer, holistic.
+- Do not introduce source-sensitive verbs/clichés absent from the resume: spearheaded, collaborated, orchestrated, leveraged, synergized. Also avoid unsupported generic clichés: facilitated seamless, cutting-edge, results-driven, game-changer, holistic, dynamic professional, synergy, rockstar, ninja, guru, thought leader, leverage my expertise. If a source-sensitive term already appears in the Master Resume, it may be retained in context; never inflate leadership or ownership.
 - Prefer concrete operational verbs when supported: conducted, evaluated, led, identified, escalated, reconciled, verified, monitored, reviewed, resolved, documented.
 - Write concise, natural, specific sentences. Do not inflate seniority or imply ownership, leadership, outcomes, or causation not stated in the source.
 
 OUTPUT CONTRACT:
-- Produce exactly THREE sibling variants with different emphasis, all obeying the same factual and structural rules.
-- highlightedSkills may contain only exact skills already listed in the Master Resume; reorder or group them, but never append JD-only skills.
-- Every optimized bullet must preserve exact experienceId, company, role, and originalBullet from its source slot. Rephrase tailoredBullet only with supported facts.
-- Summaries may reframe supported evidence but must not add facts, tools, skills, credentials, or metrics. Do not generate a cover letter in this request; set every coverLetter field to an empty string.
-- Return only valid JSON matching the requested schema. Never imply a missing requirement is met.`;
+- Return exactly ONE concise JSON object, not variants or an array.
+- Shape: {"tailoredSummary": string, "highlightedSkills": string[], "optimizedBullets": TailoredBullet[], "interviewPrepQuestions": InterviewQuestion[]}.
+- highlightedSkills may contain only exact skills already listed in the Master Resume.
+- Every optimized bullet preserves experienceId, company, role, originalBullet; change tailoredBullet only using supported facts.
+- Summary may reframe supported evidence but must not introduce unsupported facts, tools, skills, credentials, or metrics.
+- Do not generate a cover letter. Never imply a missing requirement is met.`;
 
   const userPrompt = `Target Job:
 Title: ${job.title}
@@ -770,26 +730,7 @@ ${JSON.stringify({
   certifications: masterResume.certifications
 })}`;
 
-  let rawJson: string;
-  try {
-    rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
-  } catch (error) {
-    const status = getGeminiErrorStatus(error);
-    const timeoutFailure = status === 504 || /DEADLINE_EXCEEDED|timed?\s*out|timeout/i.test(error instanceof Error ? error.message : String(error));
-    if (!timeoutFailure) throw error;
-    const compactPrompt = `Target Job: ${job.title} at ${job.company}
-Workplace: ${job.workplaceType}; Location: ${job.location}
-Job requirements: ${compactJobDescription(job.jobDescriptionRaw).slice(0, 4500)}
-Candidate evidence: ${JSON.stringify({
-      headline: masterResume.headline,
-      summary: masterResume.summary,
-      skills: masterResume.skills,
-      experiences: masterResume.experiences.slice(0, 12).map(item => ({ role: item.role, company: item.company, startDate: item.startDate, endDate: item.endDate, bullets: item.bullets.slice(0, 8) })),
-      education: masterResume.education,
-      certifications: masterResume.certifications
-    })}`;
-    rawJson = await callGeminiChat(systemPrompt, compactPrompt, apiKey, undefined, GEMINI_FALLBACK_MODELS[0]);
-  }
+  const rawJson = await callGeminiChat(systemPrompt, userPrompt, apiKey);
 
   try {
     const cleaned = rawJson.replace(/```json\n?|\n?```/g, '').trim();

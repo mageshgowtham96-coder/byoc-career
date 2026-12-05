@@ -67,6 +67,12 @@ export interface MasterResume {
   };
 }
 
+export interface SavedResumeProfile {
+  id: string;
+  resume: MasterResume;
+  savedAt: string;
+}
+
 export interface JobVetting {
   cultureFit: number; // 0 - 100
   redFlags: string[];
@@ -108,6 +114,13 @@ export interface JobPosting {
   eligibility?: WorkAuthorizationEligibility;
   matchedKeywords: string[];
   missingKeywords: string[];
+  matchedSkills?: string[];
+  missingSkills?: string[];
+  fitSummary?: string;
+  synthesizedTargetTitles?: string[];
+  domainAnchors?: string[];
+  synthesizedSeniority?: 'junior'|'mid'|'senior'|'lead';
+  jobSections?: { mustHaveSkills:string[]; preferredSkills:string[]; coreResponsibilities:string[]; seniorityLevel:'junior'|'mid'|'senior'|'lead'|'unspecified'; scoringText:string };
   department?: string;
   experienceLevel: 'Entry' | 'Mid' | 'Senior' | 'Staff' | 'Lead' | 'Unspecified';
   vetting?: JobVetting;
@@ -301,6 +314,7 @@ export interface CandidatePreferences {
   preferredLocations: string[];
   portals: JobSourcePortal[];
   portalShortcuts?: PortalShortcut[];
+  customCareerBoardUrls?: string[];
   profession?: string;
   targetRole?: string;
   seniority?: string;

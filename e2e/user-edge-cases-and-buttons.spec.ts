@@ -84,7 +84,7 @@ async function addCustomJob(page: Page, role = 'QA Analyst', company = 'Edge Cas
   await dialogForm.getByPlaceholder('Any city or Remote').fill(location);
   await dialogForm.getByPlaceholder('Paste a job link (URL)').fill('https://example.test/jobs/qa');
   await dialogForm.getByPlaceholder('Or paste job description text').fill(
-    'Responsibilities: test web applications, create automated regression tests, report defects. Requirements: Playwright, TypeScript, SQL, API testing.'
+    'Responsibilities include designing and executing manual and automated test cases for web applications, validating releases, documenting defects, collaborating with developers, and maintaining repeatable regression suites. Required qualifications include Playwright, TypeScript, SQL, API testing, test planning, bug triage, and clear written communication. Experience with CI pipelines and accessibility checks is preferred.'
   );
   await dialogForm.getByRole('button', { name: 'Save & Cache Opportunity' }).click();
   await expect(page.getByRole('heading', { name: role })).toBeVisible({ timeout: 10_000 });

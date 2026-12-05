@@ -30,6 +30,7 @@ export const PrepZone: React.FC = () => {
   const { t } = useIndianLanguage();
   const {
     masterResume,
+    activeResumeId,
     selectedJobId,
     jobs,
     tailoredArtifacts,
@@ -50,7 +51,8 @@ export const PrepZone: React.FC = () => {
   const [prepError, setPrepError] = useState<string | null>(null);
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
-  const currentTailored = selectedJob ? tailoredArtifacts[selectedJob.id] || null : null;
+  const profileArtifactKey=selectedJob?(activeResumeId||'legacy-profile')+'::'+selectedJob.id:null;
+const currentTailored = profileArtifactKey ? tailoredArtifacts[profileArtifactKey] || null : null;
 
   const candidateSkills = [
     ...(masterResume?.skills.technical || []),
@@ -245,7 +247,7 @@ export const PrepZone: React.FC = () => {
     setPrepError(null);
     try {
       const generated = await tailorResumeWithGemini(selectedJob, masterResume, geminiApiKey);
-      const existing = tailoredArtifacts[selectedJob.id];
+      const existing = tailoredArtifacts[(activeResumeId||'legacy-profile')+'::'+selectedJob.id];
       const preservedVariantId = existing?.selectedVariantId && generated.variants.some((variant) => variant.id === existing.selectedVariantId)
         ? existing.selectedVariantId
         : generated.selectedVariantId;
@@ -261,7 +263,7 @@ export const PrepZone: React.FC = () => {
         interviewPrepQuestions: selected.interviewPrepQuestions,
         exportedMaterials: existing?.exportedMaterials || generated.exportedMaterials || []
       };
-      saveTailoredArtifact(selectedJob.id, artifact);
+      saveTailoredArtifact((activeResumeId||'legacy-profile')+'::'+selectedJob.id, artifact);
       addToast({
         type: 'success',
         title: 'Evidence-Anchored Prep Ready',

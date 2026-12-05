@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { structureJobDescription } from '../jobDescriptionStructure';
 import {
   clearMultiAtsCache,
   expandOccupationSearchTermsLocally,
@@ -7,6 +8,7 @@ import {
   matchAtsRole,
   MULTI_ATS_BOARD_COUNT,
   paginateAtsJobs,
+  parseCustomAtsBoardUrl,
   rankAtsJobs,
   searchMultiAtsJobs
 } from '../multiAtsJobService';
@@ -27,8 +29,22 @@ describe('multi ATS employer search',()=>{
   });
   afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 
-  it('defines the requested 31 employer boards',()=>{
-    expect(MULTI_ATS_BOARD_COUNT).toBe(31);
+  it('defines the configured public employer boards',()=>{
+    expect(MULTI_ATS_BOARD_COUNT).toBe(32);
+  });
+
+  it('extracts supported ATS provider and board slug from custom career URLs',()=>{
+    expect(parseCustomAtsBoardUrl('https://boards.greenhouse.io/acme')).toMatchObject({ats:'greenhouse',slug:'acme'});
+    expect(parseCustomAtsBoardUrl('https://jobs.eu.lever.co/contoso')).toMatchObject({ats:'lever',slug:'contoso',tenant:'eu'});
+    expect(parseCustomAtsBoardUrl('https://apply.workable.com/example/')).toMatchObject({ats:'workable',slug:'example'});
+    expect(parseCustomAtsBoardUrl('https://sample.recruitee.com/o/analyst')).toMatchObject({ats:'recruitee',slug:'sample'});
+    expect(parseCustomAtsBoardUrl('javascript:alert(1)')).toBeNull();
+    expect(parseCustomAtsBoardUrl('https://example.com/careers')).toBeNull();
+  });
+
+  it('defaults to incremental pages of twenty jobs',()=>{
+    const items=Array.from({length:25},(_,index)=>index);
+    expect(paginateAtsJobs(items)).toMatchObject({page:1,totalPages:2,total:25,jobs:items.slice(0,20)});
   });
 
   it('strips company-overview and benefits sections before retaining qualification sections',()=>{
@@ -49,6 +65,15 @@ describe('multi ATS employer search',()=>{
   it('decodes nested HTML entities across multiple passes and preserves list breaks',()=>{
     expect(htmlToPlainText('&amp;lt;p&amp;gt;Required&amp;nbsp;skills&amp;lt;/p&amp;gt; &amp;lt;ul&amp;gt;&amp;lt;li&amp;gt;Payroll&amp;lt;/li&amp;gt;&amp;lt;/ul&amp;gt;'))
       .toBe('Required skills\n• Payroll');
+  });
+
+  it('splits JD requirement, preferred and responsibility sections and excludes perks',()=>{
+    const sections=structureJobDescription('Requirements:\n• AML screening\nPreferred Skills:\n• SQL\nResponsibilities:\n• Investigate alerts\nSenior role\nBenefits:\n• Free lunch\nEqual Opportunity Employer');
+    expect(sections.mustHaveSkills).toContain('AML screening');
+    expect(sections.preferredSkills).toContain('SQL');
+    expect(sections.coreResponsibilities).toContain('Investigate alerts');
+    expect(sections.scoringText).not.toMatch(/Free lunch|Equal Opportunity/i);
+    expect(sections.seniorityLevel).toBe('senior');
   });
 
   it('extracts concise qualification phrases instead of generic description words',()=>{
@@ -83,6 +108,13 @@ describe('multi ATS employer search',()=>{
   it('matches generic role tokens across title and full description while ignoring seniority filler',()=>{
     expect(matchAtsRole(job('Data Analyst','Chennai',''), 'Senior Data Analyst')).toBe(100);
     expect(matchAtsRole(job('Operations Associate','Mumbai','Coordinate supply chain operations and vendor coordination'), 'Supply Chain')).toBe(25);
+  });
+
+  it('expands equivalent occupation titles and domain terminology locally without widening generic role nouns',()=>{
+    expect(expandOccupationSearchTermsLocally('Customer Service Representative')).toEqual(expect.arrayContaining(['customer support agent','client services associate','contact center representative']));
+    expect(expandOccupationSearchTermsLocally('AML Analyst')).toEqual(expect.arrayContaining(['fraud investigator','financial crime analyst','kyc analyst']));
+    expect(expandOccupationSearchTermsLocally('Analyst')).toEqual([]);
+    expect(matchAtsRole(job('Customer Support Agent','Chennai','Resolve client queries'),'Customer Service Representative')).toBeGreaterThan(0);
   });
 
   it('requires an occupation qualifier instead of matching generic role nouns alone',()=>{
@@ -137,9 +169,9 @@ describe('multi ATS employer search',()=>{
     const progress: {wave:string;completedBoards:number;jobs:JobPosting[]}[]=[];
     const result=await searchMultiAtsJobs('accountant','Chennai',null,event=>progress.push(event));
     expect(progress.map(item=>item.wave)).toEqual(['wave1','wave2']);
-    expect(progress[0].completedBoards).toBe(18);
-    expect(progress[1].completedBoards).toBe(31);
-    expect(result.loadedBoards).toBe(31);
-    expect(result.totalBoards).toBe(31);
+    expect(progress[0].completedBoards).toBe(19);
+    expect(progress[1].completedBoards).toBe(32);
+    expect(result.loadedBoards).toBe(32);
+    expect(result.totalBoards).toBe(32);
   });
 });

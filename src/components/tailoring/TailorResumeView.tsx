@@ -5,7 +5,7 @@ import type { JobPosting, TailoredArtifact } from '../../types';
 import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import { formatGeminiError, generateCoverLetterWithGemini, tailorResumeWithGemini } from '../../services/geminiService';
-import { calculateHonestMatch, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
+import { calculateHonestMatch, prepareSemanticMatch, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
 import { dispatchExportFile, generateDocxResume, generatePdfResume, previewPdfOnDevice } from '../../services/exporterService';
 import { validateTailoredResumeStructure } from '../../utils/tailoredResumeGuard';
 import { copyTextToClipboard } from '../../utils/clipboard';
@@ -19,11 +19,13 @@ interface TailorResumeViewProps {
 export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose }) => {
   const { t } = useIndianLanguage();
   const {
-    masterResume, geminiApiKey, tailoredArtifacts, saveTailoredArtifact, jobs, setJobs, setTailoringJob,
+    masterResume, activeResumeId, geminiApiKey, tailoredArtifacts, saveTailoredArtifact, jobs, setJobs, setTailoringJob,
     applyForJob, updateApplicationStatus, applications, addToast, recordExportedMaterial, setActiveTab
   } = useWizardStore();
-  const [artifact, setArtifact] = useState<TailoredArtifact | null>(() => tailoredArtifacts[job.id] || null);
-  const [selectedVariantId, setSelectedVariantId] = useState(() => tailoredArtifacts[job.id]?.selectedVariantId || 'variant-a');
+  const profileArtifactKey = (activeResumeId || 'legacy-profile') + '::' + job.id;
+  const profileArtifact = tailoredArtifacts[profileArtifactKey] || null;
+  const [artifact, setArtifact] = useState<TailoredArtifact | null>(() => profileArtifact || null);
+  const [selectedVariantId, setSelectedVariantId] = useState(() => profileArtifact?.selectedVariantId || 'variant-a');
   const [showTailoredBullets, setShowTailoredBullets] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -43,6 +45,19 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
   const [showCoverLetter, setShowCoverLetter] = useState(false);
   const [isGeneratingCoverLetter, setIsGeneratingCoverLetter] = useState(false);
   const [retryAction, setRetryAction] = useState<'tailor' | 'cover-letter' | null>(null);
+  const [semanticMatchRevision, setSemanticMatchRevision] = useState(0);
+  useEffect(() => {
+    let mounted = true;
+    if (masterResume && geminiApiKey.trim() && (job.jobDescriptionRaw||'').trim().length >= 180 && job.skillsRequired.length > 0) {
+      void prepareSemanticMatch(job, masterResume, { apiKey: geminiApiKey, resumeId: activeResumeId || 'active-resume' }).then(() => {
+        if (mounted) setSemanticMatchRevision(revision => revision + 1);
+      });
+    }
+    return () => { mounted = false; };
+  }, [job.id, job.jobDescriptionRaw, job.skillsRequired, masterResume, activeResumeId, geminiApiKey]);
+
+
+  useEffect(() => { setArtifact(profileArtifact || null); setSelectedVariantId(profileArtifact?.selectedVariantId || 'variant-a'); }, [profileArtifactKey]);
 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -88,7 +103,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       const coverLetter = await generateCoverLetterWithGemini({ ...job, jobDescriptionRaw: jobDescriptionDraft }, masterResume, geminiApiKey);
       const next = { ...artifact, coverLetter, variants: artifact.variants.map(item => item.id === variant.id ? { ...item, coverLetter } : item) };
       setArtifact(next);
-      saveTailoredArtifact(job.id, next);
+      saveTailoredArtifact(profileArtifactKey, next);
       setShowCoverLetter(true);
       setRetryAction(null);
     } catch (error) {
@@ -113,7 +128,8 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       interviewPrepQuestions: variant.interviewPrepQuestions
     };
   }, [artifact, variant]);
-  const match = masterResume ? calculateHonestMatch(job, masterResume) : null;
+  const match = masterResume ? calculateHonestMatch(job, masterResume, { apiKey: geminiApiKey, resumeId: activeResumeId || 'active-resume' }) : null;
+  void semanticMatchRevision;
   const safeApplyUrl = sanitizeExternalHttpUrl(job.url);
 
   useEffect(() => {
@@ -175,7 +191,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
       setArtifact(generated);
       setRetryAction(null);
       setSelectedVariantId(selected.id);
-      saveTailoredArtifact(job.id, generated);
+      saveTailoredArtifact(profileArtifactKey, generated);
       addToast({ type: 'success', title: t('Tailored resume ready'), message: t('Review every change before exporting or applying.') });
     } catch (error) {
       const message = formatGeminiError(error, t('Resume tailoring failed. Please try again.'));
@@ -194,7 +210,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
     if (artifact) {
       const next = { ...artifact, selectedVariantId: id };
       setArtifact(next);
-      saveTailoredArtifact(job.id, next);
+      saveTailoredArtifact(profileArtifactKey, next);
     }
   };
 
@@ -232,7 +248,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
         : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       const dispatched = await dispatchExportFile(blob, fileName, mime);
       if (dispatched) {
-        recordExportedMaterial(job.id, {
+        recordExportedMaterial(profileArtifactKey, {
           format: format.toUpperCase() as 'PDF' | 'DOCX',
           fileName,
           exportedAt: new Date().toISOString(),
@@ -284,7 +300,7 @@ export const TailorResumeView: React.FC<TailorResumeViewProps> = ({ job, onClose
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs text-slate-400">{t('ATS Match')}</p>
-              <p className="text-2xl font-bold text-amber-300">{match?.score == null ? '—' : `${match.score}%`}</p>
+              <p className="text-2xl font-bold text-amber-300">{match?.statusText === 'No JD' ? 'No JD' : match?.score == null ? '—' : `${match.score}%`}</p>
             </div>
             <button type="button" onClick={() => void handleGenerate()} disabled={isGenerating || isExporting || !masterResume} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 text-sm font-bold text-[#060812] disabled:opacity-50">
               {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}

@@ -15,7 +15,8 @@ import type {
   CareerApplicationFormState,
   EmailInteraction,
   PortalShortcut,
-  ExportedMaterialRecord
+  ExportedMaterialRecord,
+  SavedResumeProfile
 } from '../types';
 import {
   configureEncryptedEmailVault,
@@ -55,6 +56,7 @@ export const DEFAULT_CANDIDATE_PREFERENCES: CandidatePreferences = {
   preferredLocations: [],
   portals: ['User Import'],
   portalShortcuts: DEFAULT_PORTAL_SHORTCUTS,
+  customCareerBoardUrls: [],
   noticePeriod: '',
   expectedCtc: '',
   currentCtc: '',
@@ -64,6 +66,13 @@ export const DEFAULT_CANDIDATE_PREFERENCES: CandidatePreferences = {
   seniority: '',
   workplaceTypePreference: 'All'
 };
+
+function makeSavedResumeProfile(resume: MasterResume, savedAt = new Date().toISOString()): SavedResumeProfile {
+  let hash = 2166136261;
+  const source = resume.rawText || JSON.stringify({ headline: resume.headline, name: resume.contactInfo?.name });
+  for (let index = 0; index < source.length; index += 1) hash = Math.imul(hash ^ source.charCodeAt(index), 16777619);
+  return { id: 'resume-' + (hash >>> 0).toString(36), resume, savedAt };
+}
 
 export function sanitizeUserMetadata(user: UserWorkspace | null): UserWorkspace | null {
   return sanitizeWorkspaceUser(user);
@@ -158,6 +167,9 @@ interface WizardState {
 
   // Master Resume Profile & Half-Built Builder
   masterResume: MasterResume | null;
+  savedResumeProfiles: SavedResumeProfile[];
+  activeResumeId: string | null;
+  selectResumeProfile: (id: string) => void;
   stagedParsedResume: MasterResume | null;
   careerFormDraft: CareerApplicationFormState | null;
   setCareerFormDraft: (draft: CareerApplicationFormState | null) => void;
@@ -234,6 +246,8 @@ export function buildVaultDataFromState(state: WizardState): DecryptedVaultData 
   return {
     geminiApiKey: state.geminiApiKey || '',
     masterResume: state.masterResume || null,
+    savedResumeProfiles: state.savedResumeProfiles || [],
+    activeResumeId: state.activeResumeId || null,
     careerFormDraft: state.careerFormDraft || null,
     emailInteractions: Array.isArray(state.emailInteractions) ? state.emailInteractions : [],
     jobs: state.jobs || [],
@@ -389,8 +403,12 @@ export const useWizardStore = create<WizardState>()(
           user: currentUser ? sanitizeUserMetadata({ ...currentUser, lastActive: new Date().toISOString() }) : null,
           isAuthenticated: false,
           isBiometricLocked: false,
+          activeTab: 'intake',
+          settingsFocusSection: null,
           geminiApiKey: '',
           masterResume: null,
+          savedResumeProfiles: [],
+          activeResumeId: null,
           stagedParsedResume: null,
           careerFormDraft: null,
           emailInteractions: [],
@@ -410,32 +428,51 @@ export const useWizardStore = create<WizardState>()(
       isLiveApiMode: true,
       setIsLiveApiMode: () => set({ isLiveApiMode: true }),
 
-      // Resume
+      // Resume profiles are encrypted together in the local vault; masterResume is the selected profile alias.
       masterResume: null,
+      savedResumeProfiles: [],
+      activeResumeId: null,
+      selectResumeProfile: (id) => {
+        const state=get();
+        const profile=state.savedResumeProfiles.find(item=>item.id===id);
+        if(profile&&profile.id!==state.activeResumeId)set({activeResumeId:profile.id,masterResume:profile.resume,tailoringJob:null,jobs:state.jobs.map(job=>({...job,fitScore:null,fitStatusText:'Recalculate for selected resume',matchedKeywords:[],missingKeywords:[],vetting:undefined}))});
+      },
       stagedParsedResume: null,
       careerFormDraft: null,
       setCareerFormDraft: (draft) => set({ careerFormDraft: draft }),
       setStagedParsedResume: (resume) => set({ stagedParsedResume: resume }),
       confirmStagedResume: () => {
         const staged = get().stagedParsedResume;
-        if (staged) {
-          set({
-            masterResume: staged,
-            stagedParsedResume: null
-          });
-          get().addToast({
-            type: 'success',
-            title: 'Master Resume Approved',
-            message: `Ingested ${staged.stats.wordCount} words across ${staged.experiences.length} experience milestones.`
-          });
-        }
+        if (!staged) return;
+        const state = get();
+        const profiles = [...state.savedResumeProfiles];
+        if (state.masterResume && !profiles.some(item => item.id === state.activeResumeId)) profiles.push(makeSavedResumeProfile(state.masterResume));
+        const candidate = makeSavedResumeProfile(staged);
+        const existingIndex = profiles.findIndex(item => item.id === candidate.id);
+        if (existingIndex >= 0) profiles[existingIndex] = { ...profiles[existingIndex], resume: staged, savedAt: new Date().toISOString() };
+        else profiles.push(candidate);
+        const active = existingIndex >= 0 ? profiles[existingIndex] : candidate;
+        set({ savedResumeProfiles: profiles, activeResumeId: active.id, masterResume: staged, stagedParsedResume: null });
+        get().addToast({
+          type: 'success',
+          title: 'Resume Profile Saved',
+          message: `Saved ${staged.stats.wordCount} words across ${staged.experiences.length} experience milestones. Switch profiles whenever you need.`
+        });
       },
       updateMasterResume: (updater) => {
         const current = get().masterResume;
-        if (current) {
-          const updated = updater(current);
-          set({ masterResume: updated });
+        if (!current) return;
+        const updated = updater(current);
+        const state = get();
+        let profiles = [...state.savedResumeProfiles];
+        let id = state.activeResumeId;
+        if (!id || !profiles.some(item => item.id === id)) {
+          const created = makeSavedResumeProfile(current);
+          id = created.id;
+          profiles.push(created);
         }
+        profiles = profiles.map(item => item.id === id ? { ...item, resume: updated } : item);
+        set({ masterResume: updated, savedResumeProfiles: profiles, activeResumeId: id });
       },
       addExperienceMilestone: (expData) => {
         const current = get().masterResume;
@@ -461,7 +498,7 @@ export const useWizardStore = create<WizardState>()(
             wordCount: current.stats.wordCount + addedWords
           }
         };
-        set({ masterResume: updatedResume });
+        get().updateMasterResume(() => updatedResume);
         get().addToast({
           type: 'success',
           title: 'Milestone Added',
@@ -475,11 +512,13 @@ export const useWizardStore = create<WizardState>()(
           ...current,
           experiences: current.experiences.filter((e) => e.id !== id)
         };
-        set({ masterResume: updatedResume });
+        get().updateMasterResume(() => updatedResume);
       },
       clearMasterResume: () => {
         set({
           masterResume: null,
+          savedResumeProfiles: [],
+          activeResumeId: null,
           stagedParsedResume: null,
           careerFormDraft: null,
           tailoringJob: null,
@@ -1111,16 +1150,24 @@ export function restoreVaultDataToStore(
   userOverride?: UserWorkspace | null
 ): void {
   const currentUser = userOverride ?? useWizardStore.getState().user;
+  const savedResumeProfiles=Array.isArray(data.savedResumeProfiles)?data.savedResumeProfiles:data.masterResume?[makeSavedResumeProfile(data.masterResume)]:[];
+  const requestedResumeId=data.activeResumeId;
+  const activeResumeId=requestedResumeId&&savedResumeProfiles.some(profile=>profile.id===requestedResumeId)?requestedResumeId:savedResumeProfiles.length===1?savedResumeProfiles[0].id:null;
+  const activeResume=savedResumeProfiles.find(profile=>profile.id===activeResumeId)?.resume||(savedResumeProfiles.length===0?data.masterResume||null:null);
+  const restoredArtifacts={...(data.tailoredArtifacts||{})};
+  for(const [legacyJobId,artifact] of Object.entries(restoredArtifacts)){if(!legacyJobId.includes('::')&&activeResumeId){restoredArtifacts[activeResumeId+'::'+legacyJobId]=artifact;delete restoredArtifacts[legacyJobId];}}
   useWizardStore.setState({
     user: sanitizeUserMetadata(currentUser),
     geminiApiKey: data.geminiApiKey || '',
-    masterResume: data.masterResume || null,
+    savedResumeProfiles,
+    activeResumeId,
+    masterResume: activeResume,
     careerFormDraft: data.careerFormDraft || null,
     emailInteractions: Array.isArray(data.emailInteractions) ? data.emailInteractions : [],
     jobs: Array.isArray(data.jobs) ? data.jobs : [],
     selectedJobId: data.selectedJobId || null,
     tailoringJob: null,
-    tailoredArtifacts: data.tailoredArtifacts || {},
+    tailoredArtifacts: restoredArtifacts,
     applications: Array.isArray(data.applications) ? data.applications : [],
     unsavedQueue: Array.isArray(data.unsavedQueue) ? data.unsavedQueue : [],
     candidatePreferences: data.candidatePreferences
@@ -1155,6 +1202,8 @@ useWizardStore.subscribe((state, prevState) => {
   const changed =
     state.geminiApiKey !== prevState.geminiApiKey ||
     state.masterResume !== prevState.masterResume ||
+    state.savedResumeProfiles !== prevState.savedResumeProfiles ||
+    state.activeResumeId !== prevState.activeResumeId ||
     state.careerFormDraft !== prevState.careerFormDraft ||
     state.emailInteractions !== prevState.emailInteractions ||
     state.jobs !== prevState.jobs ||
