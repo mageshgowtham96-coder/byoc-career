@@ -12,10 +12,10 @@ import { callGeminiChat } from './geminiService';
 export const RESUME_INTELLIGENCE_DB_NAME = 'byoc_resume_intelligence_db';
 export const RESUME_INTELLIGENCE_STORE_NAME = 'resume_intelligence_profiles';
 const DB_VERSION = 1;
-const OWNERSHIP_VERBS = /\\b(architected|built|designed|automated|spearheaded|launched|established|engineered|led|transformed|rescued|created|implemented|owned)\\b/i;
-const PASSIVE_FRAMING = /\\b(assisted|helped|participated|shadowed|observed|responsible for|tasked with|involved in)\\b/i;
-const QUANTIFIED_METRIC = /\\d+%|[$₹€£]\\s*\\d+|\\d+x|\\d+\\s*(?:hours|hrs|days|weeks|users|clients|records|cases|tickets|team|members)\\b/i;
-const ACTION_VERBS = /\\b(achieved|analyzed|automated|built|created|delivered|developed|designed|improved|implemented|increased|launched|led|managed|optimized|reduced|resolved|streamlined|transformed|trained|wrote|architected|engineered|owned|coordinated|executed|maintained|supported)\\b/i;
+const OWNERSHIP_VERBS = /\b(architected|built|designed|automated|spearheaded|launched|established|engineered|led|transformed|rescued|created|implemented|owned)\b/i;
+const PASSIVE_FRAMING = /\b(assisted|helped|participated|shadowed|observed|responsible for|tasked with|involved in)\b/i;
+const QUANTIFIED_METRIC = /\d+%|[$₹€£]\s*\d+|\d+x|\d+\s*(?:hours|hrs|days|weeks|users|clients|records|cases|tickets|team|members)\b/i;
+const ACTION_VERBS = OWNERSHIP_VERBS;
 const FLUFF_PHRASES = ['hardworking', 'team player', 'results-driven', 'detail-oriented', 'self-motivated', 'go-getter', 'dynamic professional', 'passionate'] as const;
 
 interface StoredProfile {
@@ -86,14 +86,14 @@ function parseDate(value: string, end = false): number | null {
   }
   const clean = value.trim();
   const monthNames = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
-  const monthMatch = clean.match(/\\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+(19\\d{2}|20\\d{2})\\b/i);
+  const monthMatch = clean.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(19\d{2}|20\d{2})\b/i);
   if (monthMatch) {
     const month = monthNames.findIndex(name => name === monthMatch[1].slice(0, 3).toLowerCase());
     return Number(monthMatch[2]) * 12 + month + (end ? 1 : 0);
   }
-  const numeric = clean.match(/\\b(0?[1-9]|1[0-2])\\/(19\\d{2}|20\\d{2})\\b/);
+  const numeric = clean.match(/\b(0?[1-9]|1[0-2])\\/(19\d{2}|20\d{2})\b/);
   if (numeric) return Number(numeric[2]) * 12 + Number(numeric[1]) - 1 + (end ? 1 : 0);
-  const year = clean.match(/\\b(19\\d{2}|20\\d{2})\\b/);
+  const year = clean.match(/\b(19\d{2}|20\d{2})\b/);
   if (year) return Number(year[1]) * 12 + (end ? 12 : 0);
   const parsed = Date.parse(clean);
   return Number.isNaN(parsed) ? null : new Date(parsed).getFullYear() * 12 + new Date(parsed).getMonth() + (end ? 1 : 0);
@@ -163,7 +163,7 @@ function buildCausality(resume: MasterResume, proposed: unknown): CausalityBulle
         recencyTier: getRecencyTier(experience),
         problemBottleneck: typeof suggestion?.problemBottleneck === 'string' ? suggestion.problemBottleneck : '',
         mechanismAction: typeof suggestion?.mechanismAction === 'string' ? suggestion.mechanismAction : originalText,
-        measurableDelta: extractMetric(originalText),
+        measurableDelta: extractMetric(originalText) ?? (typeof suggestion?.measurableDelta === 'string' ? suggestion.measurableDelta : null),
         hasQuantifiedMetric: hasQuantifiedMetric(originalText),
         ownershipTier: classifyOwnership(originalText)
       };
@@ -196,7 +196,7 @@ function buildDeterministicProfile(resumeId: string, contentHash: string, resume
   const skills = buildVerifiedSkills(resume, bullets);
   const raw = resume.rawText || '';
   const fluffPhrasesRemoved = FLUFF_PHRASES.filter(phrase =>
-    new RegExp(`\\\\b${phrase.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}\\\\b`, 'i').test(raw));
+    new RegExp(`\\\b${phrase.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}\\\b`, 'i').test(raw));
   const bulletsWithActionOrMetric = bullets.filter(item => ACTION_VERBS.test(item.originalText) || item.hasQuantifiedMetric).length;
   const signalToNoiseRatio = Math.round((bulletsWithActionOrMetric / Math.max(1, totalBullets)) * 100);
   const recentRole = resume.experiences[0];
@@ -337,7 +337,7 @@ export async function analyzeResumeIntelligence(
       experiences: resume.experiences.map(item => ({ role: item.role, company: item.company, startDate: item.startDate, endDate: item.endDate, isCurrent: item.isCurrent, bullets: item.bullets }))
     })}`;
     const raw = await callGeminiChat(systemPrompt, userPrompt, apiKey);
-    const parsed = JSON.parse(raw.replace(/^\`\`\`(?:json)?\\s*/i, '').replace(/\\s*\`\`\`$/, '').trim());
+    const parsed = JSON.parse(raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '').trim());
     const normalized = normalizeGeminiProfile(parsed, fallback, resume);
     await cacheResumeIntelligence(normalized).catch(() => undefined);
     return normalized;
