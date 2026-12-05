@@ -158,6 +158,32 @@ describe('24-dimension deterministic resume intelligence', () => {
   });
 
 
+  it('keeps all inspector text within 360px and 412px containers', async () => {
+    const profile = await analyzeResumeIntelligence('mobile-width-bounds', makeResume(), undefined, { force: true });
+    profile.dimensions.d01_experienceTimeline.careerArcSummary = 'https://example.invalid/' + 'X'.repeat(120);
+    for (const width of [360, 412]) {
+      const container = document.createElement('div');
+      container.style.width = width + 'px';
+      document.body.appendChild(container);
+      const host = document.createElement('div');
+      host.style.width = '100%';
+      container.appendChild(host);
+      const root: Root = createRoot(host);
+      (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+      try {
+        await act(async () => { root.render(createElement(MasterResumeIntelligenceInspector, { profile })); });
+        const elements = Array.from(host.querySelectorAll<HTMLElement>('h5, dt, dd'));
+        expect(elements.length).toBeGreaterThan(0);
+        for (const element of elements) {
+          expect(element.className).toContain('min-w-0');
+          expect(element.className).toContain('break-words');
+          expect(element.className).toContain('[overflow-wrap:anywhere]');
+          expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+        }
+      } finally { await act(async () => { root.unmount(); }); container.remove(); }
+    }
+  });
+
   it('rejects an empty endDate even when isCurrent is true but accepts explicit Present', async () => {
     const base = makeResume();
     const role = { ...base.experiences[0], role: 'Engineer', company: 'Acme', startDate: '2023-01', endDate: '', isCurrent: true, bullets: ['Built API'] };
