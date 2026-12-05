@@ -319,7 +319,7 @@ function buildDimensions(resume:MasterResume,roles:MasterResume['experiences'],d
  d08_portfolioAndExternalArtifacts:{artifactCount:artifacts.length,items:artifacts,artifactImpactSummary:artifacts.length?artifacts.length+' external proof artifact(s) detected.':'No external portfolio, GitHub, or publication links detected.',artifactScore:clampScore(35+artifacts.length*20)},
  d09_bulletImpactCalibration:{totalBullets:total,highImpactBullets:high,averageBulletScore:avg,items:impacts,topRewrites:impacts.slice().sort((a,b)=>a.impactScore-b.impactScore).slice(0,3).map(i=>i.suggestedRewrite)},
  d10_quantificationDensity:{quantifiedBullets:quant,totalBullets:total,densityPercentage:total?Math.round(quant/total*100):0,extractedMetrics:metrics},
- d11_ownershipAndAgencyTier:{dominantTier:dominant,...counts,agencyScore:clampScore(total?(counts.architected*100+counts.led*85+counts.executed*65+counts.assisted*40)/total:40)},
+  d11_ownershipAndAgencyTier:{dominantTier:dominant,architectedCount:counts.architected,ledCount:counts.led,executedCount:counts.executed,assistedCount:counts.assisted,agencyScore:clampScore(total?(counts.architected*100+counts.led*85+counts.executed*65+counts.assisted*40)/total:40)},
  d12_actionVerbStrength:{strongVerbCount:verbs.length,weakVerbCount:all.filter(b=>weak.test(b.trim())).length,strongVerbRatio:total?Number((verbs.length/total).toFixed(2)):0,topStrongVerbs:Array.from(new Set(verbs.map(v=>v.toLowerCase()))).slice(0,6)},
  d13_verifiedSkillEvidence:d13,
  d14_skillRecencyAndDecay:d14,
