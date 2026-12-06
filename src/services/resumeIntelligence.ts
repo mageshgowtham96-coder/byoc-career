@@ -217,8 +217,7 @@ function buildMergedExperienceIntervals(
     return [{
       role,
       d: {
-        ...interval,        sy: interval.dated ? Math.floor(interval.startIndex / 12) : 0,
-        sm: interval.dated ? interval.startIndex % 12 + 1 : 0,
+        ...interval,        sy: interval.dated ? Math.floor(interval.startIndex / 12) : 0,        sm: interval.dated ? interval.startIndex % 12 + 1 : 0,
         ey: interval.dated ? Math.floor(interval.endIndex / 12) : 0,
         em: interval.dated ? interval.endIndex % 12 + 1 : 0
       }
@@ -437,8 +436,7 @@ function normalizeInput(resume: MasterResume) {
       safeString(p.description || p.summary),
       safeString(p.url || p.link),
       ...safeStringArray(p.technologies || p.skills)
-    ].filter(Boolean).join(' '))
-    .filter(Boolean);
+    ].filter(Boolean).join(' '))    .filter(Boolean);
   const summary=safeString(resume?.summary), rawText=safeString(resume?.rawText), headline=safeString(resume?.headline);
   const normalized: MasterResume = {...resume, headline, summary, rawText, experiences:normalizedRoles,
     skills:{technical,soft,tools,domains}, education, certifications};
@@ -622,11 +620,13 @@ export async function analyzeResumeIntelligence(
 ): Promise<ResumeIntelligenceProfile> {
   const generation = cacheGeneration;
   const contentHash = createResumeContentHash(resume);
+  const monthBucket = new Date().toISOString().slice(0, 7);
+  const effectiveCacheId = resumeId + '@' + monthBucket;
   if (!options.force) {
-    const cached = await getCachedResumeIntelligence(resumeId, contentHash);
+    const cached = await getCachedResumeIntelligence(effectiveCacheId, contentHash).catch(() => null);
     if (cached && generation === cacheGeneration) {
       assertAll24DimensionsPresent(cached);
-      return cached;
+      return { ...cached, resumeId };
     }
   }
   const profile = buildDeterministicProfile(resumeId, contentHash, resume);
@@ -634,7 +634,7 @@ export async function analyzeResumeIntelligence(
   assertAll24DimensionsPresent(profile);
   if (typeof indexedDB !== 'undefined' && generation === cacheGeneration) {
     try {
-      await cacheResumeIntelligence(profile, generation);
+      await cacheResumeIntelligence({ ...profile, resumeId: effectiveCacheId }, generation);
     } catch {
       // Preserve offline-first analysis result even if local IndexedDB persistence fails
     }
@@ -648,15 +648,3 @@ export async function clearResumeIntelligenceCache(): Promise<void> {
   let db: IDBDatabase | undefined;
   try {
     db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const request = db!.transaction(RESUME_INTELLIGENCE_STORE_NAME, 'readwrite')
-        .objectStore(RESUME_INTELLIGENCE_STORE_NAME).clear();
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error || new Error('Failed to clear resume intelligence cache'));
-    });
-  } catch {
-    // Ignore storage lock errors during session teardown
-  } finally {
-    db?.close();
-  }
-}
