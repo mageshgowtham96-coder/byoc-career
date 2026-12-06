@@ -52,12 +52,22 @@ export async function getCachedResumeIntelligence(resumeId: string, contentHash:
   } catch { return null; } finally { db?.close(); }
 }
 
-export async function cacheResumeIntelligence(profile: ResumeIntelligenceProfile): Promise<void> {
+let cacheGeneration = 0;
+
+export async function cacheResumeIntelligence(
+  profile: ResumeIntelligenceProfile,
+  expectedGeneration: number = cacheGeneration
+): Promise<void> {
+  if (expectedGeneration !== cacheGeneration) return;
   assertAll24DimensionsPresent(profile);
   const key = 'dim24_v1:' + profile.resumeId + ':' + profile.contentHash;
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
+      if (expectedGeneration !== cacheGeneration) {
+        resolve();
+        return;
+      }
       const request = db.transaction(RESUME_INTELLIGENCE_STORE_NAME, 'readwrite')
         .objectStore(RESUME_INTELLIGENCE_STORE_NAME).put({ key, profile } satisfies StoredProfile);
       request.onsuccess = () => resolve();
@@ -70,7 +80,17 @@ export async function cacheResumeIntelligence(profile: ResumeIntelligenceProfile
 
 export function createResumeId(resume: MasterResume): string {
   let hash = 2166136261;
-  const source = resume.rawText || JSON.stringify({ headline: resume.headline, name: resume.contactInfo?.name });
+  const source = JSON.stringify({
+    rawText: resume.rawText || '',
+    contactInfo: resume.contactInfo || null,
+    headline: resume.headline || '',
+    summary: resume.summary || '',
+    skills: resume.skills || null,
+    experiences: Array.isArray(resume.experiences) ? resume.experiences : [],
+    education: Array.isArray(resume.education) ? resume.education : [],
+    projects: Array.isArray(resume.projects) ? resume.projects : [],
+    certifications: Array.isArray(resume.certifications) ? resume.certifications : []
+  });
   for (let index = 0; index < source.length; index += 1) hash = Math.imul(hash ^ source.charCodeAt(index), 16777619);
   return 'resume-' + (hash >>> 0).toString(36);
 }
@@ -555,10 +575,11 @@ export async function analyzeResumeIntelligence(
   _apiKey?: string,
   options: { force?: boolean } = {}
 ): Promise<ResumeIntelligenceProfile> {
+  const generation = cacheGeneration;
   const contentHash = createResumeContentHash(resume);
   if (!options.force) {
     const cached = await getCachedResumeIntelligence(resumeId, contentHash);
-    if (cached) {
+    if (cached && generation === cacheGeneration) {
       assertAll24DimensionsPresent(cached);
       return cached;
     }
@@ -566,13 +587,14 @@ export async function analyzeResumeIntelligence(
   const profile = buildDeterministicProfile(resumeId, contentHash, resume);
   profile.verifiedDimensionCount = 24;
   assertAll24DimensionsPresent(profile);
-  if (typeof indexedDB !== 'undefined') {
-    await cacheResumeIntelligence(profile);
+  if (typeof indexedDB !== 'undefined' && generation === cacheGeneration) {
+    await cacheResumeIntelligence(profile, generation);
   }
   return profile;
 }
 
 export async function clearResumeIntelligenceCache(): Promise<void> {
+  cacheGeneration += 1;
   if (typeof indexedDB === 'undefined') return;
   let db: IDBDatabase | undefined;
   try {
