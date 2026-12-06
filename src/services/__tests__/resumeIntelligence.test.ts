@@ -105,7 +105,7 @@ describe('resume intelligence deterministic rules', () => {
     const effectiveCacheId = 'cache-test@' + new Date().toISOString().slice(0, 7);
     const cached = await getCachedResumeIntelligence(effectiveCacheId, createResumeContentHash(makeResume()));
     expect(cached).toMatchObject({ ...profile, resumeId: effectiveCacheId });
-    expect(records.has('dim24_v1:' + effectiveCacheId + ':' + createResumeContentHash(makeResume())).toBe(true);
+    expect(records.has('dim24_v1:' + effectiveCacheId + ':' + createResumeContentHash(makeResume()))).toBe(true);
     await clearResumeIntelligenceCache();
     expect(records.size).toBe(0);
     expect(await getCachedResumeIntelligence(effectiveCacheId, createResumeContentHash(makeResume()))).toBeNull();
