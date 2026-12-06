@@ -500,8 +500,6 @@ async function fetchAtsPosting(parsed: URL): Promise<ParsedJobDetails | null> {
   }
 }
 
-const urlImportCache = new Map<string, Promise<JobPosting>>();
-
 function normalizeIncomingJobUrl(rawInput: string): URL {
   const trimmed = (rawInput || '').trim();
   const extractedMatch = trimmed.match(/https?:\/\/[^\s<>"')]+/i);
