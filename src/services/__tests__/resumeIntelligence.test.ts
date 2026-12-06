@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MasterResume } from '../../types';
 import {
   analyzeResumeIntelligence,
+  assertAll24DimensionsPresent,
   calculateNonOverlappingExperienceYears,
   classifyOwnership,
   clearResumeIntelligenceCache,
@@ -101,12 +102,13 @@ describe('resume intelligence deterministic rules', () => {
     const records = new Map<string, unknown>();
     stubIndexedDbStore(records);
     const profile = await analyzeResumeIntelligence('cache-test', makeResume(), undefined, { force: true });
-    const cached = await getCachedResumeIntelligence('cache-test', createResumeContentHash(makeResume()));
-    expect(cached).toEqual(profile);
-    expect(records.has('dim24_v1:cache-test:' + createResumeContentHash(makeResume()))).toBe(true);
+    const effectiveCacheId = 'cache-test@' + new Date().toISOString().slice(0, 7);
+    const cached = await getCachedResumeIntelligence(effectiveCacheId, createResumeContentHash(makeResume()));
+    expect(cached).toMatchObject({ ...profile, resumeId: effectiveCacheId });
+    expect(records.has('dim24_v1:' + effectiveCacheId + ':' + createResumeContentHash(makeResume()))).toBe(true);
     await clearResumeIntelligenceCache();
     expect(records.size).toBe(0);
-    expect(await getCachedResumeIntelligence('cache-test', createResumeContentHash(makeResume()))).toBeNull();
+    expect(await getCachedResumeIntelligence(effectiveCacheId, createResumeContentHash(makeResume()))).toBeNull();
   });
 
   it('aborts an in-flight analysis write when cache teardown occurs before the transaction writes', async () => {
@@ -122,4 +124,94 @@ describe('resume intelligence deterministic rules', () => {
     await new Promise(resolve => setTimeout(resolve, 10));
     expect(records.size).toBe(0);
   });
+  it('does not verify single-letter R from React or SQL from NoSQL', async () => {
+    const resume = makeResume();
+    resume.skills.technical = ['R', 'SQL'];
+    resume.experiences = [
+      { id: 'recent', company: 'A', role: 'Analyst', startDate: 'Jan 2023', endDate: 'Dec 2024', location: '', bullets: ['Built dashboards in React and queried a NoSQL database.'] }
+    ];
+    const profile = await analyzeResumeIntelligence('skill-boundary-test', resume, undefined, { force: true });
+    expect(profile.layer4_skills.find(skill => skill.skill === 'R')?.status).toBe('claimed_only');
+    expect(profile.layer4_skills.find(skill => skill.skill === 'SQL')?.status).toBe('claimed_only');
+  });
+
+  it('uses the final experience entry for ten-second clarity quantified-bullet warnings', async () => {
+    const resume = makeResume();
+    resume.experiences = [
+      { id: 'older', company: 'A', role: 'Analyst', startDate: 'Jan 2020', endDate: 'Dec 2022', location: '', bullets: ['Built reports for 20 clients.', 'Reduced errors by 30%.'] },
+      { id: 'latest', company: 'B', role: 'Manager', startDate: 'Jan 2023', endDate: 'Dec 2024', location: '', bullets: ['Managed daily operations.', 'Helped coordinate schedules.'] }
+    ];
+    const profile = await analyzeResumeIntelligence('latest-role-clarity-test', resume, undefined, { force: true });
+    expect(profile.layer8_readability.structuralWarnings).toContain('Fewer than two quantified bullets in the most recent role.');
+  });
+
+  it('reports no employment gap for concurrent roles contained within a spanning role', async () => {
+    const resume = makeResume();
+    resume.experiences = [
+      { id: 'spanning', company: 'A', role: 'Consultant', startDate: 'Jan 2020', endDate: 'Dec 2024', location: '', bullets: ['Led a programme.'] },
+      { id: 'nested', company: 'B', role: 'Analyst', startDate: 'Jan 2021', endDate: 'Dec 2022', location: '', bullets: ['Analyzed data.'] }
+    ];
+    const profile = await analyzeResumeIntelligence('concurrent-role-gap-test', resume, undefined, { force: true });
+    expect(profile.dimensions.d03_tenureAndGapDiagnostics.gapCountOver3Months).toBe(0);
+  });
+
+  it('extracts structured project URLs into portfolio artifacts', async () => {
+    const resume = makeResume();
+    resume.projects = [{ id: 'project-1', title: 'Research Portal', description: 'Built a public research portal', technologies: ['TypeScript'], link: 'https://github.com/example/research-portal' }];
+    const profile = await analyzeResumeIntelligence('project-url-test', resume, undefined, { force: true });
+    expect(profile.dimensions.d08_portfolioAndExternalArtifacts.items).toContainEqual(expect.objectContaining({
+      urlOrReference: 'https://github.com/example/research-portal',
+      type: 'github'
+    }));
+  });
+
+  it('returns the deterministic profile when IndexedDB open rejects', async () => {
+    vi.stubGlobal('indexedDB', { open: () => {
+      const request: Record<string, unknown> = {};
+      queueMicrotask(() => (request.onerror as (() => void) | undefined)?.());
+      return request;
+    } } as unknown as IDBFactory);
+    const profile = await analyzeResumeIntelligence('indexeddb-open-failure-test', makeResume(), undefined, { force: true });
+    expect(profile.analysisSource).toBe('deterministic_fallback');
+    expect(profile.verifiedDimensionCount).toBe(24);
+  });
+
+  it('returns the deterministic profile when IndexedDB put rejects', async () => {
+    const db = {
+      objectStoreNames: { contains: () => true },
+      transaction: () => ({ objectStore: () => ({ put: () => {
+        const request: Record<string, unknown> = {};
+        queueMicrotask(() => (request.onerror as (() => void) | undefined)?.());
+        return request;
+      } }) }),
+      close: () => undefined
+    };
+    vi.stubGlobal('indexedDB', { open: () => {
+      const request: Record<string, unknown> = { result: db };
+      queueMicrotask(() => (request.onsuccess as (() => void) | undefined)?.());
+      return request;
+    } } as unknown as IDBFactory);
+    const profile = await analyzeResumeIntelligence('indexeddb-put-failure-test', makeResume(), undefined, { force: true });
+    expect(profile.analysisSource).toBe('deterministic_fallback');
+    expect(profile.verifiedDimensionCount).toBe(24);
+  });
+
+  it('rejects a profile missing a required nested dimension array', async () => {
+    const profile = await analyzeResumeIntelligence('missing-dimension-array-test', makeResume(), undefined, { force: true });
+    delete (profile.dimensions.d05_educationAndAcademicDepth as unknown as { items?: unknown }).items;
+    expect(() => assertAll24DimensionsPresent(profile)).toThrow('Missing or invalid array field "items" in d05_educationAndAcademicDepth');
+  });
+
+  it('suggests evidence-safe rewrites without inventing numbers', async () => {
+    const resume = makeResume();
+    resume.experiences = [
+      { id: 'rewrite', company: 'A', role: 'Analyst', startDate: 'Jan 2023', endDate: 'Dec 2024', location: '', bullets: ['Helped maintain daily reports.'] }
+    ];
+    const profile = await analyzeResumeIntelligence('evidence-safe-rewrite-test', resume, undefined, { force: true });
+    const impact = profile.dimensions.d09_bulletImpactCalibration.items[0];
+    expect(impact.suggestedRewrite).not.toBe(impact.bulletText);
+    expect(impact.suggestedRewrite).toContain('Add measurable scale/metric and business outcome');
+    expect(impact.suggestedRewrite).not.toMatch(/\b\d+%|\b\d+\s+(?:users|clients|hours|days)\b/);
+  });
+
 });
