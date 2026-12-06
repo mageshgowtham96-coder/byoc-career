@@ -4,7 +4,9 @@ import {
   analyzeResumeIntelligence,
   calculateNonOverlappingExperienceYears,
   classifyOwnership,
+  clearResumeIntelligenceCache,
   createResumeContentHash,
+  createResumeId,
   getCachedResumeIntelligence,
   RESUME_INTELLIGENCE_DB_NAME,
   RESUME_INTELLIGENCE_STORE_NAME
@@ -24,6 +26,38 @@ function makeResume(): MasterResume {
     education: [], projects: [], certifications: [],
     stats: { wordCount: 20, pageCount: 1, charCount: 80, lastParsedDate: '', sourceFileName: 'resume.txt' }
   };
+}
+
+function stubIndexedDbStore(records: Map<string, unknown>, onOpen?: () => void): void {
+  const store = {
+    get: (key: string) => {
+      const request: Record<string, unknown> = {};
+      queueMicrotask(() => { request.result = records.get(key); (request.onsuccess as (() => void) | undefined)?.(); });
+      return request;
+    },
+    put: (value: { key: string }) => {
+      const request: Record<string, unknown> = {};
+      queueMicrotask(() => { records.set(value.key, value); (request.onsuccess as (() => void) | undefined)?.(); });
+      return request;
+    },
+    clear: () => {
+      const request: Record<string, unknown> = {};
+      queueMicrotask(() => { records.clear(); (request.onsuccess as (() => void) | undefined)?.(); });
+      return request;
+    }
+  };
+  const db = {
+    objectStoreNames: { contains: () => true },
+    transaction: () => ({ objectStore: () => store }),
+    close: () => undefined
+  };
+  const factory = { open: () => {
+    onOpen?.();
+    const request: Record<string, unknown> = { result: db };
+    queueMicrotask(() => (request.onsuccess as (() => void) | undefined)?.());
+    return request;
+  } };
+  vi.stubGlobal('indexedDB', factory as unknown as IDBFactory);
 }
 
 describe('resume intelligence deterministic rules', () => {
@@ -54,36 +88,38 @@ describe('resume intelligence deterministic rules', () => {
     expect(profile.layer1_structural.verifiedExperienceYears).toBe(5);
   });
 
-  it('persists and retrieves profiles from the resume_intelligence_profiles IndexedDB store', async () => {
+  it('derives distinct resume IDs when structured fields change even with identical rawText', () => {
+    const base = makeResume();
+    const edited = { ...base, headline: 'Principal Product Manager' };
+    expect(createResumeId(base)).toBe(createResumeId(makeResume()));
+    expect(createResumeId(edited)).not.toBe(createResumeId(base));
+  });
+
+  it('persists, retrieves, and clears profiles from the resume_intelligence_profiles IndexedDB store', async () => {
     expect(RESUME_INTELLIGENCE_DB_NAME).toBe('byoc_resume_intelligence_db');
     expect(RESUME_INTELLIGENCE_STORE_NAME).toBe('resume_intelligence_profiles');
     const records = new Map<string, unknown>();
-    const store = {
-      get: (key: string) => {
-        const request: Record<string, unknown> = {};
-        queueMicrotask(() => { request.result = records.get(key); (request.onsuccess as (() => void) | undefined)?.(); });
-        return request;
-      },
-      put: (value: { key: string }) => {
-        const request: Record<string, unknown> = {};
-        queueMicrotask(() => { records.set(value.key, value); (request.onsuccess as (() => void) | undefined)?.(); });
-        return request;
-      }
-    };
-    const db = {
-      objectStoreNames: { contains: () => true },
-      transaction: () => ({ objectStore: () => store }),
-      close: () => undefined
-    };
-    const factory = { open: () => {
-      const request: Record<string, unknown> = { result: db };
-      queueMicrotask(() => (request.onsuccess as (() => void) | undefined)?.());
-      return request;
-    } };
-    vi.stubGlobal('indexedDB', factory as unknown as IDBFactory);
+    stubIndexedDbStore(records);
     const profile = await analyzeResumeIntelligence('cache-test', makeResume(), undefined, { force: true });
     const cached = await getCachedResumeIntelligence('cache-test', createResumeContentHash(makeResume()));
     expect(cached).toEqual(profile);
     expect(records.has('dim24_v1:cache-test:' + createResumeContentHash(makeResume()))).toBe(true);
+    await clearResumeIntelligenceCache();
+    expect(records.size).toBe(0);
+    expect(await getCachedResumeIntelligence('cache-test', createResumeContentHash(makeResume()))).toBeNull();
+  });
+
+  it('aborts an in-flight analysis write when cache teardown occurs before the transaction writes', async () => {
+    const records = new Map<string, unknown>();
+    let triggered = false;
+    stubIndexedDbStore(records, () => {
+      if (!triggered) {
+        triggered = true;
+        void clearResumeIntelligenceCache();
+      }
+    });
+    await analyzeResumeIntelligence('race-test', makeResume(), undefined, { force: true });
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(records.size).toBe(0);
   });
 });
