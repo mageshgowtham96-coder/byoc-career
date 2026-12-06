@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
-import { calculateHonestMatch, prepareSemanticMatch } from '../../services/jobSearchService';
+import { calculateHonestMatch, prepareSemanticMatch, sanitizeExternalHttpUrl } from '../../services/jobSearchService';
+import { structureJobDescription } from '../../services/jobDescriptionStructure';
 import { vetJobWithGemini, formatGeminiError } from '../../services/geminiService';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
@@ -122,6 +123,54 @@ export const VettingTab: React.FC = () => {
     <div className="space-y-6 pb-8">
       <button type="button" onClick={() => setActiveTab('sourcing')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-500/20 bg-[#0B0F24] px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">← Back to Find Jobs</button>
       <div className="rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-3 flex items-center justify-between gap-3"><span className="text-xs text-slate-400">Shared ATS Match</span><span className={selectedMatch?.statusText==='No JD'?'rounded-full border border-slate-600 bg-slate-800 px-3 py-1 text-xs text-slate-300':'text-sm font-bold text-amber-300'}>{selectedMatch?.statusText==='No JD'?'No JD':selectedMatch?.score==null?'—':selectedMatch.score+'%'}</span></div>
+      {(() => {
+        const structured = structureJobDescription(selectedJob.jobDescriptionRaw || '');
+        const externalUrl = sanitizeExternalHttpUrl(selectedJob.url);
+        if (!externalUrl && structured.mustHaveSkills.length === 0 && structured.coreResponsibilities.length === 0 && !(selectedJob.jobDescriptionRaw || '').trim()) {
+          return null;
+        }
+        return (
+          <details className="min-w-0 rounded-xl border border-slate-700/80 bg-slate-900/50 p-3.5">
+            <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-200 select-none">
+              <span>Structured Job Breakdown & Original Posting</span>
+              {externalUrl && (
+                <a href={externalUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="text-amber-300 hover:text-amber-200">
+                  Verify on Original Site ↗
+                </a>
+              )}
+            </summary>
+            <div className="mt-3 space-y-3">
+              {structured.mustHaveSkills.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-semibold text-sky-300 mb-1">Must-Have Requirements ({structured.mustHaveSkills.length})</h4>
+                  <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                    {structured.mustHaveSkills.slice(0, 10).map((item, idx) => (
+                      <li key={`vet-must-${idx}`} className="break-words">{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {structured.coreResponsibilities.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-semibold text-indigo-300 mb-1">Core Responsibilities ({structured.coreResponsibilities.length})</h4>
+                  <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                    {structured.coreResponsibilities.slice(0, 8).map((item, idx) => (
+                      <li key={`vet-resp-${idx}`} className="break-words">{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {externalUrl && (
+                <div className="pt-1">
+                  <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-bold text-amber-100">
+                    Apply on Company Site ↗
+                  </a>
+                </div>
+              )}
+            </div>
+          </details>
+        );
+      })()}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

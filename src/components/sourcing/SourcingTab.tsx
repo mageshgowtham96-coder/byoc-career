@@ -13,7 +13,8 @@ import {
 import type { JobPosting, ApplicationRecord, JobSourcePortal } from '../../types';
 import { getOccupationSuggestions } from '../../services/roleSuggestions';
 import { getCitySuggestions, type NominatimCityResult } from '../../services/citySuggestions';
-import { importJobFromUrl, parsePastedJobDescription, cleanJobDescriptionHtml, structureJobDescription } from '../../services/jobUrlImporter';
+import { importJobFromUrl, parsePastedJobDescription, cleanJobDescriptionHtml, structureJobDescription as structurePastedJobDescription } from '../../services/jobUrlImporter';
+import { structureJobDescription } from '../../services/jobDescriptionStructure';
 import { searchMultiAtsJobs, rankAtsJobs, hydrateMultiAtsJobDescription, expandOccupationSearchTermsLocally, parseCustomAtsBoardUrl, MULTI_ATS_BOARD_COUNT } from '../../services/multiAtsJobService';
 
 import {
@@ -128,6 +129,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
   const [editingUrlJobId, setEditingUrlJobId] = useState<string | null>(null);
   const [inlineUrlDraft, setInlineUrlDraft] = useState('');
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
+  const [hydratingJobIds, setHydratingJobIds] = React.useState<Record<string, boolean>>({});
 
   // Rejection collision alert modal state
   const [collisionRecord, setCollisionRecord] = useState<{ job: JobPosting; pastApp: ApplicationRecord } | null>(null);
@@ -347,13 +349,22 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
     if (saved) updateApplicationStatus(saved.id, 'Saved');
   };
 
-  const handleToggleDetails = async (job: JobPosting) => {
+  const handleToggleDetails = (job: JobPosting) => {
     if (expandedJobId === job.id) {
       setExpandedJobId(null);
       return;
     }
-    await ensureFullJobDescription(job);
     setExpandedJobId(job.id);
+    if ((job.jobDescriptionRaw || '').trim().length < 180 && !hydratingJobIds[job.id]) {
+      setHydratingJobIds(prev => ({ ...prev, [job.id]: true }));
+      void ensureFullJobDescription(job).finally(() => {
+        setHydratingJobIds(prev => {
+          const next = { ...prev };
+          delete next[job.id];
+          return next;
+        });
+      });
+    }
   };
 
   const handlePasteFromClipboard = async () => {
@@ -419,7 +430,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
       return;
     }
 
-    const cleanedJD=cleanJobDescriptionHtml(customRawJD.trim()),jobSections=structureJobDescription(cleanedJD);
+    const cleanedJD=cleanJobDescriptionHtml(customRawJD.trim()),jobSections=structurePastedJobDescription(cleanedJD);
     if(cleanedJD.length<180){
       addToast({type:'warning',title:'Incomplete Job Description',message:'BYOC will not save a partial JD or score it. Paste at least 180 characters of real responsibilities and qualifications, or use Share from the original job app.'});
       return;
@@ -695,26 +706,88 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                   {job.jobDescriptionRaw}
                 </p>}
 
-                <button type="button" onClick={()=>void handleToggleDetails(job)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
+                <button type="button" onClick={() => handleToggleDetails(job)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
                   <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
                 </button>
-                {expandedJobId===job.id&&<div className="rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-4 mb-3 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-sm font-bold text-ivory">{t('Full Job Description')}</h4>
-                    <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='hydrated-json'?'Verified from Embedded Job Data':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
-                  </div>
-                  {job.fitSummary&&<p className="mb-2 rounded-lg border border-indigo-400/30 bg-indigo-500/10 p-2 text-xs text-slate-200">{job.fitSummary}</p>}{job.synthesizedTargetTitles&&job.synthesizedTargetTitles.length>0&&<div className="mb-2 flex flex-wrap gap-1.5"><span className="text-xs text-slate-400">Synthesized targets:</span>{job.synthesizedTargetTitles.slice(0,8).map(title=><span key={title} className="rounded-full border border-indigo-300/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] text-indigo-200">{title}</span>)}</div>}{sanitizeExternalHttpUrl(job.url)&&<a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">{t('Verify on Original Site')} ↗</a>}
-                  <p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{job.jobDescriptionRaw||t('No full job description was provided.')}</p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Skills · Resume Evidence')}</h5><ul className="space-y-1 text-xs text-slate-300">{(job.matchedSkills||job.matchedKeywords).map(k=><li key={k}>✓ {k}</li>)}</ul>{(job.matchedSkills||job.matchedKeywords).length===0&&<p className="text-xs text-slate-500">No supported skill matches found.</p>}</div>
-                    <div><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Skills · Not evidenced in Resume')}</h5><ul className="space-y-1 text-xs text-slate-300">{(job.missingSkills||job.missingKeywords).map(k=><li key={k}>− {k}</li>)}</ul>{(job.missingSkills||job.missingKeywords).length===0&&<p className="text-xs text-slate-500">No extracted requirements are missing.</p>}</div>
-                  </div>
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700/50">
-                    {sanitizeExternalHttpUrl(job.url) && <a href={sanitizeExternalHttpUrl(job.url)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-bold text-amber-100">{t('Apply on Company Site')} ↗</a>}
-                    <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const existing=applications.find(app=>app.jobId===job.id);const app=existing||applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="min-h-10 flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3 text-xs font-bold text-[#060812] disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
-                    <button type="button" onClick={()=>{setSelectedJobId(job.id);setActiveTab('vetting')}} className="min-h-10 flex-1 rounded-xl border border-slate-600 px-3 text-xs font-semibold text-slate-200">{t('Vetting Analysis')}</button>
-                  </div>
-                </div>}
+                {expandedJobId===job.id && (() => {
+                  const structured = structureJobDescription(job.jobDescriptionRaw || '');
+                  const externalUrl = sanitizeExternalHttpUrl(job.url);
+                  const isHydrating = Boolean(hydratingJobIds[job.id]);
+                  return (
+                    <div className="min-w-0 rounded-2xl border border-amber-500/20 bg-[#060812]/70 p-3 sm:p-4 mb-3 space-y-3 overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-sm font-bold text-ivory">{t('Job Breakdown & Details')}</h4>
+                        <span className="rounded-full border border-slate-600 px-2 py-1 text-[10px] text-slate-300">{job.extractionSource==='structured-json-ld'?'Verified from Official Job Schema':job.extractionSource==='hydrated-json'?'Verified from Embedded Job Data':job.extractionSource==='reader-markdown'?'Imported from Web Page — Cross-check recommended':job.extractionSource==='manual'?'Manually Pasted by You':'Source not recorded — cross-check recommended'}</span>
+                      </div>
+                      {isHydrating && (
+                        <p className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200">
+                          {t('Fetching full job description from source...')}
+                        </p>
+                      )}
+                      {job.fitSummary && <p className="rounded-lg border border-indigo-400/30 bg-indigo-500/10 p-2 text-xs text-slate-200 break-words">{job.fitSummary}</p>}
+                      {job.synthesizedTargetTitles && job.synthesizedTargetTitles.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className="text-xs text-slate-400">Synthesized targets:</span>
+                          {job.synthesizedTargetTitles.slice(0, 8).map(title => (
+                            <span key={title} className="rounded-full border border-indigo-300/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] text-indigo-200 break-words">{title}</span>
+                          ))}
+                        </div>
+                      )}
+                      {externalUrl && (
+                        <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200 break-all">
+                          {t('Verify on Original Site')} ↗
+                        </a>
+                      )}
+                      {structured.mustHaveSkills.length > 0 && (
+                        <div className="rounded-xl border border-slate-700/70 bg-slate-900/50 p-2.5">
+                          <h5 className="text-xs font-semibold text-sky-300 mb-1.5">{t('Must-Have Requirements')} ({structured.mustHaveSkills.length})</h5>
+                          <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                            {structured.mustHaveSkills.slice(0, 12).map((item, idx) => (
+                              <li key={`must-${idx}`} className="break-words">{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {structured.coreResponsibilities.length > 0 && (
+                        <div className="rounded-xl border border-slate-700/70 bg-slate-900/50 p-2.5">
+                          <h5 className="text-xs font-semibold text-indigo-300 mb-1.5">{t('Core Responsibilities')} ({structured.coreResponsibilities.length})</h5>
+                          <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                            {structured.coreResponsibilities.slice(0, 10).map((item, idx) => (
+                              <li key={`resp-${idx}`} className="break-words">{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {structured.preferredSkills.length > 0 && (
+                        <div className="rounded-xl border border-slate-700/70 bg-slate-900/50 p-2.5">
+                          <h5 className="text-xs font-semibold text-purple-300 mb-1.5">{t('Preferred / Bonus Qualifications')} ({structured.preferredSkills.length})</h5>
+                          <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                            {structured.preferredSkills.slice(0, 8).map((item, idx) => (
+                              <li key={`pref-${idx}`} className="break-words">{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      <details className="rounded-xl border border-slate-700/70 bg-slate-950/60 p-2.5">
+                        <summary className="cursor-pointer text-xs font-semibold text-slate-300 select-none">
+                          {t('Full Raw Job Description')}
+                        </summary>
+                        <p className="mt-2 text-xs text-slate-300 whitespace-pre-wrap break-words leading-relaxed">
+                          {job.jobDescriptionRaw || t('No full job description was provided.')}
+                        </p>
+                      </details>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="min-w-0"><h5 className="text-xs font-semibold text-emerald-300 mb-1.5">{t('Matched Skills · Resume Evidence')}</h5><ul className="space-y-1 text-xs text-slate-300">{(job.matchedSkills||job.matchedKeywords).map(k=><li key={k} className="break-words">✓ {k}</li>)}</ul>{(job.matchedSkills||job.matchedKeywords).length===0&&<p className="text-xs text-slate-500">No supported skill matches found.</p>}</div>
+                        <div className="min-w-0"><h5 className="text-xs font-semibold text-amber-300 mb-1.5">{t('Missing Skills · Not evidenced in Resume')}</h5><ul className="space-y-1 text-xs text-slate-300">{(job.missingSkills||job.missingKeywords).map(k=><li key={k} className="break-words">− {k}</li>)}</ul>{(job.missingSkills||job.missingKeywords).length===0&&<p className="text-xs text-slate-500">No extracted requirements are missing.</p>}</div>
+                      </div>
+                      <div className="flex flex-col sm:flex-row flex-wrap gap-2 pt-2 border-t border-slate-700/50">
+                        {externalUrl && <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 text-xs font-bold text-amber-100">{t('Apply on Company Site')} ↗</a>}
+                        <button type="button" disabled={isPreviouslyTracked} onClick={()=>{const existing=applications.find(app=>app.jobId===job.id);const app=existing||applyForJob(job.id,'Applied on the company site.');if(app){updateApplicationStatus(app.id,'Applied');setActiveTab('tracking')}}} className="min-h-10 flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3 text-xs font-bold text-[#060812] disabled:opacity-40 disabled:cursor-not-allowed">{t('Mark as Applied')}</button>
+                        <button type="button" onClick={()=>{setSelectedJobId(job.id);setActiveTab('vetting')}} className="min-h-10 flex-1 rounded-xl border border-slate-600 px-3 text-xs font-semibold text-slate-200">{t('Vetting Analysis')}</button>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {/* The job card has only the two primary actions; more context stays in See Details. */}
                 {expandedJobId !== job.id && (
                   <div className="grid grid-cols-2 gap-2 border-t border-slate-700/50 pt-3">

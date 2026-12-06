@@ -257,7 +257,8 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const jobHeading = page.getByRole('heading', { name: 'QA Analyst' });
     const card = jobHeading.locator('xpath=../../..');
     await card.getByRole('button', { name: 'See Details' }).click();
-    await expect(card.getByText(/Full Job Description/i)).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'Job Breakdown & Details' })).toBeVisible();
+    await card.getByText('Full Raw Job Description').click();
     await expect(card.getByText(/Playwright/).first()).toBeVisible();
     const verifyLink = card.getByRole('link', { name: /Verify on Original Site/i });
     await expect(verifyLink).toHaveAttribute('href', 'https://example.test/jobs/qa');
@@ -314,7 +315,7 @@ test.describe('BYOC user-facing edge cases and interactive controls', () => {
     const verify = card.getByRole('link', { name: 'Verify on Original Site ↗' });
     await expect(verify).toHaveAttribute('href', 'https://schema.example.test/jobs/qa');
     await expect(verify).toHaveAttribute('target', '_blank');
-    await expect(verify).toHaveAttribute('rel', 'noreferrer');
+    await expect(verify).toHaveAttribute('rel', /noreferrer/);
   });
 
   test('truncated or login-walled job import opens manual paste with the original URL and honest message', async ({ page }) => {
