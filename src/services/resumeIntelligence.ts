@@ -571,3 +571,21 @@ export async function analyzeResumeIntelligence(
   }
   return profile;
 }
+
+export async function clearResumeIntelligenceCache(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  let db: IDBDatabase | undefined;
+  try {
+    db = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const request = db!.transaction(RESUME_INTELLIGENCE_STORE_NAME, 'readwrite')
+        .objectStore(RESUME_INTELLIGENCE_STORE_NAME).clear();
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error || new Error('Failed to clear resume intelligence cache'));
+    });
+  } catch {
+    // Ignore storage lock errors during session teardown
+  } finally {
+    db?.close();
+  }
+}
