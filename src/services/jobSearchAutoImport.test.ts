@@ -35,7 +35,7 @@ ${markdown.replace(/^# Senior Nurse/m,'Senior Nurse')}`);
   const fetchMock=vi.fn().mockResolvedValue({ok:true,status:200,text:async()=>markdown});
   vi.stubGlobal('fetch',fetchMock);
   const job=await importJobFromUrl('https://jobs.example.com/posting/123');
-  expect(fetchMock).toHaveBeenNthCalledWith(2,'https://r.jina.ai/https%3A%2F%2Fjobs.example.com%2Fposting%2F123',expect.objectContaining({signal:expect.anything(),headers:{Accept:'text/plain, application/json, text/html'}}));
+  expect(fetchMock).toHaveBeenNthCalledWith(2,'https://r.jina.ai/https://jobs.example.com/posting/123',expect.objectContaining({signal:expect.anything(),headers:{Accept:'text/plain, application/json, text/html'}}));
   expect(job.jobDescriptionRaw).toContain('Provide patient care');
   expect(job.fitScore).toBeNull();
   expect(job.source).toBe('URL Auto-Import');
