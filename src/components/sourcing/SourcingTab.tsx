@@ -707,7 +707,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                 </p>}
 
                 <button type="button" onClick={() => handleToggleDetails(job)} aria-expanded={expandedJobId===job.id} className="w-full text-left flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/[.04] px-3 py-2 text-xs font-semibold text-amber-200 mb-2">
-                  <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={\`w-3.5 h-3.5 transition \${expandedJobId===job.id?'rotate-90':''}\`}/>
+                  <span>{expandedJobId===job.id?t('Hide Details'):t('See Details')}</span><ArrowRight className={`w-3.5 h-3.5 transition ${expandedJobId===job.id?'rotate-90':''}`}/>
                 </button>
                 {expandedJobId===job.id && (() => {
                   const structured = structureJobDescription(job.jobDescriptionRaw || '');
@@ -743,7 +743,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                           <h5 className="text-xs font-semibold text-sky-300 mb-1.5">{t('Must-Have Requirements')} ({structured.mustHaveSkills.length})</h5>
                           <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
                             {structured.mustHaveSkills.slice(0, 12).map((item, idx) => (
-                              <li key={\`must-\${idx}\`} className="break-words">{item}</li>
+                              <li key={`must-${idx}`} className="break-words">{item}</li>
                             ))}
                           </ul>
                         </div>
@@ -753,7 +753,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                           <h5 className="text-xs font-semibold text-indigo-300 mb-1.5">{t('Core Responsibilities')} ({structured.coreResponsibilities.length})</h5>
                           <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
                             {structured.coreResponsibilities.slice(0, 10).map((item, idx) => (
-                              <li key={\`resp-\${idx}\`} className="break-words">{item}</li>
+                              <li key={`resp-${idx}`} className="break-words">{item}</li>
                             ))}
                           </ul>
                         </div>
@@ -763,7 +763,7 @@ export const SourcingTab: React.FC<{ sharedPayload?: string | null; onSharedPayl
                           <h5 className="text-xs font-semibold text-purple-300 mb-1.5">{t('Preferred / Bonus Qualifications')} ({structured.preferredSkills.length})</h5>
                           <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
                             {structured.preferredSkills.slice(0, 8).map((item, idx) => (
-                              <li key={\`pref-\${idx}\`} className="break-words">{item}</li>
+                              <li key={`pref-${idx}`} className="break-words">{item}</li>
                             ))}
                           </ul>
                         </div>
