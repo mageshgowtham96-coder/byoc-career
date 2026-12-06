@@ -167,7 +167,7 @@ describe('ATS and Next.js URL import regressions', () => {
     fetchMock.mockRestore();
   });
 
-  it('extracts job data serialized in Next.js App Router Flight chunks', () => {
+  it('imports jjenna.ai job data serialized in Next.js App Router Flight chunks', async () => {
     const flightPayload = {
       jobTitle: 'Customer Success Manager',
       companyName: 'Jjenna AI',
@@ -176,12 +176,15 @@ describe('ATS and Next.js URL import regressions', () => {
     };
     const serializedChunk = JSON.stringify(JSON.stringify(flightPayload));
     const html = '<html><body><div id="__next"></div><script>self.__next_f.push([1,' + serializedChunk + '])</script></body></html>';
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(html, { status: 200 }));
 
-    const result = extractJobPostingFromHtml(html);
-    expect(result?.title).toBe('Customer Success Manager');
-    expect(result?.company).toBe('Jjenna AI');
-    expect(result?.jobDescriptionRaw).toContain('Responsibilities include');
-    expect(result?.extractionSource).toBe('hydrated-json');
+    const result = await importJobFromUrl('https://jjenna.ai/jobs/customer-success-manager');
+    expect(result.title).toBe('Customer Success Manager');
+    expect(result.company).toBe('Jjenna AI');
+    expect(result.jobDescriptionRaw).toContain('Responsibilities include');
+    expect(result.extractionSource).toBe('hydrated-json');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockRestore();
   });
 
   it('uses the Jina Reader URL without encoding the original target URL', async () => {
