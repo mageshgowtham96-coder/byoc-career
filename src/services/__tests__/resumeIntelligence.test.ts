@@ -102,12 +102,13 @@ describe('resume intelligence deterministic rules', () => {
     const records = new Map<string, unknown>();
     stubIndexedDbStore(records);
     const profile = await analyzeResumeIntelligence('cache-test', makeResume(), undefined, { force: true });
-    const cached = await getCachedResumeIntelligence('cache-test', createResumeContentHash(makeResume()));
-    expect(cached).toEqual(profile);
-    expect(records.has('dim24_v1:cache-test:' + createResumeContentHash(makeResume()))).toBe(true);
+    const effectiveCacheId = 'cache-test@' + new Date().toISOString().slice(0, 7);
+    const cached = await getCachedResumeIntelligence(effectiveCacheId, createResumeContentHash(makeResume()));
+    expect(cached).toMatchObject({ ...profile, resumeId: effectiveCacheId });
+    expect(records.has('dim24_v1:' + effectiveCacheId + ':' + createResumeContentHash(makeResume())).toBe(true);
     await clearResumeIntelligenceCache();
     expect(records.size).toBe(0);
-    expect(await getCachedResumeIntelligence('cache-test', createResumeContentHash(makeResume()))).toBeNull();
+    expect(await getCachedResumeIntelligence(effectiveCacheId, createResumeContentHash(makeResume()))).toBeNull();
   });
 
   it('aborts an in-flight analysis write when cache teardown occurs before the transaction writes', async () => {
