@@ -566,6 +566,8 @@ export async function analyzeResumeIntelligence(
   const profile = buildDeterministicProfile(resumeId, contentHash, resume);
   profile.verifiedDimensionCount = 24;
   assertAll24DimensionsPresent(profile);
-  await cacheResumeIntelligence(profile).catch(() => undefined);
+  if (typeof indexedDB !== 'undefined') {
+    await cacheResumeIntelligence(profile);
+  }
   return profile;
 }

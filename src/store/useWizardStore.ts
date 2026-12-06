@@ -174,7 +174,7 @@ interface WizardState {
   careerFormDraft: CareerApplicationFormState | null;
   setCareerFormDraft: (draft: CareerApplicationFormState | null) => void;
   setStagedParsedResume: (resume: MasterResume | null) => void;
-  confirmStagedResume: () => void;
+  confirmStagedResume: () => Promise<boolean>;
   updateMasterResume: (updater: (prev: MasterResume) => MasterResume) => void;
   addExperienceMilestone: (exp: Omit<ExperienceItem, 'id'>) => void;
   removeExperienceMilestone: (id: string) => void;
@@ -441,9 +441,9 @@ export const useWizardStore = create<WizardState>()(
       careerFormDraft: null,
       setCareerFormDraft: (draft) => set({ careerFormDraft: draft }),
       setStagedParsedResume: (resume) => set({ stagedParsedResume: resume }),
-      confirmStagedResume: () => {
+      confirmStagedResume: async () => {
         const staged = get().stagedParsedResume;
-        if (!staged) return;
+        if (!staged) return false;
         const state = get();
         const profiles = [...state.savedResumeProfiles];
         if (state.masterResume && !profiles.some(item => item.id === state.activeResumeId)) profiles.push(makeSavedResumeProfile(state.masterResume));
@@ -453,11 +453,21 @@ export const useWizardStore = create<WizardState>()(
         else profiles.push(candidate);
         const active = existingIndex >= 0 ? profiles[existingIndex] : candidate;
         set({ savedResumeProfiles: profiles, activeResumeId: active.id, masterResume: staged, stagedParsedResume: null });
-        get().addToast({
-          type: 'success',
-          title: 'Resume Profile Saved',
-          message: `Saved ${staged.stats.wordCount} words across ${staged.experiences.length} experience milestones. Switch profiles whenever you need.`
-        });
+        const persisted = await syncVaultFromStoreNow();
+        if (persisted) {
+          get().addToast({
+            type: 'success',
+            title: 'Resume Profile Saved',
+            message: `Saved ${staged.stats.wordCount} words across ${staged.experiences.length} experience milestones to your encrypted vault.`
+          });
+        } else {
+          get().addToast({
+            type: 'warning',
+            title: 'Resume Updated in Session Only',
+            message: 'Unlock your encrypted vault to persist this resume across app restarts.'
+          });
+        }
+        return persisted;
       },
       updateMasterResume: (updater) => {
         const current = get().masterResume;

@@ -377,7 +377,7 @@ export const IntakeTab: React.FC = () => {
     setAiStructuringError(null);
   };
 
-  const commitStagedResume = () => {
+  const commitStagedResume = async () => {
     if (!stagedParsedResume) return;
 
     const finalStaged: MasterResume = {
@@ -392,7 +392,7 @@ export const IntakeTab: React.FC = () => {
     };
 
     useWizardStore.setState({ stagedParsedResume: finalStaged });
-    confirmStagedResume();
+    await confirmStagedResume();
     setShowReplaceMasterConfirm(false);
   };
 
