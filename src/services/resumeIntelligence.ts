@@ -217,8 +217,7 @@ function buildMergedExperienceIntervals(
     return [{
       role,
       d: {
-        ...interval,        sy: interval.dated ? Math.floor(interval.startIndex / 12) : 0,        sm: interval.dated ? interval.startIndex % 12 + 1 : 0,
-        ey: interval.dated ? Math.floor(interval.endIndex / 12) : 0,
+        ...interval,        sy: interval.dated ? Math.floor(interval.startIndex / 12) : 0,        sm: interval.dated ? interval.startIndex % 12 + 1 : 0,        ey: interval.dated ? Math.floor(interval.endIndex / 12) : 0,
         em: interval.dated ? interval.endIndex % 12 + 1 : 0
       }
     }];
@@ -437,8 +436,7 @@ function normalizeInput(resume: MasterResume) {
       safeString(p.url || p.link),
       ...safeStringArray(p.technologies || p.skills)
     ].filter(Boolean).join(' '))    .filter(Boolean);
-  const summary=safeString(resume?.summary), rawText=safeString(resume?.rawText), headline=safeString(resume?.headline);
-  const normalized: MasterResume = {...resume, headline, summary, rawText, experiences:normalizedRoles,
+  const summary=safeString(resume?.summary), rawText=safeString(resume?.rawText), headline=safeString(resume?.headline);  const normalized: MasterResume = {...resume, headline, summary, rawText, experiences:normalizedRoles,
     skills:{technical,soft,tools,domains}, education, certifications};
   const full=[summary,...normalizedRoles.flatMap(r=>[r.role,r.company,r.startDate,r.endDate,r.bullets.join(' ')]),...bullets,...listed,
     ...education.map(x=>[x.degree,x.field,x.institution,x.gradYear].join(' ')),
@@ -648,3 +646,15 @@ export async function clearResumeIntelligenceCache(): Promise<void> {
   let db: IDBDatabase | undefined;
   try {
     db = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const request = db!.transaction(RESUME_INTELLIGENCE_STORE_NAME, 'readwrite')
+        .objectStore(RESUME_INTELLIGENCE_STORE_NAME).clear();
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error || new Error('Failed to clear resume intelligence cache'));
+    });
+  } catch {
+    // Ignore storage lock errors during session teardown
+  } finally {
+    db?.close();
+  }
+}
