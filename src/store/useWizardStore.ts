@@ -18,6 +18,7 @@ import type {
   ExportedMaterialRecord,
   SavedResumeProfile
 } from '../types';
+import { clearResumeIntelligenceCache } from '../services/resumeIntelligence';
 import {
   configureEncryptedEmailVault,
   syncAndProcessIncomingEmails
@@ -69,7 +70,22 @@ export const DEFAULT_CANDIDATE_PREFERENCES: CandidatePreferences = {
 
 function makeSavedResumeProfile(resume: MasterResume, savedAt = new Date().toISOString()): SavedResumeProfile {
   let hash = 2166136261;
-  const source = resume.rawText || JSON.stringify({ headline: resume.headline, name: resume.contactInfo?.name });
+  const source = JSON.stringify({
+    rawText: resume.rawText,
+    contactInfo: resume.contactInfo,
+    headline: resume.headline,
+    summary: resume.summary,
+    skills: {
+      technical: Array.isArray(resume.skills?.technical) ? resume.skills.technical : [],
+      soft: Array.isArray(resume.skills?.soft) ? resume.skills.soft : [],
+      tools: Array.isArray(resume.skills?.tools) ? resume.skills.tools : [],
+      domains: Array.isArray(resume.skills?.domains) ? resume.skills.domains : []
+    },
+    experiences: Array.isArray(resume.experiences) ? resume.experiences : [],
+    education: Array.isArray(resume.education) ? resume.education : [],
+    projects: Array.isArray(resume.projects) ? resume.projects : [],
+    certifications: Array.isArray(resume.certifications) ? resume.certifications : []
+  }) || '';
   for (let index = 0; index < source.length; index += 1) hash = Math.imul(hash ^ source.charCodeAt(index), 16777619);
   return { id: 'resume-' + (hash >>> 0).toString(36), resume, savedAt };
 }
@@ -399,6 +415,7 @@ export const useWizardStore = create<WizardState>()(
       signOut: () => {
         const currentUser = get().user;
         lockVaultSession();
+        void clearResumeIntelligenceCache();
         set({
           user: currentUser ? sanitizeUserMetadata({ ...currentUser, lastActive: new Date().toISOString() }) : null,
           isAuthenticated: false,
@@ -535,6 +552,7 @@ export const useWizardStore = create<WizardState>()(
           tailoredArtifacts: {}
         });
         void syncVaultFromStoreNow();
+        void clearResumeIntelligenceCache();
       },
 
       // Sourcing
