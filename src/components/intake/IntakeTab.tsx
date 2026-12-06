@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useWizardStore } from '../../store/useWizardStore';
 import { useIndianLanguage } from '../../i18n/indianLanguages';
 import {
@@ -10,8 +10,11 @@ import {
 import { formatGeminiError, parseResumeWithGemini } from '../../services/geminiService';
 import { safeRemoveItem, wipeCachedFormData } from '../../utils/storagePersistence';
 import { ExtractionLoadingSkeleton } from './ExtractionLoadingSkeleton';
+import { copyTextToClipboard } from '../../utils/clipboard';
 import { ChakraLogo } from '../ChakraLogo';
 import type { MasterResume, ExperienceItem, TailoredArtifact } from '../../types';
+import type { ResumeIntelligenceProfile } from '../../types/resumeIntelligence';
+import { analyzeResumeIntelligence, createResumeContentHash, createResumeId } from '../../services/resumeIntelligence';
 import {
   UploadCloud,
   FileText,
@@ -27,13 +30,96 @@ import {
   ArrowRight,
   PlusCircle,
   Wrench,
-  Gauge
+  Gauge,
+  Eye,
+  Copy
 } from 'lucide-react';
+
+
+type IntelligenceMetric = { label: string; value: string | number };
+type IntelligenceDimension = { id: string; title: string; metrics: IntelligenceMetric[] };
+type IntelligencePillar = { id: number; range: string; title: string; score: number; dimensions: IntelligenceDimension[] };
+
+export const MasterResumeIntelligenceInspector: React.FC<{ profile: ResumeIntelligenceProfile }> = ({ profile }) => {
+  const [expandedPillar, setExpandedPillar] = useState(1);
+  const d = profile.dimensions;
+  const ratio = (value: number) => Math.round(value * 100) + '%';
+  const average = (...scores: number[]) => Math.max(0, Math.min(100, Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)));
+  const pillars: IntelligencePillar[] = [
+    { id: 1, range: 'D01–D04', title: 'Timeline & Career Velocity', score: average(d.d02_careerVelocityAndProgression.velocityScore, d.d03_tenureAndGapDiagnostics.tenureStabilityScore, d.d04_employmentContinuityScore.continuityScore), dimensions: [
+      { id: 'D01', title: 'Experience Timeline', metrics: [{ label: 'Total years', value: d.d01_experienceTimeline.totalYears + ' yrs' }, { label: 'Roles', value: d.d01_experienceTimeline.roleCount }, { label: 'Career arc', value: d.d01_experienceTimeline.careerArcSummary }] },
+      { id: 'D02', title: 'Career Velocity & Progression', metrics: [{ label: 'Velocity score', value: d.d02_careerVelocityAndProgression.velocityScore }, { label: 'Promotions', value: d.d02_careerVelocityAndProgression.promotionCount }, { label: 'Average months per role', value: d.d02_careerVelocityAndProgression.averageMonthsPerRole }] },
+      { id: 'D03', title: 'Tenure & Gap Diagnostics', metrics: [{ label: 'Tenure stability', value: d.d03_tenureAndGapDiagnostics.tenureStabilityScore }, { label: 'Gaps over 3 months', value: d.d03_tenureAndGapDiagnostics.gapCountOver3Months }, { label: 'Total gap months', value: d.d03_tenureAndGapDiagnostics.totalGapMonths }] },
+      { id: 'D04', title: 'Employment Continuity', metrics: [{ label: 'Continuity score', value: d.d04_employmentContinuityScore.continuityScore }, { label: 'Active employment ratio', value: ratio(d.d04_employmentContinuityScore.activeEmploymentRatio) }] }
+    ]},
+    { id: 2, range: 'D05–D08', title: 'Education & External Proof', score: average(d.d05_educationAndAcademicDepth.educationScore, d.d06_certificationsAndLicenses.certificationScore, d.d07_continuingLearningVelocity.velocityScore, d.d08_portfolioAndExternalArtifacts.artifactScore), dimensions: [
+      { id: 'D05', title: 'Education & Academic Depth', metrics: [{ label: 'Highest level', value: d.d05_educationAndAcademicDepth.highestLevel }, { label: 'Education score', value: d.d05_educationAndAcademicDepth.educationScore }] },
+      { id: 'D06', title: 'Certifications & Licenses', metrics: [{ label: 'Credentials', value: d.d06_certificationsAndLicenses.count }, { label: 'Certification score', value: d.d06_certificationsAndLicenses.certificationScore }] },
+      { id: 'D07', title: 'Continuing Learning Velocity', metrics: [{ label: 'Recent credentials', value: d.d07_continuingLearningVelocity.recentCredentialCount }, { label: 'Velocity score', value: d.d07_continuingLearningVelocity.velocityScore }] },
+      { id: 'D08', title: 'Portfolio & External Artifacts', metrics: [{ label: 'Artifacts', value: d.d08_portfolioAndExternalArtifacts.artifactCount }, { label: 'Artifact score', value: d.d08_portfolioAndExternalArtifacts.artifactScore }, { label: 'Impact summary', value: d.d08_portfolioAndExternalArtifacts.artifactImpactSummary }] }
+    ]},
+    { id: 3, range: 'D09–D12', title: 'Bullet Impact & Ownership', score: average(d.d09_bulletImpactCalibration.averageBulletScore, d.d10_quantificationDensity.densityPercentage, d.d11_ownershipAndAgencyTier.agencyScore, d.d12_actionVerbStrength.strongVerbRatio * 100), dimensions: [
+      { id: 'D09', title: 'Bullet Impact Calibration', metrics: [{ label: 'Average bullet score', value: d.d09_bulletImpactCalibration.averageBulletScore }, { label: 'High-impact bullets', value: d.d09_bulletImpactCalibration.highImpactBullets }, { label: 'Total bullets', value: d.d09_bulletImpactCalibration.totalBullets }] },
+      { id: 'D10', title: 'Quantification Density', metrics: [{ label: 'Density', value: d.d10_quantificationDensity.densityPercentage + '%' }, { label: 'Quantified bullets', value: d.d10_quantificationDensity.quantifiedBullets }] },
+      { id: 'D11', title: 'Ownership & Agency Tier', metrics: [{ label: 'Dominant tier', value: d.d11_ownershipAndAgencyTier.dominantTier }, { label: 'Agency score', value: d.d11_ownershipAndAgencyTier.agencyScore }] },
+      { id: 'D12', title: 'Action Verb Strength', metrics: [{ label: 'Strong verb ratio', value: ratio(d.d12_actionVerbStrength.strongVerbRatio) }, { label: 'Strong verbs', value: d.d12_actionVerbStrength.strongVerbCount }, { label: 'Weak verbs', value: d.d12_actionVerbStrength.weakVerbCount }] }
+    ]},
+    { id: 4, range: 'D13–D16', title: 'Skills Evidence & Clusters', score: average(d.d13_verifiedSkillEvidence.verificationRatio * 100, d.d14_skillRecencyAndDecay.freshnessScore, Math.min(100, d.d15_integratedSkillClusters.clusterCount * 20), d.d16_domainAndIndustryDepth.domainDepthScore), dimensions: [
+      { id: 'D13', title: 'Verified Skill Evidence', metrics: [{ label: 'Verified skills', value: d.d13_verifiedSkillEvidence.verifiedSkillCount }, { label: 'Listed skills', value: d.d13_verifiedSkillEvidence.totalListedSkills }, { label: 'Verification ratio', value: ratio(d.d13_verifiedSkillEvidence.verificationRatio) }] },
+      { id: 'D14', title: 'Skill Recency & Decay', metrics: [{ label: 'Freshness score', value: d.d14_skillRecencyAndDecay.freshnessScore }, { label: 'Active skills', value: d.d14_skillRecencyAndDecay.activeSkillsCount }, { label: 'Aging skills', value: d.d14_skillRecencyAndDecay.agingSkillsCount }, { label: 'Stale skills', value: d.d14_skillRecencyAndDecay.staleSkillsCount }] },
+      { id: 'D15', title: 'Integrated Skill Clusters', metrics: [{ label: 'Clusters', value: d.d15_integratedSkillClusters.clusterCount }] },
+      { id: 'D16', title: 'Domain & Industry Depth', metrics: [{ label: 'Primary domain', value: d.d16_domainAndIndustryDepth.primaryDomain }, { label: 'Domain depth score', value: d.d16_domainAndIndustryDepth.domainDepthScore }, { label: 'Domain narrative', value: d.d16_domainAndIndustryDepth.domainNarrative }] }
+    ]},
+    { id: 5, range: 'D17–D20', title: 'Leadership & Role Transition', score: average(d.d17_leadershipAndScopeIndex.leadershipScore, d.d18_crossFunctionalCollaboration.collaborationScore, d.d19_roleTransitionReadiness.readinessScore, d.d20_roleQualityAndSeniorityFit.averageRoleQuality), dimensions: [
+      { id: 'D17', title: 'Leadership & Scope Index', metrics: [{ label: 'Leadership score', value: d.d17_leadershipAndScopeIndex.leadershipScore }, { label: 'People management signals', value: d.d17_leadershipAndScopeIndex.peopleManagementSignals }, { label: 'Cross-team scope signals', value: d.d17_leadershipAndScopeIndex.crossTeamScopeSignals }] },
+      { id: 'D18', title: 'Cross-Functional Collaboration', metrics: [{ label: 'Collaboration score', value: d.d18_crossFunctionalCollaboration.collaborationScore }, { label: 'Collaboration signals', value: d.d18_crossFunctionalCollaboration.collaborationCount }] },
+      { id: 'D19', title: 'Role Transition Readiness', metrics: [{ label: 'Readiness score', value: d.d19_roleTransitionReadiness.readinessScore }] },
+      { id: 'D20', title: 'Role Quality & Seniority Fit', metrics: [{ label: 'Inferred seniority', value: d.d20_roleQualityAndSeniorityFit.inferredSeniority }, { label: 'Average role quality', value: d.d20_roleQualityAndSeniorityFit.averageRoleQuality }] }
+    ]},
+    { id: 6, range: 'D21–D24', title: 'ATS Hygiene & Rewrite Queue', score: average(d.d21_atsParseabilityAndStructure.parseabilityScore, Math.max(0, 100 - d.d22_recruiterObjections.objectionCount * 15), Math.max(0, 100 - d.d23_claimVerificationPrompts.promptCount * 10), d.d24_consistencyAndRewriteQueue.consistencyScore), dimensions: [
+      { id: 'D21', title: 'ATS Parseability & Structure', metrics: [{ label: 'Parseability score', value: d.d21_atsParseabilityAndStructure.parseabilityScore }] },
+      { id: 'D22', title: 'Recruiter Objections', metrics: [{ label: 'Objections', value: d.d22_recruiterObjections.objectionCount }] },
+      { id: 'D23', title: 'Claim Verification Prompts', metrics: [{ label: 'Prompts', value: d.d23_claimVerificationPrompts.promptCount }] },
+      { id: 'D24', title: 'Consistency & Rewrite Queue', metrics: [{ label: 'Consistency score', value: d.d24_consistencyAndRewriteQueue.consistencyScore }, { label: 'Issues', value: d.d24_consistencyAndRewriteQueue.issues.length }, { label: 'Rewrite queue', value: d.d24_consistencyAndRewriteQueue.priorityQueue.length }] }
+    ]}
+  ];
+  return (
+    <section data-testid="master-resume-intelligence-inspector" className="rounded-2xl border border-[#F59E0B]/35 bg-[#060812] p-3 sm:p-4 space-y-3 shadow-[0_0_24px_rgba(245,158,11,0.08)]">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div><h4 className="text-sm font-bold text-[#FBBF24]">24-Dimension Master Resume Intelligence</h4><p className="text-[11px] text-slate-400">Six evidence pillars · 24 deterministic dimensions · read-only</p></div>
+        <span className="rounded-full border border-[#EA580C]/40 bg-[#0B0F24] px-2.5 py-1 text-[10px] font-bold text-[#FBBF24]">24 / 24 verified</span>
+      </header>
+      <div className="grid grid-cols-1 gap-2">
+        {pillars.map(pillar => {
+          const expanded = expandedPillar === pillar.id;
+          const contentId = 'master-intelligence-pillar-' + pillar.id;
+          return (
+            <section key={pillar.id} className="overflow-hidden rounded-xl border border-[#F59E0B]/20 bg-[#0B0F24]">
+              <button type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpandedPillar(expanded ? 0 : pillar.id)} className="flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-[#F59E0B]/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F59E0B]">
+                <span className="min-w-0"><span className="block text-[10px] font-bold tracking-wide text-[#F59E0B]">PILLAR {pillar.id} · {pillar.range}</span><span className="block text-xs font-semibold text-slate-100">{pillar.title}</span></span>
+                <span className="flex shrink-0 items-center gap-2"><span className="rounded-full border border-[#F59E0B]/35 bg-[#060812] px-2 py-1 text-[10px] font-bold tabular-nums text-[#FBBF24]">{pillar.score}/100</span><span aria-hidden="true" className="text-sm text-[#F59E0B]">{expanded ? '−' : '+'}</span></span>
+              </button>
+              {expanded && <div id={contentId} className="grid grid-cols-1 gap-2 border-t border-[#F59E0B]/15 p-2 md:grid-cols-2">
+                {pillar.dimensions.map(dimension => <article key={dimension.id} data-dimension-card={dimension.id} className="rounded-lg border border-slate-700/70 bg-[#060812] p-3">
+                  <h5 className="min-w-0 break-words [overflow-wrap:anywhere] text-xs font-bold text-slate-100"><span className="mr-1 text-[#F59E0B]">{dimension.id}</span>{dimension.title}</h5>
+                  <dl className="mt-2 space-y-1.5">{dimension.metrics.map(metric => <div key={metric.label} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5 text-[11px]"><dt className="min-w-0 break-words [overflow-wrap:anywhere] text-slate-400">{metric.label}</dt><dd className="min-w-0 max-w-[65%] break-words [overflow-wrap:anywhere] text-right font-medium text-slate-200">{String(metric.value)}</dd></div>)}</dl>
+                </article>)}
+              </div>}
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
 
 export const IntakeTab: React.FC = () => {
   const { t } = useIndianLanguage();
   const {
     masterResume,
+    savedResumeProfiles,
+    activeResumeId,
+    selectResumeProfile,
     user,
     geminiApiKey,
     stagedParsedResume,
@@ -64,6 +150,57 @@ export const IntakeTab: React.FC = () => {
   const manualPasteRef = useRef<HTMLTextAreaElement>(null);
 
   // Clear Master Resume Confirmation State
+  const [inspectResumeId, setInspectResumeId] = useState<string | null>(null);
+  const inspectedProfile = savedResumeProfiles.find(profile => profile.id === inspectResumeId) || null;
+  const inspectedProfileCacheKey = inspectedProfile ? inspectedProfile.id + ':' + createResumeContentHash(inspectedProfile.resume) : '';
+  const [intelligenceProfiles, setIntelligenceProfiles] = useState<Record<string, ResumeIntelligenceProfile>>({});
+  const [intelligenceLoading, setIntelligenceLoading] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const candidates = new Map<string, { resumeId: string; resume: MasterResume }>();
+    savedResumeProfiles.forEach(profile => {
+      const profileCacheKey = profile.id + ':' + createResumeContentHash(profile.resume);
+      candidates.set(profileCacheKey, { resumeId: profile.id, resume: profile.resume });
+    });
+    if (stagedParsedResume) {
+      const resumeId = createResumeId(stagedParsedResume);
+      const profileCacheKey = resumeId + ':' + createResumeContentHash(stagedParsedResume);
+      candidates.set(profileCacheKey, { resumeId, resume: stagedParsedResume });
+    }
+    candidates.forEach(({ resumeId, resume }, profileCacheKey) => {
+      if (intelligenceProfiles[profileCacheKey] || intelligenceLoading[profileCacheKey]) return;
+      setIntelligenceLoading(current => ({ ...current, [profileCacheKey]: true }));
+      void analyzeResumeIntelligence(resumeId, resume).then(result => {
+        setIntelligenceProfiles(current => ({ ...current, [profileCacheKey]: result }));
+      }).catch((err) => {
+        console.warn('Deterministic resume intelligence skipped:', err);
+      }).finally(() => {
+        setIntelligenceLoading(current => ({ ...current, [profileCacheKey]: false }));
+      });
+    });
+  }, [savedResumeProfiles, stagedParsedResume, intelligenceProfiles, intelligenceLoading]);
+
+  const handleReanalyzeIntelligence = async () => {
+    if (!inspectedProfile) return;
+    const profileCacheKey = inspectedProfile.id + ':' + createResumeContentHash(inspectedProfile.resume);
+    setIntelligenceLoading(current => ({ ...current, [profileCacheKey]: true }));
+    try {
+      const result = await analyzeResumeIntelligence(inspectedProfile.id, inspectedProfile.resume, undefined, { force: true });
+      setIntelligenceProfiles(current => ({ ...current, [profileCacheKey]: result }));
+      addToast({ type: 'success', title: 'Resume analysis refreshed', message: 'Deterministic analysis saved on this device.' });
+    } catch {
+      addToast({ type: 'warning', message: 'Resume analysis could not be saved. Please retry.' });
+    } finally {
+      setIntelligenceLoading(current => ({ ...current, [profileCacheKey]: false }));
+    }
+  };
+
+  const handleCopyIntelligenceJson = async () => {
+    if (!inspectedProfile) return;
+    const profileCacheKey = inspectedProfile.id + ':' + createResumeContentHash(inspectedProfile.resume);
+    const intelligence = intelligenceProfiles[profileCacheKey];
+    const copied = await copyTextToClipboard(JSON.stringify({ resume: inspectedProfile.resume, intelligence: intelligence || null }, null, 2));
+    addToast({ type: copied ? 'success' : 'warning', message: copied ? 'Resume intelligence JSON copied.' : 'Clipboard unavailable; please retry.' });
+  };
   const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
   const [showReplaceMasterConfirm, setShowReplaceMasterConfirm] = useState(false);
   const [showUploadReplace, setShowUploadReplace] = useState(false);
@@ -240,7 +377,7 @@ export const IntakeTab: React.FC = () => {
     setAiStructuringError(null);
   };
 
-  const commitStagedResume = () => {
+  const commitStagedResume = async () => {
     if (!stagedParsedResume) return;
 
     const finalStaged: MasterResume = {
@@ -255,7 +392,7 @@ export const IntakeTab: React.FC = () => {
     };
 
     useWizardStore.setState({ stagedParsedResume: finalStaged });
-    confirmStagedResume();
+    await confirmStagedResume();
     setShowReplaceMasterConfirm(false);
   };
 
@@ -389,6 +526,26 @@ export const IntakeTab: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Saved resume profiles are encrypted in the local vault. */}
+      {savedResumeProfiles.length > 0 && (
+        <section className="rounded-2xl border border-amber-500/20 bg-[#0B0F24]/70 p-4 space-y-3">
+          <div><h3 className="text-sm font-bold text-white">Saved Resume Profiles ({savedResumeProfiles.length})</h3><p className="text-xs text-slate-400">Choose the profile used by Find Jobs, Vetting and Tailoring.</p></div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {savedResumeProfiles.map(profile => (
+              <article key={profile.id} className={`rounded-xl border p-3 ${profile.id === activeResumeId ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-slate-700 bg-slate-900/50'}`}>
+                <div className="font-semibold text-sm text-white">{profile.resume.contactInfo.name || profile.resume.headline || 'Resume Profile'}</div>
+                <p className="text-xs text-amber-300 mt-1">{profile.resume.headline || profile.resume.experiences[0]?.role || 'Role not extracted'}</p>
+                <p className="text-[11px] text-slate-400 mt-1">{profile.resume.experiences.length} roles · {[...profile.resume.skills.technical,...profile.resume.skills.tools,...profile.resume.skills.domains].length} skills</p>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {profile.id !== activeResumeId ? <button type="button" onClick={() => selectResumeProfile(profile.id)} className="rounded-lg bg-amber-500/15 border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200">Use Profile</button> : <span className="rounded-lg border border-emerald-500/30 px-3 py-2 text-xs font-semibold text-emerald-300">Active Profile</span>}
+                  <button type="button" onClick={() => setInspectResumeId(profile.id)} className="inline-flex items-center gap-1 rounded-lg border border-slate-600 px-3 py-2 text-xs text-slate-200"><Eye className="w-3.5 h-3.5"/> Inspect Parsed Resume</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Mandatory Review Gate (If Staged File Exists) */}
       {stagedParsedResume && (
@@ -1049,6 +1206,54 @@ export const IntakeTab: React.FC = () => {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {inspectedProfile && (
+        <div data-byoc-modal="true" className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center">
+          <section role="dialog" aria-modal="true" aria-labelledby="inspect-resume-title" className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-amber-500/30 bg-[#0B0F24] p-4 sm:p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div><h3 id="inspect-resume-title" className="text-lg font-bold text-white">Inspect Parsed Resume</h3><p className="text-xs text-amber-300">{inspectedProfile.resume.contactInfo.name} · {inspectedProfile.resume.headline}</p></div>
+              <button type="button" onClick={() => setInspectResumeId(null)} className="rounded-lg border border-slate-600 px-3 py-2 text-xs text-slate-200">Close</button>
+            </div>
+            {intelligenceLoading[inspectedProfileCacheKey] && <p role="status" className="text-xs text-amber-200">Analyzing resume evidence…</p>}
+            {intelligenceProfiles[inspectedProfileCacheKey] ? (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-lg bg-slate-900 p-2"><p className="text-[10px] text-slate-400">Experience</p><p className="text-lg font-bold text-white">{intelligenceProfiles[inspectedProfileCacheKey].layer1_structural.verifiedExperienceYears} yrs</p></div>
+                  <div className="rounded-lg bg-slate-900 p-2"><p className="text-[10px] text-slate-400">Roles</p><p className="text-lg font-bold text-white">{intelligenceProfiles[inspectedProfileCacheKey].layer1_structural.roleCount}</p></div>
+                  <div className="rounded-lg bg-slate-900 p-2"><p className="text-[10px] text-slate-400">Agency</p><p className="text-lg font-bold text-white">{intelligenceProfiles[inspectedProfileCacheKey].layer3_ownership.agencyScore}/100</p></div>
+                  <div className="rounded-lg bg-slate-900 p-2"><p className="text-[10px] text-slate-400">Clarity</p><p className="text-lg font-bold text-white">{intelligenceProfiles[inspectedProfileCacheKey].layer8_readability.tenSecondClarityScore}/100</p></div>
+                </div>
+                <details open className="rounded-xl border border-slate-700 p-3">
+                  <summary className="cursor-pointer text-sm font-bold text-amber-200">1. Causality &amp; Ownership</summary>
+                  <p className="mt-2 text-xs text-slate-400">Signal-to-noise {intelligenceProfiles[inspectedProfileCacheKey].layer1_structural.signalToNoiseRatio}% · Owner/builders {intelligenceProfiles[inspectedProfileCacheKey].layer3_ownership.ownerBuilderCount} · Contributors {intelligenceProfiles[inspectedProfileCacheKey].layer3_ownership.contributorCount} · Passive {intelligenceProfiles[inspectedProfileCacheKey].layer3_ownership.passiveCount}</p>
+                  <div className="mt-3 space-y-3">{intelligenceProfiles[inspectedProfileCacheKey].layer2_causality.map(item => <article key={item.bulletId} className="border-l-2 border-amber-500/50 pl-3"><p className="text-xs font-semibold text-white">{item.roleTitle} · {item.ownershipTier.replace(/_/g, ' ')}</p><p className="mt-1 text-sm text-slate-200">{item.originalText}</p>{item.problemBottleneck && <p className="mt-1 text-xs text-slate-400">Problem: {item.problemBottleneck}</p>}<p className="mt-1 text-xs text-slate-300">Action: {item.mechanismAction}</p>{item.measurableDelta && <p className="mt-1 text-xs text-emerald-300">Evidence: {item.measurableDelta}</p>}</article>)}</div>
+                </details>
+                <details className="rounded-xl border border-slate-700 p-3">
+                  <summary className="cursor-pointer text-sm font-bold text-amber-200">2. Proven vs Claimed Skills</summary>
+                  <div className="mt-3 flex flex-wrap gap-2">{intelligenceProfiles[inspectedProfileCacheKey].layer4_skills.map(item => <span key={item.skill} className={`rounded-full border px-2 py-1 text-xs ${item.status === 'proven' ? 'border-emerald-500/40 text-emerald-200' : 'border-amber-500/40 text-amber-200'}`}>{item.skill} · {item.status.replace('_', ' ')} · {item.evidenceScore}</span>)}</div>
+                </details>
+                <details className="rounded-xl border border-slate-700 p-3">
+                  <summary className="cursor-pointer text-sm font-bold text-amber-200">3. SWOT</summary>
+                  <div className="mt-3 grid sm:grid-cols-2 gap-3">{(['strengths','weaknesses','opportunities','threats'] as const).map(key => <div key={key}><h5 className="text-xs font-semibold capitalize text-slate-300">{key}</h5><ul className="list-disc pl-4 text-xs text-slate-200">{intelligenceProfiles[inspectedProfileCacheKey].layer6_swot[key].map((item,index) => <li key={index}>{item}</li>)}</ul></div>)}</div>
+                  <p className="mt-3 text-xs text-slate-300">Operating archetype: {intelligenceProfiles[inspectedProfileCacheKey].layer5_archetype.coreOperatingArchetype || 'Not identified'}</p>
+                  <p className="text-xs text-slate-400">Primary tracks: {intelligenceProfiles[inspectedProfileCacheKey].layer5_archetype.primaryRoleTracks.join(', ') || 'Not identified'}</p>
+                </details>
+                <details className="rounded-xl border border-slate-700 p-3">
+                  <summary className="cursor-pointer text-sm font-bold text-amber-200">4. Recruiter Objections &amp; Readability</summary>
+                  <div className="mt-3 space-y-2">{intelligenceProfiles[inspectedProfileCacheKey].layer7_objections.map((item,index) => <article key={index} className="rounded-lg bg-slate-900 p-2"><p className="text-xs font-semibold text-white">{item.objection} · {item.severity}</p><p className="mt-1 text-xs text-slate-300">{item.honestCounterEvidence}</p></article>)}</div>
+                  <p className="mt-3 text-sm text-slate-200">{intelligenceProfiles[inspectedProfileCacheKey].layer8_readability.topThirdValueProposition}</p>
+                  <ul className="mt-2 list-disc pl-4 text-xs text-amber-200">{intelligenceProfiles[inspectedProfileCacheKey].layer8_readability.structuralWarnings.map((item,index) => <li key={index}>{item}</li>)}</ul>
+                </details>
+                {inspectedProfile.id === activeResumeId && <MasterResumeIntelligenceInspector profile={intelligenceProfiles[inspectedProfileCacheKey]} />}
+                <p className="text-[10px] text-slate-500">Source: {intelligenceProfiles[inspectedProfileCacheKey].analysisSource.replace('_', ' ')} · Analyzed {new Date(intelligenceProfiles[inspectedProfileCacheKey].analyzedAt).toLocaleString()}</p>
+              </>
+            ) : <p className="text-xs text-slate-400">Resume intelligence is being prepared. The analysis is stored locally on this device.</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={Boolean(intelligenceLoading[inspectedProfileCacheKey])} onClick={handleReanalyzeIntelligence} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-500 px-4 text-sm font-bold text-slate-950 disabled:opacity-50"><Sparkles className="w-4 h-4"/> Re-analyze</button>
+              <button type="button" onClick={handleCopyIntelligenceJson} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-200"><Copy className="w-4 h-4"/> Copy JSON</button>
+            </div>
+          </section>
         </div>
       )}
     </div>

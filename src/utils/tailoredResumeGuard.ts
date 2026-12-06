@@ -3,7 +3,7 @@ import type { MasterResume, TailoredBullet } from '../types';
 export interface TailoredStructureCheck { valid: boolean; issues: string[]; }
 const normalize = (value: string): string => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 const numbers = (value: string): string[] => value.match(/(?:₹|\$)?\b\d[\d,]*(?:\.\d+)?\s*%?/g) || [];
-const CLICHES = ['spearheaded','mastered','facilitated seamless','orchestrated','leveraged','synergized','cutting-edge','results-driven','game-changer','holistic','dynamic professional','synergy','rockstar','ninja','guru','thought leader','leverage my expertise'];
+const CLICHES = ['spearheaded','collaborated','orchestrated','leveraged','facilitated seamless','cutting-edge','results-driven','game-changer','holistic','dynamic professional','synergy','synergized','rockstar','ninja','guru','thought leader','leverage my expertise'];
 const DOMAIN_TERMS = ['Chargebacks','Chargeback','AML','anti-money laundering','KYC','know your customer','sanctions screening','wire transfers','loan underwriting','credit underwriting','customer due diligence','SAR filings'];
 const TOOL_TERMS = ['Microsoft Access','Power BI','Power Query','Tableau','Salesforce','SAP','Oracle','Jira','ServiceNow','Splunk','SAS','Alteryx','QuickBooks','Python','JavaScript','TypeScript','Java','C#','C++','SQL','Excel','Google Analytics','AWS','Azure','Google Cloud','Kubernetes','Docker','GitHub','Git','Figma','MATLAB','Workday','Zendesk','HubSpot','Confluence','SharePoint','Visio','Outlook','PowerPoint','Word'];
 const hasPhrase = (text: string, phrase: string): boolean => {
@@ -14,6 +14,7 @@ const hasPhrase = (text: string, phrase: string): boolean => {
 };
 function hasUnsupportedNumber(source: string, candidate: string): boolean { const allowed = new Set(numbers(source).map(v => v.replace(/\s+/g, ''))); return numbers(candidate).some(v => !allowed.has(v.replace(/\s+/g, ''))); }
 function hasUnsupportedTool(source: string, candidate: string): boolean { return TOOL_TERMS.some(tool => hasPhrase(candidate, tool) && !hasPhrase(source, tool)) || DOMAIN_TERMS.some(term => hasPhrase(candidate, term) && !hasPhrase(source, term)); }
+function hasUnsupportedCliche(source: string, candidate: string): boolean { return CLICHES.some(phrase => candidate.toLocaleLowerCase().includes(phrase) && !source.toLocaleLowerCase().includes(phrase)); }
 
 /** Keep only skills already explicitly recorded in the Master Resume. */
 export function filterVerifiedTailoredSkills(masterResume: MasterResume, skills: unknown): string[] {
@@ -42,7 +43,7 @@ export function sanitizeTailoredResumeBullets(masterResume: MasterResume, rawBul
     if (candidateIndex >= 0) {
       used.add(candidateIndex); const candidate = candidates[candidateIndex];
       const proposed = typeof candidate.tailoredBullet === 'string' ? candidate.tailoredBullet.trim() : '';
-      const unsafe = !proposed || hasUnsupportedNumber(originalBullet, proposed) || hasUnsupportedTool(sourceEvidence, proposed) || CLICHES.some(phrase => proposed.toLocaleLowerCase().includes(phrase));
+      const unsafe = !proposed || hasUnsupportedNumber(originalBullet, proposed) || hasUnsupportedTool(sourceEvidence, proposed) || hasUnsupportedCliche(sourceEvidence,proposed);
       if (!unsafe) { tailoredBullet = proposed; matchRationale = typeof candidate.matchRationale === 'string' && candidate.matchRationale.trim() ? candidate.matchRationale.trim() : 'Reworded using evidence from the Master Resume.'; }
     }
     return { experienceId: experience.id, company: experience.company, role: experience.role, originalBullet, tailoredBullet, matchRationale, verified: true };
@@ -59,11 +60,11 @@ export function validateTailoredResumeStructure(masterResume: MasterResume, bull
     if (normalize(match.company) !== normalize(item.experience.company) || normalize(match.role) !== normalize(item.experience.role)) issues.push(`${item.experience.role}: a company or role label changed.`);
     if (hasUnsupportedNumber(item.originalBullet, match.tailoredBullet)) issues.push(`${item.experience.role}: a new numeric claim was introduced.`);
     if (hasUnsupportedTool(JSON.stringify(masterResume), match.tailoredBullet)) issues.push(`${item.experience.role}: an unverified software tool was introduced.`);
-    if (CLICHES.some(phrase => match.tailoredBullet.toLocaleLowerCase().includes(phrase))) issues.push(`${item.experience.role}: a generic resume cliché was introduced.`);
+    if (hasUnsupportedCliche(JSON.stringify(masterResume),match.tailoredBullet)) issues.push(`${item.experience.role}: a generic resume cliché was introduced.`);
   }
   if (bullets.some(bullet => !consumed.has(bullet))) issues.push('The tailored output contains bullets that do not map to an original experience bullet.');
   for (const skill of skills) if (!verifiedSkills.has(normalize(skill))) issues.push(`An unverified skill was introduced: ${skill}.`);
   const sourceNumbers = new Set(numbers(JSON.stringify(masterResume)).map(value => value.replace(/\s+/g, '')));
-  for (const narrative of narratives) { for (const value of numbers(narrative)) if (!sourceNumbers.has(value.replace(/\s+/g, ''))) issues.push(`A new numeric claim (${value}) was introduced in the summary or cover letter.`); if (CLICHES.some(phrase => narrative.toLocaleLowerCase().includes(phrase))) issues.push('A generic resume cliché was introduced in the summary or cover letter.'); }
+  for (const narrative of narratives) { for (const value of numbers(narrative)) if (!sourceNumbers.has(value.replace(/\s+/g, ''))) issues.push(`A new numeric claim (${value}) was introduced in the summary or cover letter.`); if (hasUnsupportedCliche(JSON.stringify(masterResume),narrative)) issues.push('A generic resume cliché was introduced in the summary or cover letter.'); }
   return { valid: issues.length === 0, issues: [...new Set(issues)] };
 }

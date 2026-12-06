@@ -1,7 +1,11 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { JobPosting, MasterResume } from '../types';
 import { isIndiaLocation } from './citySuggestions';
-import { calculateHonestMatch, extractWorkAuthorizationEligibility } from './jobSearchService';
+import { cleanJobDescriptionHtml } from './jobUrlImporter';
+import { calculateHonestMatch, extractWorkAuthorizationEligibility, prepareSemanticMatch } from './jobSearchService';
+import { synthesizeRoleQuery } from './roleQuerySynthesizer';
+import type { SynthesizedRoleQuery } from './roleQuerySynthesizer';
+import { structureJobDescription } from './jobDescriptionStructure';
 
 export type AtsWave = 'wave1' | 'wave2';
 export interface MultiAtsProgress {
@@ -17,12 +21,13 @@ export interface MultiAtsSearchResult {
   totalBoards: number;
   sources: string[];
 }
-interface Board { ats: 'greenhouse' | 'lever' | 'smartrecruiters' | 'ashby' | 'workday' | 'oracle'; slug: string; company: string; tenant?: string; site?: string; wd?: string; }
+interface Board { ats: 'greenhouse' | 'lever' | 'smartrecruiters' | 'ashby' | 'workday' | 'oracle' | 'workable' | 'recruitee' | 'arbeitnow'; slug: string; company: string; tenant?: string; site?: string; wd?: string; }
 const WAVE1: Board[] = [
   ...['capco','ensono','razorpaysoftwareprivatelimited','bluevineindia'].map((slug): Board=>({ats:'greenhouse',slug,company:slug})),
   ...['weekdayworks','nium','paytmpayments','tala'].map((slug): Board=>({ats:'lever',slug,company:slug})),
   ...['BoschGroup','PHONEPELIMITED','Wise','WNSGlobalServices144','PentozTechnology','APACTalentAttraction'].map((slug): Board=>({ats:'smartrecruiters',slug,company:slug})),
-  ...['sarvam','lyric','tilthq','Aspora'].map((slug): Board=>({ats:'ashby',slug,company:slug}))
+  ...['sarvam','lyric','tilthq','Aspora'].map((slug): Board=>({ats:'ashby',slug,company:slug})),
+  {ats:'arbeitnow',slug:'global',company:'Arbeitnow'}
 ];
 const WORKDAY: Board[] = [
   {ats:'workday',slug:'barclays',company:'Barclays',wd:'wd3',tenant:'barclays',site:'External_Career_Site_Barclays'},
@@ -45,24 +50,44 @@ const cache = new Map<string,{at:number,result:MultiAtsSearchResult}>();
 const IGNORE = new Set(['senior','junior','sr','jr','lead','associate','manager','and','of','for','in','the','a','an','to','with','or','ii','iii','iv']);
 const GENERIC_ROLE_NOUNS = new Set(['analyst','engineer','developer','manager','specialist','associate','consultant','officer','lead','coordinator','executive','intern','director','architect','nurse','accountant','teacher','representative']);
 const tokens = (value:string):string[] => value.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').split(/\s+/).filter(x=>x.length>1&&!IGNORE.has(x));
-const OCCUPATION_ALIASES: Record<string,string[]> = {fraud:['fraud detection','fraud investigation','financial crime','transaction monitoring'],finance:['financial','accounting','accounts','treasury'],account:['accounting','accounts payable','accounts receivable'],data:['analytics','business intelligence','reporting'],hr:['human resources','people operations','talent acquisition'],human:['hr','people operations','talent acquisition'],sales:['business development','revenue','account executive'],marketing:['digital marketing','brand','growth'],nursing:['nurse','clinical care','patient care'],teacher:['teaching','educator','instruction'],logistics:['supply chain','warehouse','transportation'],compliance:['regulatory','governance','risk controls']};
+const OCCUPATION_ALIASES: Record<string,string[]> = {fraud:['fraud detection','fraud investigation','financial crime','transaction monitoring','anti-money laundering','aml','kyc'],finance:['financial','accounting','accounts','treasury','bookkeeping'],account:['accounting','accounts payable','accounts receivable','bookkeeper'],data:['analytics','business intelligence','reporting','data insights'],hr:['human resources','people operations','talent acquisition','recruitment'],human:['hr','people operations','talent acquisition'],sales:['business development','revenue','account executive','sales representative'],marketing:['digital marketing','brand','growth','communications'],nursing:['nurse','clinical care','patient care','registered nurse'],teacher:['teaching','educator','instruction','instructor'],logistics:['supply chain','warehouse','transportation','distribution'],compliance:['regulatory','governance','risk controls','audit'],customer:['customer service','customer support','client services','call centre','contact center'],support:['customer service','customer support','technical support','help desk'],procurement:['purchasing','sourcing','vendor management','buyer'],electrician:['electrical technician','electrical maintenance'],mechanic:['maintenance technician','service technician'],care:['caregiver','healthcare assistant','nursing assistant'],security:['security guard','loss prevention','surveillance'],admin:['administration','administrative assistant','office coordinator'],design:['graphic designer','visual designer','creative design'],writing:['content writer','copywriter','editor'],research:['research analyst','scientist','investigator'],operations:['operations coordinator','process improvement','business operations']};
+const ROLE_SYNONYM_GROUPS:string[][]=[['fraud analyst','fraud investigator','fraud detection analyst','financial crime analyst','transaction monitoring analyst','aml analyst','kyc analyst'],['accountant','accounting analyst','accounts executive','bookkeeper','accounts payable specialist','accounts receivable specialist'],['customer service representative','customer support agent','client services associate','call centre agent','contact center representative'],['data analyst','business intelligence analyst','reporting analyst','analytics specialist'],['human resources specialist','hr executive','people operations specialist','talent acquisition specialist','recruiter'],['sales executive','account executive','business development representative','sales representative'],['marketing executive','digital marketing specialist','growth marketer','brand executive'],['registered nurse','staff nurse','clinical nurse','patient care nurse'],['teacher','educator','instructor','faculty member'],['supply chain analyst','logistics coordinator','warehouse coordinator','transport planner'],['compliance officer','regulatory analyst','risk and controls analyst','governance specialist'],['administrative assistant','office administrator','office coordinator','admin executive'],['electrician','electrical technician','electrical maintenance technician'],['mechanic','automotive technician','service technician'],['caregiver','healthcare assistant','nursing assistant']];
+function phraseAliases(query:string):string[]{const normalized=query.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').trim();if(!normalized||GENERIC_ROLE_NOUNS.has(normalized))return [];const terms=new Set<string>();for(const group of ROLE_SYNONYM_GROUPS){if(group.some(term=>normalized===term||normalized.includes(term))){group.forEach(term=>terms.add(term));}}return [...terms];}
 export function expandOccupationSearchTermsLocally(query:string):string[]{
   const qualifiers=tokens(query).filter(token=>!GENERIC_ROLE_NOUNS.has(token));
   const expanded=new Set<string>();
   for(const token of qualifiers){expanded.add(token);for(const alias of OCCUPATION_ALIASES[token]||[])expanded.add(alias);}
+  phraseAliases(query).forEach(alias=>expanded.add(alias));
   return [...expanded];
 }
-function matchesRequiredOccupationQualifier(job:Pick<JobPosting,'title'|'jobDescriptionRaw'>,query:string):boolean{
-  const required=expandOccupationSearchTermsLocally(query);
-  if(!required.length)return false;
-  const words=new Set(tokens(job.title+' '+(job.jobDescriptionRaw||'')));
-  const normalized=' '+(job.title+' '+(job.jobDescriptionRaw||'')).toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ')+' ';
-  return required.some(term=>term.includes(' ')?normalized.includes(' '+term+' '):words.has(term));
+function matchesRequiredOccupationQualifier(job:Pick<JobPosting,'title'|'jobDescriptionRaw'>,query:string,synth?:SynthesizedRoleQuery):boolean {
+ if(synth){const title=job.title.toLowerCase();const titleMatch=synth.expandedTitles.some(candidate=>{const n=candidate.toLowerCase().trim();return n.length>2&&(title===n||title.includes(n)||n.includes(title));});const body=(job.title+' '+job.jobDescriptionRaw).toLowerCase();const anchors=synth.domainAnchors.filter(anchor=>body.includes(anchor.toLowerCase()));if(titleMatch||(!query.trim()&&anchors.length>0)||(anchors.length>=2&&synth.expandedTitles.some(x=>tokens(x).some(t=>tokens(job.title).includes(t)))))return true;}
+  const core=tokens(query).filter(token=>!GENERIC_ROLE_NOUNS.has(token));
+  if(!core.length)return false;
+  const titleNormalized=job.title.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').trim();
+  const bodyNormalized=(job.jobDescriptionRaw||'').toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').trim();
+  if(phraseAliases(query).some(alias=>titleNormalized.includes(alias)||bodyNormalized.includes(alias)))return true;
+  const titleTokens=tokens(job.title);
+  const titleText=' '+job.title.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ')+' ';
+  const normalizedQuery=' '+query.toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu,' ').trim()+' ';
+  if(titleText.includes(normalizedQuery))return true;
+  const titleHits=core.filter(token=>titleTokens.includes(token)||(OCCUPATION_ALIASES[token]||[]).some(alias=>titleText.includes(' '+alias+' '))).length;
+  if(titleHits>=Math.max(1,Math.ceil(core.length/2)))return true;
+  const bodyTokens=new Set(tokens(job.jobDescriptionRaw||''));
+  const bodyHits=core.filter(token=>bodyTokens.has(token)).length;
+  return titleHits>=1&&bodyHits>=Math.max(1,Math.ceil(core.length/2));
+}
+function matchesRequestedLocation(job: Pick<JobPosting,'location'|'workplaceType'|'jobDescriptionRaw'>, city:string):boolean {
+  const requested=city.trim().toLowerCase();
+  if(!requested||/^(india|all|any|remote)$/i.test(requested))return true;
+  const location=(job.location||'').toLowerCase();
+  const remote=job.workplaceType==='Remote'||/\bremote\b/i.test(location+' '+(job.jobDescriptionRaw||''));
+  return remote||location.includes(requested);
 }
 export function matchAtsRole(job: Pick<JobPosting,'title'|'jobDescriptionRaw'>, query:string): number {
   const terms=tokens(query).filter(term=>!GENERIC_ROLE_NOUNS.has(term));
   if(!terms.length)return 0;
-  const expanded=terms.flatMap(term=>[term,...(OCCUPATION_ALIASES[term]||[])]);
+  const expanded=[...new Set([...terms.flatMap(term=>[term,...(OCCUPATION_ALIASES[term]||[])]),...phraseAliases(query)])];
   const titleTokens=tokens(job.title),title=new Set(titleTokens),body=new Set(tokens(job.jobDescriptionRaw));
   const normalizedQuery=tokens(query).join(' '),normalizedTitle=titleTokens.join(' ');
   if(normalizedTitle===normalizedQuery)return 100;
@@ -88,7 +113,7 @@ export function rankAtsJobs(jobs:JobPosting[], query:string, _city:string):JobPo
     return a.title.localeCompare(b.title);
   });
 }
-export function paginateAtsJobs<T>(jobs:T[],page=1,pageSize=10):{jobs:T[];page:number;totalPages:number;total:number}{
+export function paginateAtsJobs<T>(jobs:T[],page=1,pageSize=20):{jobs:T[];page:number;totalPages:number;total:number}{
   const size=Math.max(1,pageSize),total=jobs.length,totalPages=Math.max(1,Math.ceil(total/size)),current=Math.min(Math.max(1,page),totalPages);
   return {jobs:jobs.slice((current-1)*size,current*size),page:current,totalPages,total};
 }
@@ -102,12 +127,12 @@ async function request(url:string,method:'GET'|'POST'='GET',data?:unknown):Promi
   return timeout((async()=>{
     if(Capacitor.isNativePlatform()){
       const response=method==='POST'
-        ? await CapacitorHttp.post({url,headers:{'Content-Type':'application/json','Accept':'application/json'},data,connectTimeout:8000,readTimeout:8000})
-        : await CapacitorHttp.get({url,headers:{Accept:'application/json'},connectTimeout:8000,readTimeout:8000});
+        ? await CapacitorHttp.post({url,headers:{'Content-Type':'application/json','Accept':'application/json, text/html'},data,connectTimeout:8000,readTimeout:8000})
+        : await CapacitorHttp.get({url,headers:{Accept:'application/json, text/html'},connectTimeout:8000,readTimeout:8000});
       if(response.status<200||response.status>=300)throw new Error('HTTP '+response.status);
       return response.data;
     }
-    const response=await fetch(url,{method,headers:{Accept:'application/json','Content-Type':'application/json'},body:method==='POST'?JSON.stringify(data):undefined,signal:AbortSignal.timeout(8000)});
+    const response=await fetch(url,{method,headers:{Accept:'application/json, text/html','Content-Type':'application/json'},body:method==='POST'?JSON.stringify(data):undefined,signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw new Error('HTTP '+response.status);
     return response.json();
   })(),8000);
@@ -157,23 +182,40 @@ export function extractQualificationPills(description:string):string[]{
   }
   return cleanQualificationPillList(candidates);
 }
+export function parseCustomAtsBoardUrl(rawUrl:string):Board|null {
+  try {
+    const url=new URL(rawUrl.trim());if(url.protocol!=='https:'&&url.protocol!=='http:')return null;
+    const host=url.hostname.toLowerCase(),parts=url.pathname.split('/').filter(Boolean);
+    if((host==='boards.greenhouse.io'||host==='job-boards.greenhouse.io')&&parts[0])return {ats:'greenhouse',slug:parts[0],company:parts[0]};
+    if((host==='jobs.lever.co'||host==='jobs.eu.lever.co')&&parts[0])return {ats:'lever',slug:parts[0],company:parts[0],tenant:host==='jobs.eu.lever.co'?'eu':undefined};
+    if(host==='jobs.ashbyhq.com'&&parts[0])return {ats:'ashby',slug:parts[0],company:parts[0]};
+    if((host==='jobs.smartrecruiters.com'||host==='careers.smartrecruiters.com')&&parts[0])return {ats:'smartrecruiters',slug:parts[0],company:parts[0]};
+    if((host==='apply.workable.com'||host==='www.workable.com')&&parts[0])return {ats:'workable',slug:parts[0],company:parts[0]};
+    if(host.endsWith('.recruitee.com')){const tenant=host.slice(0,-'.recruitee.com'.length);if(tenant&&tenant!=='www')return {ats:'recruitee',slug:tenant,company:tenant};}
+    return null;
+  }catch{return null;}
+}
 function mapJob(raw:any,board:Board):JobPosting|null{
   const title=text(raw?.title||raw?.text||raw?.name||raw?.jobTitle);
-  const url=text(raw?.absolute_url||raw?.hostedUrl||raw?.applyUrl||raw?.url||raw?.externalPath);
+  const url=text(raw?.absolute_url||raw?.hostedUrl||raw?.careers_url||raw?.careers_apply_url||raw?.applyUrl||raw?.url||raw?.externalPath||raw?.shortlink);
   if(!title||!url)return null;
-  const location=text(raw?.location?.name||raw?.categories?.location||raw?.location||raw?.locations?.[0]?.name||raw?.primaryLocation||'India / Remote');
-  const description=htmlToPlainText(text(raw?.content||raw?.description||raw?.descriptionHtml||raw?.jobDescription||raw?.jobPostingDescription||raw?.externalDescription||''));
-  const workplaceType=/remote/i.test(location+' '+description)?'Remote':/hybrid/i.test(location+' '+description)?'Hybrid':/on.?site|office/i.test(location+' '+description)?'On-site':'Unspecified';
+  const location=text(raw?.location?.name||raw?.categories?.location||raw?.location?.city||raw?.location||raw?.locations?.[0]?.name||raw?.locations?.[0]?.city||raw?.primaryLocation||'India / Remote');
+  const description=htmlToPlainText([raw?.content,raw?.description,raw?.descriptionHtml,raw?.jobDescription,raw?.jobPostingDescription,raw?.externalDescription,raw?.requirements].filter(value=>typeof value==='string').join('\n'));
+  const workplaceType=raw?.remote===true||/remote/i.test(location+' '+description)?'Remote':/hybrid/i.test(location+' '+description)?'Hybrid':/on.?site|office/i.test(location+' '+description)?'On-site':'Unspecified';
   const skills=extractQualificationPills(description);
-  return {id:'ats-'+board.ats+'-'+board.slug+'-'+text(raw?.id||raw?.jobId||title).replace(/[^a-z0-9-]/gi,'-'),title,company:text(raw?.company?.name||raw?.companyName||board.company),location,workplaceType,salary:text(raw?.compensation?.summary||raw?.salary||'Undisclosed'),postedDate:text(raw?.updatedAt||raw?.createdAt||raw?.postedOn||'Current listing'),jobDescriptionRaw:description,url,source:board.ats+' · '+board.company,skillsRequired:skills,fitScore:null,matchedKeywords:[],missingKeywords:[],eligibility:extractWorkAuthorizationEligibility(description),experienceLevel:'Unspecified'};
+  return {id:'ats-'+board.ats+'-'+board.slug+'-'+text(raw?.id||raw?.jobId||title).replace(/[^a-z0-9-]/gi,'-'),title,company:text(raw?.company?.name||raw?.companyName||raw?.company_name||board.company),location,workplaceType,salary:text(raw?.compensation?.summary||raw?.salary||'Undisclosed'),postedDate:text(raw?.updatedAt||raw?.createdAt||raw?.created_at||raw?.published_at||raw?.postedOn||'Current listing'),jobDescriptionRaw:description,url,source:board.ats+' · '+board.company,skillsRequired:skills,fitScore:null,matchedKeywords:[],missingKeywords:[],eligibility:extractWorkAuthorizationEligibility(description),experienceLevel:'Unspecified'};
 }
 async function fetchBoard(board:Board,query:string):Promise<JobPosting[]>{
   let data:any;
   switch(board.ats){
     case 'greenhouse': data=await request('https://boards-api.greenhouse.io/v1/boards/'+board.slug+'/jobs?content=true'); return (data.jobs||[]).map((x:any)=>mapJob(x,board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
-    case 'lever': data=await request('https://api.lever.co/v0/postings/'+board.slug+'?mode=json'); return (Array.isArray(data)?data:[]).map((x:any)=>mapJob(x,board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
+    case 'lever': data=await request((board.tenant==='eu'?'https://api.eu.lever.co/v0/postings/':'https://api.lever.co/v0/postings/')+board.slug+'?mode=json'); return (Array.isArray(data)?data:[]).map((x:any)=>mapJob(x,board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
     case 'smartrecruiters': data=await request('https://api.smartrecruiters.com/v1/companies/'+board.slug+'/postings?limit=100'); return (data.content||[]).map((x:any)=>mapJob({...x,title:x.name||x.title,url:x.ref?.startsWith('http')?x.ref:'https://jobs.smartrecruiters.com/'+board.slug+'/'+x.id,location:x.location?.fullLocation||x.location?.city||x.location},board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
     case 'ashby': data=await request('https://api.ashbyhq.com/posting-api/job-board/'+board.slug+'?includeCompensation=true'); return (data.jobs||[]).map((x:any)=>mapJob(x,board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
+    case 'workable': data=await request('https://www.workable.com/api/accounts/'+board.slug+'?details=true'); return (data.jobs||data.results||[]).map((x:any)=>mapJob({...x,company_name:x.company_name||board.company},board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
+    case 'recruitee': data=await request('https://'+board.slug+'.recruitee.com/api/offers/'); return (data.offers||[]).map((x:any)=>mapJob({...x,company_name:x.company_name||board.company,description:[x.description,x.requirements].filter(Boolean).join('\n'),url:x.careers_url||x.careers_apply_url||x.url,location:x.locations?.map((item:any)=>[item.city,item.state,item.country].filter(Boolean).join(', ')).join('; ')||x.location},board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
+    case 'arbeitnow': data=await request('https://www.arbeitnow.com/api/job-board-api?page=1'); return (data.data||[]).map((x:any)=>mapJob({...x,company_name:x.company_name||x.company,location:x.location,description:x.description,url:x.url},board)).filter((job:JobPosting|null):job is JobPosting=>job!==null);
+
     case 'workday': {
       const host='https://'+board.tenant+'.'+board.wd+'.myworkdayjobs.com';
       const base=host+'/wday/cxs/'+board.tenant+'/'+board.site;
@@ -223,16 +265,7 @@ function stripNonEvaluativeSections(value: string): string {
   }
   return output.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-export function htmlToPlainText(value:string):string {
-  let decoded=value;
-  for(let pass=0;pass<3;pass++){
-    const next=decodeHtmlEntities(decoded);
-    if(next===decoded)break;
-    decoded=next;
-  }
-  const plain = decoded.replace(/<li\b[^>]*>/gi,'\n\u2022 ').replace(/<\/p>|<\/div>|<\/section>|<\/h[1-6]>|<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').split('\n').map(line=>line.trim()).filter(Boolean).join('\n').trim();
-  return stripNonEvaluativeSections(plain);
-}
+export function htmlToPlainText(value:string):string { return cleanJobDescriptionHtml(value); }
 
 /** Hydrate incomplete Workday and Oracle postings using their public posting endpoints. */
 export async function hydrateMultiAtsJobDescription(job:JobPosting):Promise<JobPosting>{
@@ -273,9 +306,20 @@ export async function hydrateMultiAtsJobDescription(job:JobPosting):Promise<JobP
   }
   return job;
 }
-export async function searchMultiAtsJobs(query:string,city:string,resume:MasterResume|null,onProgress?:(progress:MultiAtsProgress)=>void):Promise<MultiAtsSearchResult>{
-  const key=query.trim().toLowerCase()+'|'+city.trim().toLowerCase()+'|'+(resume?.rawText||'').slice(0,500);
-  const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS){onProgress?.({wave:'wave2',completedBoards:cached.result.loadedBoards,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:cached.result.jobs,sources:cached.result.sources});return cached.result;}
+export async function searchMultiAtsJobs(query:string,city:string,resume:MasterResume|null,onProgress?:(progress:MultiAtsProgress)=>void,matchOptions:{apiKey?:string;resumeId?:string;customBoardUrls?:string[]}={}):Promise<MultiAtsSearchResult>{
+  const synthesized=resume?await synthesizeRoleQuery(resume,query,matchOptions.resumeId||'active-resume'):undefined;
+  const searchTitles=synthesized?.expandedTitles.length?synthesized.expandedTitles:[query];
+  const staticBoardKeys=new Set([...WAVE1,...WORKDAY,ORACLE].map(board=>board.ats+'::'+board.slug));
+  const customBoardMap=new Map<string,Board>();
+  for(const rawUrl of matchOptions.customBoardUrls||[]){const board=parseCustomAtsBoardUrl(rawUrl);if(board)customBoardMap.set(board.ats+'::'+board.slug,board);}
+  const customBoards=[...customBoardMap.values()].filter(board=>!staticBoardKeys.has(board.ats+'::'+board.slug));
+  const totalBoards=MULTI_ATS_BOARD_COUNT+customBoards.length;
+  const key=query.trim().toLowerCase()+'|'+(synthesized?.expandedTitles.join('~')||'')+'|'+city.trim().toLowerCase()+'|'+(matchOptions.resumeId||'active')+'|'+(resume?.rawText||'')+'|'+customBoards.map(board=>board.ats+':'+board.slug).join(',');
+  const cached=cache.get(key);if(cached&&Date.now()-cached.at<CACHE_MS){
+    if(resume&&matchOptions.apiKey?.trim())for(let index=0;index<cached.result.jobs.length;index+=3)await Promise.all(cached.result.jobs.slice(index,index+3).filter(job=>job.skillsRequired.length>0).map(job=>prepareSemanticMatch(job,resume,matchOptions)));
+    cached.result.jobs=cached.result.jobs.map(job=>{const st=structureJobDescription(job.jobDescriptionRaw);const enriched={...job,synthesizedTargetTitles:searchTitles,domainAnchors:synthesized?.domainAnchors||[],synthesizedSeniority:synthesized?.inferredSeniority,skillsRequired:st.mustHaveSkills.length?st.mustHaveSkills:job.skillsRequired};const match=calculateHonestMatch(enriched,resume,{...matchOptions,synthesizedTitles:searchTitles});return {...enriched,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitSummary:match.fitSummary,fitStatusText:match.statusText,eligibility:match.eligibility};});
+    onProgress?.({wave:'wave2',completedBoards:cached.result.loadedBoards,totalBoards:cached.result.totalBoards,jobs:cached.result.jobs,sources:cached.result.sources});return cached.result;
+  }
   const collected:JobPosting[]=[];const sources:string[]=[];let loaded=0;
   const runWave=async(boards:Board[],wave:AtsWave)=>{
     const settled=await Promise.allSettled(boards.map(board=>fetchBoard(board,query)));
@@ -293,23 +337,21 @@ export async function searchMultiAtsJobs(query:string,city:string,resume:MasterR
         }catch{/* Keep the available Workday summary when detail endpoints reject the request. */}
       }));
     }
-    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query));
-    const scored=unique.map(job=>{
-      const match=calculateHonestMatch(job,resume);
-      return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
-    });
+    const unique:JobPosting[]=[...new Map<string,JobPosting>(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job] as [string,JobPosting])).values()].filter(job=>(job.jobDescriptionRaw||'').trim().length>=180&&isIndiaLocation(job.location,job.jobDescriptionRaw)&&searchTitles.some(candidate=>matchesRequiredOccupationQualifier(job,candidate,synthesized))&&matchesRequestedLocation(job,city));
+    if(resume&&matchOptions.apiKey?.trim()){
+      for(let index=0;index<unique.length;index+=3)await Promise.all(unique.slice(index,index+3).filter(job=>job.skillsRequired.length>0).map(job=>prepareSemanticMatch(job,resume,matchOptions)));
+    }
+    const scored=unique.map(job=>{const st=structureJobDescription(job.jobDescriptionRaw);const enriched={...job,synthesizedTargetTitles:searchTitles,domainAnchors:synthesized?.domainAnchors||[],synthesizedSeniority:synthesized?.inferredSeniority,jobSections:st,skillsRequired:st.mustHaveSkills.length?st.mustHaveSkills:job.skillsRequired};const match=calculateHonestMatch(enriched,resume,{...matchOptions,synthesizedTitles:searchTitles});return {...enriched,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitSummary:match.fitSummary,fitStatusText:match.statusText,eligibility:match.eligibility};});
     const ranked=rankAtsJobs(scored,query,city);
-    onProgress?.({wave,completedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,jobs:ranked,sources:[...sources]});
+    onProgress?.({wave,completedBoards:loaded,totalBoards,jobs:ranked,sources:[...sources]});
   };
-  await runWave(WAVE1,'wave1');
+  await runWave([...WAVE1,...customBoards],'wave1');
   await runWave([...WORKDAY,ORACLE],'wave2');
-  const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>isIndiaLocation(job.location,job.jobDescriptionRaw)&&matchesRequiredOccupationQualifier(job,query));
-  const scored=unique.map(job=>{
-    const match=calculateHonestMatch(job,resume);
-    return {...job,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,fitStatusText:match.statusText,eligibility:match.eligibility};
+  const unique=[...new Map(collected.map(job=>[job.company.toLowerCase()+'::'+job.title.toLowerCase(),job])).values()].filter(job=>(job.jobDescriptionRaw||'').trim().length>=180&&isIndiaLocation(job.location,job.jobDescriptionRaw)&&searchTitles.some(candidate=>matchesRequiredOccupationQualifier(job,candidate,synthesized))&&matchesRequestedLocation(job,city));
+  const scored=unique.map(job=>{const st=structureJobDescription(job.jobDescriptionRaw);const enriched={...job,synthesizedTargetTitles:searchTitles,domainAnchors:synthesized?.domainAnchors||[],synthesizedSeniority:synthesized?.inferredSeniority,jobSections:st,skillsRequired:st.mustHaveSkills.length?st.mustHaveSkills:job.skillsRequired};const match=calculateHonestMatch(enriched,resume,{...matchOptions,synthesizedTitles:searchTitles});return {...enriched,fitScore:match.score,matchedKeywords:match.matchedKeywords,missingKeywords:match.missingKeywords,matchedSkills:match.matchedSkills,missingSkills:match.missingSkills,fitSummary:match.fitSummary,fitStatusText:match.statusText,eligibility:match.eligibility};
   });
   const jobs=rankAtsJobs(scored,query,city);
-  const result={jobs,loadedBoards:loaded,totalBoards:MULTI_ATS_BOARD_COUNT,sources};
+  const result={jobs,loadedBoards:loaded,totalBoards,sources};
   cache.set(key,{at:Date.now(),result});return result;
 }
 export function clearMultiAtsCache():void{cache.clear();}

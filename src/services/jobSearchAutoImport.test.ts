@@ -35,7 +35,7 @@ ${markdown.replace(/^# Senior Nurse/m,'Senior Nurse')}`);
   const fetchMock=vi.fn().mockResolvedValue({ok:true,status:200,text:async()=>markdown});
   vi.stubGlobal('fetch',fetchMock);
   const job=await importJobFromUrl('https://jobs.example.com/posting/123');
-  expect(fetchMock).toHaveBeenNthCalledWith(2,'https://r.jina.ai/https%3A%2F%2Fjobs.example.com%2Fposting%2F123',expect.objectContaining({signal:expect.anything(),headers:{Accept:'text/plain'}}));
+  expect(fetchMock).toHaveBeenNthCalledWith(2,'https://r.jina.ai/https%3A%2F%2Fjobs.example.com%2Fposting%2F123',expect.objectContaining({signal:expect.anything(),headers:{Accept:'text/plain, application/json, text/html'}}));
   expect(job.jobDescriptionRaw).toContain('Provide patient care');
   expect(job.fitScore).toBeNull();
   expect(job.source).toBe('URL Auto-Import');
@@ -48,6 +48,6 @@ ${markdown.replace(/^# Senior Nurse/m,'Senior Nurse')}`);
  });
  it('throws a manual paste fallback error for blocked Jina responses',async()=>{
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,status:200,text:async()=> 'Sign in to continue. Login required.'}));
-  await expect(importJobFromUrl('https://linkedin.com/jobs/view/1')).rejects.toThrow(/paste the full job description below so your match score is accurate/i);
+  await expect(importJobFromUrl('https://linkedin.com/jobs/view/1')).rejects.toThrow(/paste the full JD Text or use Share from the original job app/i);
  });
 });
