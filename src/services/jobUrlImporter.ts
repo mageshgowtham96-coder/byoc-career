@@ -187,6 +187,22 @@ function jobPostingToDetails(job: Record<string, unknown>): ParsedJobDetails | n
   return makeDetails(textValue(job.title), company, remote ? 'Remote (TELECOMMUTE)' : locationValue(job.jobLocation) || 'Location unspecified',
     htmlToReadableText(String(job.description || '')), 'structured-json-ld', remote);
 }
+function extractNextFlightText(html: string): string {
+  const chunks: string[] = [];
+  const flightPattern = /self\.__next_f\.push\(\s*\[\s*\d+\s*,\s*("(?:[^"\\]|\\.)*")\s*\]\s*\)/g;
+  let match: RegExpExecArray | null = flightPattern.exec(html);
+  while (match !== null) {
+    try {
+      const decoded: unknown = JSON.parse(match[1]);
+      if (typeof decoded === 'string' && decoded.trim().length > 0) chunks.push(decoded);
+    } catch {
+      // Ignore malformed flight payload chunk.
+    }
+    match = flightPattern.exec(html);
+  }
+  return chunks.join('\n');
+}
+
 function parseEmbeddedJson(html: string): unknown[] {
   const structuredPayloads: unknown[] = [];
   const hydrationPayloads: unknown[] = [];
@@ -195,20 +211,53 @@ function parseEmbeddedJson(html: string): unknown[] {
     const attributes = script.slice(0, script.indexOf('>'));
     const body = script.replace(/^<[\s\S]*?>/i, '').replace(/<\/script>\s*$/i, '').trim();
     const structured = /application\/ld\+json/i.test(attributes);
-    const hydration = /id\s*=\s*["'](?:__NEXT_DATA__|__INITIAL_STATE__)["']/i.test(attributes);
-    const assignment = body.match(/(?:window\.)?__INITIAL_STATE__\s*=\s*([\s\S]*?);?\s*$/);
+    const hydration = /id\s*=\s*["'](?:__NEXT_DATA__|__INITIAL_STATE__|__NUXT_DATA__)["']/i.test(attributes);
+    const assignment = body.match(/(?:window\.)?(?:__INITIAL_STATE__|__NEXT_DATA__)\s*=\s*([\s\S]*?);?\s*$/);
     for (const candidate of [structured || hydration ? body : '', assignment?.[1] || ''].filter(Boolean)) {
       try {
-        const parsed=JSON.parse(candidate.trim().replace(/;\s*$/, ''));
-        (structured?structuredPayloads:hydrationPayloads).push(parsed);
-      } catch { /* Ignore malformed/non-JSON script data. */ }
+        const parsed = JSON.parse(candidate.trim().replace(/;\s*$/, ''));
+        (structured ? structuredPayloads : hydrationPayloads).push(parsed);
+      } catch {
+        // Ignore malformed/non-JSON script data.
+      }
     }
   }
-  return [...structuredPayloads,...hydrationPayloads];
+  const flightText = extractNextFlightText(html);
+  if (flightText.length >= MIN_DESCRIPTION_LENGTH) {
+    const jsonMatches = flightText.match(/\{[^{}]*"(?:jobTitle|job_title|jobDescription|job_description|responsibilities|qualifications|requirements)"[\s\S]{80,12000}?\}/g) || [];
+    for (const snippet of jsonMatches) {
+      try {
+        hydrationPayloads.push(JSON.parse(snippet));
+      } catch {
+        // Ignore partial flight JSON slice.
+      }
+    }
+  }
+  return [...structuredPayloads, ...hydrationPayloads];
 }
-function collectHydratedCandidates(value: unknown, out: { title: string; company: string; location: string; description: string }[], depth = 0): void {
+
+function flattenTextBlock(value: unknown, depth = 0): string {
+  if (depth > 6 || value === null || value === undefined) return '';
+  if (typeof value === 'string') return value.trim();
+  if (Array.isArray(value)) return value.map(item => flattenTextBlock(item, depth + 1)).filter(Boolean).join('\n');
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    return [obj.text, obj.content, obj.value, obj.children, obj.items, obj.bullets]
+      .map(item => flattenTextBlock(item, depth + 1)).filter(Boolean).join('\n');
+  }
+  return '';
+}
+
+function collectHydratedCandidates(
+  value: unknown,
+  out: Array<{ title: string; company: string; location: string; description: string }>,
+  depth = 0
+): void {
   if (depth > 18 || !value || typeof value !== 'object') return;
-  if (Array.isArray(value)) { for (const item of value) collectHydratedCandidates(item, out, depth + 1); return; }
+  if (Array.isArray(value)) {
+    for (const item of value) collectHydratedCandidates(item, out, depth + 1);
+    return;
+  }
   const obj = value as Record<string, unknown>;
   const pick = (...keys: string[]) => {
     for (const key of keys) {
@@ -221,109 +270,259 @@ function collectHydratedCandidates(value: unknown, out: { title: string; company
     }
     return '';
   };
+  const pickRich = (...keys: string[]) => {
+    for (const key of keys) {
+      const text = flattenTextBlock(obj[key]);
+      if (text) return text;
+    }
+    return '';
+  };
   const description = [
-    pick('job_description','jobDescription','description','descriptionHtml','description_html'),
-    pick('responsibilities','job_responsibilities'),
-    pick('requirements','qualifications','job_requirements')
+    pickRich('job_description', 'jobDescription', 'description', 'descriptionHtml', 'description_html', 'overview', 'summary', 'body'),
+    pickRich('responsibilities', 'job_responsibilities', 'duties'),
+    pickRich('requirements', 'qualifications', 'job_requirements', 'mustHave', 'preferredQualifications')
   ].filter(Boolean).join('\n\n');
-  const title = pick('job_title','jobTitle','title','roleTitle','name');
-  const company = pick('company_name','companyName','employer_name','employer','hiringOrganization','company');
-  if (description || title || company) out.push({ title, company, location: pick('location','job_location','locationName'), description });
+  const title = pick('job_title', 'jobTitle', 'title', 'roleTitle', 'position', 'name');
+  const company = pick('company_name', 'companyName', 'employer_name', 'employer', 'hiringOrganization', 'company', 'organization');
+  if (description || title || company) {
+    out.push({ title, company, location: pick('location', 'job_location', 'locationName', 'city'), description });
+  }
   for (const child of Object.values(obj)) collectHydratedCandidates(child, out, depth + 1);
 }
+
 function extractDomJobPosting(html: string): ParsedJobDetails | null {
   if (typeof DOMParser === 'undefined') return null;
   const document = new DOMParser().parseFromString(html, 'text/html');
   document.querySelectorAll('nav,header,footer,aside,script,style,noscript,form,[role="navigation"],[aria-label*="cookie" i],[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i],[class*="banner" i],[id*="banner" i],[class*="application-form" i],[id*="application-form" i]').forEach(node => node.remove());
-  const title = document.querySelector('h1')?.textContent?.trim()
-    || document.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim()
-    || document.title.trim().split(/\s+[|–—-]\s+/)[0];
+  const ogTitle = document.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim() || '';
+  const docTitle = document.title.trim().split(/\s+[|–—-]\s+/)[0] || '';
+  const headingCandidate = Array.from(document.querySelectorAll('h1, h2'))
+    .map(el => el.textContent?.trim() || '')
+    .find(text => validTitle(text) && text.length <= 120) || '';
+  const title = headingCandidate || (validTitle(ogTitle) ? ogTitle.split(/\s+[|–—-]\s+/)[0].trim() : '') || docTitle;
   const company = document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')?.trim()
-    || document.querySelector('[itemprop="hiringOrganization"] [itemprop="name"]')?.textContent?.trim() || '';
+    || document.querySelector('[itemprop="hiringOrganization"] [itemprop="name"]')?.textContent?.trim()
+    || (ogTitle.includes(' at ') ? ogTitle.split(/\s+at\s+/i)[1].split(/\s+[|–—-]\s+/)[0].trim() : '')
+    || '';
   const location = document.querySelector('[itemprop="jobLocation"]')?.textContent?.trim()
-    || document.querySelector('[class*="location" i]')?.textContent?.trim() || 'Location unspecified';
-  const nodes = Array.from(document.querySelectorAll('main,article,[class*="description" i],[id*="job-description" i],[id*="jobDescription" i]'));
-  const descriptions = nodes.map(node => htmlToReadableText(node.innerHTML)).filter(text => text.length >= MIN_DESCRIPTION_LENGTH && !BLOCKED.test(text));
-  const description = descriptions.sort((left, right) => right.length - left.length)[0] || '';
+    || document.querySelector('[class*="location" i]')?.textContent?.trim()
+    || 'Location unspecified';
+  const targetedNodes = Array.from(document.querySelectorAll('main,article,[class*="description" i],[id*="job-description" i],[id*="jobDescription" i],[class*="content" i],[class*="posting" i]'));
+  const candidateNodes = targetedNodes.length > 0 ? targetedNodes : (document.body ? [document.body] : []);
+  const descriptions = candidateNodes.map(node => htmlToReadableText(node.innerHTML))
+    .filter(text => text.length >= MIN_DESCRIPTION_LENGTH && !BLOCKED.test(text));
+  const bodyFallback = document.body ? htmlToReadableText(document.body.innerHTML) : '';
+  const description = descriptions.sort((left, right) => right.length - left.length)[0]
+    || (bodyFallback.length >= MIN_DESCRIPTION_LENGTH && !BLOCKED.test(bodyFallback) ? bodyFallback : '');
   if (!validTitle(title || '') || description.length < MIN_DESCRIPTION_LENGTH) return null;
   return makeDetails(title || '', company || '', location, description, 'reader-markdown');
 }
+
 export function extractJobPostingFromHtml(html: string): ParsedJobDetails | null {
-  for (const payload of parseEmbeddedJson(html)) {
+  const payloads = parseEmbeddedJson(html);
+  for (const payload of payloads) {
     const posting = flattenJsonLd(payload).find(item => hasType(item, 'JobPosting'));
     if (posting) {
       const details = jobPostingToDetails(posting);
       if (details) return details;
     }
   }
-  const hydrated: { title: string; company: string; location: string; description: string }[] = [];
-  for (const payload of parseEmbeddedJson(html)) collectHydratedCandidates(payload, hydrated);
-  const candidate = hydrated.sort((a, b) => b.description.length - a.description.length).find(item => item.description.length >= MIN_DESCRIPTION_LENGTH && validTitle(item.title));
-  if (candidate) { const details = makeDetails(candidate.title, candidate.company, candidate.location, htmlToReadableText(candidate.description), 'hydrated-json'); if (details) return details; }
-  return extractDomJobPosting(html);
+  const hydrated: Array<{ title: string; company: string; location: string; description: string }> = [];
+  for (const payload of payloads) collectHydratedCandidates(payload, hydrated);
+  const candidate = hydrated.sort((a, b) => b.description.length - a.description.length)
+    .find(item => item.description.length >= MIN_DESCRIPTION_LENGTH && validTitle(item.title));
+  if (candidate) {
+    const details = makeDetails(candidate.title, candidate.company, candidate.location,
+      htmlToReadableText(candidate.description), 'hydrated-json');
+    if (details) return details;
+  }
+  const domDetails = extractDomJobPosting(html);
+  if (domDetails) return domDetails;
+  const flightText = extractNextFlightText(html);
+  if (flightText.length >= MIN_DESCRIPTION_LENGTH) return parseReaderMarkdown(flightText);
+  return null;
 }
-const BOILERPLATE = /^(home|menu|navigation|skip to content|sign in|log in|join now|create account|cookie preferences|accept cookies|privacy policy|terms of use|all rights reserved|follow us|share this job|apply now|related jobs|recommended jobs|you may also like)(\b|\s*[:|])/i;
+
+const BOILERPLATE = /^(home|menu|navigation|skip to content|sign in|log in|join now|create account|cookie preferences|accept cookies|privacy policy|terms of use|all rights reserved|follow us|share this job|apply now|related jobs|recommended jobs|you may also like|url source|published time|markdown content)(\b|\s*[:|])/i;
+
 export function parseReaderMarkdown(markdown: string): ParsedJobDetails | null {
-  if (BLOCKED.test(markdown)) return null;
-  const lines = markdown.split(/\r?\n/).map(line => line.trim()).filter(line => line && !BOILERPLATE.test(line) && !/^[-*_]{3,}$/.test(line));
+  if (!markdown || BLOCKED.test(markdown)) return null;
+  const rawLines = markdown.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const jinaTitleLine = rawLines.find(line => /^title\s*:/i.test(line));
+  const lines = rawLines.filter(line => !BOILERPLATE.test(line) && !/^[-*_]{3,}$/.test(line));
   const clean = (line: string) => line.replace(/^#{1,6}\s*/, '').replace(/^\*\*|\*\*$/g, '').trim();
-  const titleLine = lines.find(line => /^(job title|title)\s*:/i.test(line)) || lines.find(line => /^#{1,2}\s+/.test(line));
-  const title = titleLine ? clean(titleLine).replace(/^(job title|title)\s*:\s*/i, '') : '';
-  const companyLine = lines.find(line => /^(company|employer|hiring organization)\s*:/i.test(line));
-  const company = companyLine?.replace(/^[^:]+:\s*/, '').trim() || '';
-  const locationLine = lines.find(line => /^(location|job location|work location)\s*:/i.test(line));
+  const titleLine = jinaTitleLine
+    || lines.find(line => /^(job title|title|role|position)\s*:/i.test(line))
+    || lines.find(line => /^#{1,2}\s+/.test(line))
+    || lines.find(line => {
+      const cleaned = clean(line);
+      return cleaned.length >= 4 && cleaned.length <= 120 && !/[.!?]$/.test(cleaned) && validTitle(cleaned);
+    });
+  const rawTitle = titleLine ? clean(titleLine).replace(/^(job title|title|role|position)\s*:\s*/i, '') : '';
+  const title = rawTitle.split(/\s+[|–—]\s+/)[0].trim() || rawTitle;
+  const companyLine = lines.find(line => /^(company|employer|hiring organization|organization)\s*:/i.test(line));
+  const company = companyLine?.replace(/^[^:]+:\s*/, '').trim()
+    || (rawTitle.includes(' at ') ? rawTitle.split(/\s+at\s+/i)[1].split(/\s+[|–—]\s+/)[0].trim() : '')
+    || '';
+  const locationLine = lines.find(line => /^(location|job location|work location|based in)\s*:/i.test(line));
   const location = locationLine?.replace(/^[^:]+:\s*/, '').trim() || 'Location unspecified';
-  const description = meaningful(lines.filter(line => line !== titleLine && line !== companyLine && line !== locationLine).map(clean).join('\n'));
+  const description = meaningful(lines
+    .filter(line => line !== titleLine && line !== jinaTitleLine && line !== companyLine && line !== locationLine)
+    .map(clean).join('\n'));
   if (!valid(title, description)) return null;
   return makeDetails(title, company || 'Company not listed', location, description, 'reader-markdown');
 }
+
 async function fetchText(url: string, accept: string): Promise<string> {
   if (Capacitor.isNativePlatform()) {
-    const response = await CapacitorHttp.get({ url, headers: { Accept: accept }, connectTimeout: 12000, readTimeout: 12000, responseType: 'text' });
+    const response = await CapacitorHttp.get({
+      url,
+      headers: {
+        Accept: accept,
+        'Accept-Language': 'en-US,en;q=0.9',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'
+      },
+      connectTimeout: 15000,
+      readTimeout: 15000,
+      responseType: 'text'
+    });
     if (response.status < 200 || response.status >= 300) throw new Error('HTTP ' + response.status);
     return typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
   }
-  const response = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { Accept: accept } });
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(15000),
+    headers: { Accept: accept }
+  });
   if (!response.ok) throw new Error('HTTP ' + response.status);
   return response.text();
 }
+
+async function fetchWorkdayPosting(parsed: URL): Promise<ParsedJobDetails | null> {
+  const host = parsed.hostname.toLowerCase();
+  if (!host.includes('myworkdayjobs.com') && !host.includes('myworkdaysite.com')) return null;
+  const tenant = host.split('.')[0] || '';
+  if (!tenant) return null;
+  const rawParts = parsed.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = rawParts.length > 0 && /^[a-z]{2}-[A-Z]{2}$/i.test(rawParts[0]) ? rawParts.slice(1) : rawParts;
+  if (parts.length < 2) return null;
+  const site = parts[0];
+  const jobMarkerIndex = parts.findIndex(segment => ['job', 'details'].includes(segment.toLowerCase()));
+  const jobPathParts = jobMarkerIndex >= 0 ? parts.slice(jobMarkerIndex + 1) : parts.slice(1);
+  if (jobPathParts.length === 0) return null;
+  const candidatePaths = Array.from(new Set([
+    jobPathParts.join('/'),
+    jobPathParts[jobPathParts.length - 1]
+  ].filter(Boolean)));
+  for (const jobPath of candidatePaths) {
+    const apiUrl = 'https://' + parsed.hostname + '/wday/cxs/' + encodeURIComponent(tenant)
+      + '/' + encodeURIComponent(site) + '/job/'
+      + jobPath.split('/').map(encodeURIComponent).join('/');
+    try {
+      const payload = JSON.parse(await fetchText(apiUrl, 'application/json')) as Record<string, any>;
+      const info = (payload.jobPostingInfo || payload) as Record<string, unknown>;
+      const title = String(info.title || '').trim();
+      const rawDescription = String(info.jobDescription || info.description || '').trim();
+      if (!title || !rawDescription) continue;
+      const company = String(info.companyName || (payload.hiringOrganization as any)?.name || tenant).trim();
+      const location = String(info.location || info.primaryLocation || 'Location unspecified').trim();
+      const isRemote = String(info.remoteType || '').toLowerCase().includes('remote');
+      const details = makeDetails(title, company, location, htmlToReadableText(rawDescription), 'hydrated-json', isRemote);
+      if (details) return details;
+    } catch {
+      // Try the next Workday CXS path variant.
+    }
+  }
+  return null;
+}
+
 async function fetchAtsPosting(parsed: URL): Promise<ParsedJobDetails | null> {
+  const workdayDetails = await fetchWorkdayPosting(parsed);
+  if (workdayDetails) return workdayDetails;
   const parts = parsed.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   const host = parsed.hostname.toLowerCase();
   let api = '';
   let ats: 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | '' = '';
-  if (host.includes('greenhouse.io') && parts.length >= 3) { ats = 'greenhouse'; api = 'https://boards-api.greenhouse.io/v1/boards/' + encodeURIComponent(parts[0]) + '/jobs/' + encodeURIComponent(parts[2]) + '?content=true'; }
-  else if (host === 'jobs.lever.co' && parts.length >= 2) { ats = 'lever'; api = 'https://api.lever.co/v0/postings/' + encodeURIComponent(parts[0]) + '/' + encodeURIComponent(parts[1]) + '?mode=json'; }
-  else if (host === 'jobs.ashbyhq.com' && parts.length >= 2) { ats = 'ashby'; api = 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(parts[0]); }
-  else if (host.includes('smartrecruiters.com') && parts.length >= 2) { ats = 'smartrecruiters'; api = 'https://api.smartrecruiters.com/v1/companies/' + encodeURIComponent(parts[0]) + '/postings/' + encodeURIComponent(parts[1]); }
+  if (host.includes('greenhouse.io') && parts.length >= 2) {
+    ats = 'greenhouse';
+    const jobsIndex = parts.findIndex(segment => segment.toLowerCase() === 'jobs');
+    const boardToken = jobsIndex > 0 ? parts[jobsIndex - 1] : parts[0];
+    const jobId = jobsIndex >= 0 && parts[jobsIndex + 1] ? parts[jobsIndex + 1] : parts[parts.length - 1];
+    api = 'https://boards-api.greenhouse.io/v1/boards/' + encodeURIComponent(boardToken) + '/jobs/' + encodeURIComponent(jobId) + '?content=true';
+  } else if (host === 'jobs.lever.co' && parts.length >= 2) {
+    ats = 'lever';
+    api = 'https://api.lever.co/v0/postings/' + encodeURIComponent(parts[0]) + '/' + encodeURIComponent(parts[1]) + '?mode=json';
+  } else if (host.includes('ashbyhq.com') && parts.length >= 2) {
+    ats = 'ashby';
+    api = 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(parts[0]);
+  } else if (host.includes('smartrecruiters.com') && parts.length >= 2) {
+    ats = 'smartrecruiters';
+    const companyIdentifier = parts[0];
+    const numericIdSegment = parts.find(segment => /^\d{6,}/.test(segment));
+    const rawPostingSegment = numericIdSegment || parts[parts.length - 1];
+    const numericIdMatch = rawPostingSegment.match(/^(\d{6,})/);
+    const postingId = numericIdMatch ? numericIdMatch[1] : rawPostingSegment;
+    api = 'https://api.smartrecruiters.com/v1/companies/' + encodeURIComponent(companyIdentifier)
+      + '/postings/' + encodeURIComponent(postingId);
+  }
   if (!ats) return null;
   try {
-    const payload = JSON.parse(await fetchText(api, 'application/json, text/html'));
+    const payload = JSON.parse(await fetchText(api, 'application/json, text/html')) as Record<string, any>;
     const item = ats === 'ashby'
       ? (payload.jobs || []).find((job: Record<string, unknown>) => String(job.jobUrl || job.applyUrl || job.id || '').includes(parts[1]))
       : payload;
     if (!item) return null;
     const title = String(item.title || item.text || item.name || '');
-    const company = String(item.company?.name || item.companyName || item.organization?.name || '');
-    const location = String(item.location?.name || item.categories?.location || item.location || item.location?.fullLocation || 'Location unspecified');
-    const description = ats === 'greenhouse' ? String(item.content || '')
-      : ats === 'lever' ? [item.description, item.descriptionPlain, ...(item.lists || []).map((list: { text?: string; content?: string }) => [list.text, list.content].filter(Boolean).join('\n'))].filter(Boolean).join('\n\n')
-      : ats === 'ashby' ? String(item.descriptionHtml || item.description || '')
-      : String(item.jobAd?.sections?.jobDescription?.text || item.jobAd?.sections?.qualifications?.text || item.jobAd?.sections?.responsibilities?.text || '');
-    return makeDetails(title, company, location, htmlToReadableText(description), 'hydrated-json');
-  } catch { return null; }
+    const company = String(item.company?.name || item.companyName || item.organization?.name || (ats === 'smartrecruiters' ? parts[0] : ''));
+    const location = String(
+      item.location?.fullLocation
+      || [item.location?.city, item.location?.region, item.location?.country].filter(Boolean).join(', ')
+      || item.location?.name
+      || item.categories?.location
+      || (typeof item.location === 'string' ? item.location : '')
+      || 'Location unspecified'
+    );
+    const sections = item.jobAd?.sections || {};
+    const description = ats === 'greenhouse'
+      ? String(item.content || '')
+      : ats === 'lever'
+        ? [item.description, item.descriptionPlain, ...(item.lists || []).map((list: { text?: string; content?: string }) => [list.text, list.content].filter(Boolean).join('\n'))].filter(Boolean).join('\n\n')
+        : ats === 'ashby'
+          ? String(item.descriptionHtml || item.description || '')
+          : [
+              sections.jobDescription?.text,
+              sections.responsibilities?.text,
+              sections.qualifications?.text,
+              sections.additionalInformation?.text
+            ].filter(Boolean).join('\n\n');
+    return makeDetails(title, company, location, htmlToReadableText(description), 'hydrated-json', Boolean(item.location?.remote));
+  } catch {
+    return null;
+  }
 }
-const urlImportCache = new Map<string, Promise<JobPosting>>();
 
-export async function importJobFromUrl(url: string): Promise<JobPosting> {
-  const parsedUrl = new URL(url);
+function normalizeIncomingJobUrl(rawInput: string): URL {
+  const trimmed = (rawInput || '').trim();
+  const extractedMatch = trimmed.match(/https?:\/\/[^\s<>"')]+/i);
+  const candidate = extractedMatch ? extractedMatch[0].replace(/[.,;:!?]+$/, '') : trimmed;
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(candidate);
+  } catch {
+    throw new Error('Please enter a valid HTTP(S) job listing URL.');
+  }
   if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
     throw new Error('Please enter a valid HTTP(S) job listing URL.');
   }
+  return parsedUrl;
+}
+
+const urlImportCache = new Map<string, Promise<JobPosting>>();
+
+export async function importJobFromUrl(url: string): Promise<JobPosting> {
+  const parsedUrl = normalizeIncomingJobUrl(url);
   const cleanUrl = parsedUrl.toString();
   const cached = urlImportCache.get(cleanUrl);
   if (cached) return { ...(await cached) };
-
   const pending = importJobFromUrlUncached(cleanUrl);
   urlImportCache.set(cleanUrl, pending);
   try {
@@ -335,31 +534,50 @@ export async function importJobFromUrl(url: string): Promise<JobPosting> {
 }
 
 async function importJobFromUrlUncached(url: string): Promise<JobPosting> {
-  const parsedUrl = new URL(url);
-  if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Please enter a valid HTTP(S) job listing URL.');
+  const parsedUrl = normalizeIncomingJobUrl(url);
   let details: ParsedJobDetails | null = await fetchAtsPosting(parsedUrl);
   try {
     const html = await fetchText(url, 'application/json, text/html');
     const htmlDetails = extractJobPostingFromHtml(html);
-    if (htmlDetails && (!details || htmlDetails.jobDescriptionRaw.length > details.jobDescriptionRaw.length)) details = htmlDetails;
-  } catch { /* Cross-origin restrictions are expected on web; Android uses CapacitorHttp. */ }
+    if (htmlDetails && (!details || htmlDetails.jobDescriptionRaw.length > details.jobDescriptionRaw.length)) {
+      details = htmlDetails;
+    }
+  } catch {
+    // Cross-origin restrictions are expected on web; Android uses CapacitorHttp.
+  }
   if (!details || details.jobDescriptionRaw.length < MIN_DESCRIPTION_LENGTH) {
     try {
-      const readerText = await fetchText('https://r.jina.ai/' + encodeURIComponent(url), 'text/plain, application/json, text/html');
-      {
-        const readerDetails = parseReaderMarkdown(readerText);
-        if (readerDetails && (!details || readerDetails.jobDescriptionRaw.length > details.jobDescriptionRaw.length)) details = readerDetails;
+      const readerText = await fetchText('https://r.jina.ai/' + parsedUrl.toString(), 'text/plain, application/json, text/html');
+      const readerDetails = parseReaderMarkdown(readerText);
+      if (readerDetails && (!details || readerDetails.jobDescriptionRaw.length > details.jobDescriptionRaw.length)) {
+        details = readerDetails;
       }
-    } catch { /* Preserve embedded metadata and let the manual-paste gate explain the limitation. */ }
+    } catch {
+      // Preserve embedded metadata and let the manual-paste gate explain the limitation.
+    }
   }
-  if (!details || details.jobDescriptionRaw.length < MIN_DESCRIPTION_LENGTH) throw new Error('This page is login-walled, blocked, or returned less than 180 characters of job requirements. BYOC did not save it or calculate a score. Paste the full JD Text or use Share from the original job app.');
+  if (!details || details.jobDescriptionRaw.length < MIN_DESCRIPTION_LENGTH) {
+    throw new Error('This page is login-walled, blocked, or returned less than 180 characters of job requirements. BYOC did not save it or calculate a score. Paste the full JD Text or use Share from the original job app.');
+  }
   return {
-    id: 'url-import-' + Date.now(), title: details.title, company: details.company,
-    location: details.location, workplaceType: details.workplaceType, salary: 'Undisclosed',
-    postedDate: 'Imported just now', jobDescriptionRaw: details.jobDescriptionRaw, url,
-    source: 'URL Auto-Import', extractionSource: details.extractionSource,
-    skillsRequired: details.skillsRequired, jobSections:details.jobSections, fitScore: null, eligibility: extractWorkAuthorizationEligibility(details.jobDescriptionRaw), matchedKeywords: [],
-    missingKeywords: [], experienceLevel: 'Unspecified'
+    id: 'url-import-' + Date.now(),
+    title: details.title,
+    company: details.company,
+    location: details.location,
+    workplaceType: details.workplaceType,
+    salary: 'Undisclosed',
+    postedDate: 'Imported just now',
+    jobDescriptionRaw: details.jobDescriptionRaw,
+    url,
+    source: 'URL Auto-Import',
+    extractionSource: details.extractionSource,
+    skillsRequired: details.skillsRequired,
+    jobSections: details.jobSections,
+    fitScore: null,
+    eligibility: extractWorkAuthorizationEligibility(details.jobDescriptionRaw),
+    matchedKeywords: [],
+    missingKeywords: [],
+    experienceLevel: 'Unspecified'
   };
 }
 

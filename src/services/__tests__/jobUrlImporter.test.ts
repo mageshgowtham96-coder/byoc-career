@@ -116,6 +116,91 @@ describe('job URL extraction trust guards', () => {
   });
 });
 
+describe('ATS and Next.js URL import regressions', () => {
+  it('resolves Workday postings through the tenant CXS endpoint', async () => {
+    const apiPayload = {
+      jobPostingInfo: {
+        title: 'Operations Analyst',
+        companyName: 'Acme Corporation',
+        location: 'Chennai, India',
+        jobDescription: longDescription
+      }
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(apiPayload), { status: 200 }))
+      .mockResolvedValueOnce(new Response('<html><body>Workday posting</body></html>', { status: 200 }));
+
+    const result = await importJobFromUrl('https://acme.myworkdayjobs.com/en-US/External/job/Operations_Analyst_R123');
+    expect(result.title).toBe('Operations Analyst');
+    expect(result.company).toBe('Acme Corporation');
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://acme.myworkdayjobs.com/wday/cxs/acme/External/job/Operations_Analyst_R123'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockRestore();
+  });
+
+  it('extracts the numeric SmartRecruiters posting ID and joins all evaluative sections', async () => {
+    const sectionText = {
+      jobDescription: { text: 'JOB DESCRIPTION\n' + longDescription },
+      responsibilities: { text: 'RESPONSIBILITIES\n' + longDescription },
+      qualifications: { text: 'QUALIFICATIONS\n' + longDescription }
+    };
+    const payload = {
+      name: 'Business Operations Analyst',
+      company: { name: 'Acme Corporation' },
+      location: { fullLocation: 'Chennai, India' },
+      jobAd: { sections: sectionText }
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(payload), { status: 200 }))
+      .mockResolvedValueOnce(new Response('<html><body>SmartRecruiters posting</body></html>', { status: 200 }));
+
+    const result = await importJobFromUrl('https://careers.smartrecruiters.com/Acme/jobs/744000012345678');
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://api.smartrecruiters.com/v1/companies/Acme/postings/744000012345678'
+    );
+    expect(result.jobDescriptionRaw).toContain('JOB DESCRIPTION');
+    expect(result.jobDescriptionRaw).toContain('RESPONSIBILITIES');
+    expect(result.jobDescriptionRaw).toContain('QUALIFICATIONS');
+    expect(result.jobDescriptionRaw.length).toBeGreaterThan(longDescription.length);
+    fetchMock.mockRestore();
+  });
+
+  it('imports jjenna.ai job data serialized in Next.js App Router Flight chunks', async () => {
+    const flightPayload = {
+      jobTitle: 'Customer Success Manager',
+      companyName: 'Jjenna AI',
+      location: 'Remote',
+      jobDescription: longDescription
+    };
+    const serializedChunk = JSON.stringify(JSON.stringify(flightPayload));
+    const html = '<html><body><div id="__next"></div><script>self.__next_f.push([1,' + serializedChunk + '])</script></body></html>';
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(html, { status: 200 }));
+
+    const result = await importJobFromUrl('https://jjenna.ai/jobs/customer-success-manager');
+    expect(result.title).toBe('Customer Success Manager');
+    expect(result.company).toBe('Jjenna AI');
+    expect(result.jobDescriptionRaw).toContain('Responsibilities include');
+    expect(result.extractionSource).toBe('hydrated-json');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockRestore();
+  });
+
+  it('uses the Jina Reader URL without encoding the original target URL', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('<html><body>No embedded job metadata</body></html>', { status: 200 }))
+      .mockResolvedValueOnce(new Response('# QA Engineer\nCompany: Acme\n' + longDescription, { status: 200 }));
+
+    const result = await importJobFromUrl('https://example.test/job-path?source=mobile');
+    expect(result.extractionSource).toBe('reader-markdown');
+    expect(String(fetchMock.mock.calls[1][0])).toBe(
+      'https://r.jina.ai/https://example.test/job-path?source=mobile'
+    );
+    fetchMock.mockRestore();
+  });
+});
+
 describe('clipboard text parsing (no AI calls)', () => {
   it('extracts unfamiliar qualification phrases from structure without a hard-coded skill dictionary', () => {
     const parsed = parsePastedJobDescription(`Job Title: Operations Specialist
