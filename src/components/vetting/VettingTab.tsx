@@ -145,7 +145,7 @@ export const VettingTab: React.FC = () => {
                   <h4 className="text-xs font-semibold text-sky-300 mb-1">Must-Have Requirements ({structured.mustHaveSkills.length})</h4>
                   <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
                     {structured.mustHaveSkills.slice(0, 10).map((item, idx) => (
-                      <li key={\`vet-must-\${idx}\`} className="break-words">{item}</li>
+                      <li key={`vet-must-${idx}`} className="break-words">{item}</li>
                     ))}
                   </ul>
                 </div>
@@ -155,7 +155,7 @@ export const VettingTab: React.FC = () => {
                   <h4 className="text-xs font-semibold text-indigo-300 mb-1">Core Responsibilities ({structured.coreResponsibilities.length})</h4>
                   <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
                     {structured.coreResponsibilities.slice(0, 8).map((item, idx) => (
-                      <li key={\`vet-resp-\${idx}\`} className="break-words">{item}</li>
+                      <li key={`vet-resp-${idx}`} className="break-words">{item}</li>
                     ))}
                   </ul>
                 </div>
